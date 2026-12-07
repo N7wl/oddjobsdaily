@@ -1,10 +1,34 @@
-// PLACEHOLDER content (phase B1). The content agent replaces this file.
-// Applicant role text, picked by the applicant's top skill (>= 4 each).
-// Keys are code names: muscle = Code, brains = Logic, charm = People.
+// How a generated applicant describes themselves, picked by their top skill
+// (muscle = Code, brains = Logic, charm = People). Flavour only: these never
+// hint at the hidden trait. 28 characters at most.
 import type { Skill } from '../types.ts';
 
 export const ROLES: Record<Skill, string[]> = {
-  muscle: ['PLACEHOLDER coder A', 'PLACEHOLDER coder B', 'PLACEHOLDER coder C', 'PLACEHOLDER coder D'],
-  brains: ['PLACEHOLDER thinker A', 'PLACEHOLDER thinker B', 'PLACEHOLDER thinker C', 'PLACEHOLDER thinker D'],
-  charm: ['PLACEHOLDER talker A', 'PLACEHOLDER talker B', 'PLACEHOLDER talker C', 'PLACEHOLDER talker D'],
+  muscle: [
+    'Self-taught frontend dev',
+    'Bootcamp grad',
+    'Full-stack, allegedly',
+    'Weekend app builder',
+    'Hackathon regular',
+    'Tutorial graduate',
+    'CS grad, class of cooked',
+  ],
+  brains: [
+    'Spreadsheet wizard',
+    'Puzzle grinder',
+    'Maths degree, no regrets',
+    'Chess club treasurer',
+    'Bug detective',
+    'Professional overthinker',
+    'Quiz night captain',
+  ],
+  charm: [
+    'Ex-barista, now in tech',
+    'Group project leader',
+    'Career switcher from sales',
+    'Team morale officer',
+    'Talks to users for fun',
+    'Knows every recruiter',
+    'Former tour guide',
+  ],
 };
