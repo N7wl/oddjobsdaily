@@ -808,25 +808,127 @@ const PATIENCE_WEIGHTS = [1, 3] as const;
 // Jobs at hour 0: 2 or 3.
 const FIRST_HOUR_WEIGHTS = [1, 1] as const;
 
+// ---------------------------------------------------------------------------
+// Dealing: no job repeats within REPEAT_GAP_DAYS days
+// ---------------------------------------------------------------------------
+
 /**
- * 12-14 distinct jobs: ceil(n/2) with teamMax 1, the rest teamMax 2 or 3
- * (topped up from the other kind if the pool runs short). Arrivals: 2-3 at
- * hour 0, the rest spread over hours 1-6 with at most 3 per hour. Sorted by
- * arrival (stable).
+ * A job dealt on day D is not dealt again on D+1 .. D+REPEAT_GAP_DAYS. This
+ * holds for every day from DEAL_EPOCH on, as long as each kind's pool has
+ * more than REPEAT_GAP_DAYS hands' worth of jobs (the real content does).
  */
-const pickJobs = (rng: Rng, jobPool: JobDef[]): ShiftJob[] => {
+export const REPEAT_GAP_DAYS = 3;
+/** Dealing replays the decks from this day. Days before it start fresh. */
+export const DEAL_EPOCH = '2026-12-01';
+
+export type DealtHand = {
+  /** teamMax 1 jobs dealt for the day, in deal order. */
+  solos: JobDef[];
+  /** teamMax 2-3 jobs dealt for the day, in deal order. */
+  crews: JobDef[];
+};
+
+/**
+ * One kind's deck. Cards come off the front of a shuffled deck; a card dealt
+ * in the last REPEAT_GAP_DAYS days is skipped and stays where it is, so it
+ * comes up as soon as it may. An empty deck, or one with nothing dealable
+ * left, is topped up with a fresh shuffle of the cards not in it (nor in
+ * the hand being dealt).
+ */
+class Deck {
+  private readonly cards: readonly JobDef[];
+  private readonly kind: string;
+  private queue: JobDef[] = [];
+  private refills = 0;
+  private recent: Set<string>[] = [];
+
+  constructor(kind: string, cards: readonly JobDef[]) {
+    this.kind = kind;
+    this.cards = [...cards].sort((a, b) => byCodeUnit(a.id, b.id));
+  }
+
+  private refill(dealing: readonly JobDef[]): void {
+    const inQueue = new Set([...this.queue, ...dealing].map((card) => card.id));
+    const rng = mulberry32(hashString(`deal:${this.kind}:${this.refills}`));
+    this.refills++;
+    this.queue.push(...shuffled(rng, this.cards.filter((card) => !inQueue.has(card.id))));
+  }
+
+  /** Deals one day's hand of up to `size` distinct cards. */
+  deal(size: number): JobDef[] {
+    const blocked = new Set<string>();
+    for (const day of this.recent) for (const id of day) blocked.add(id);
+    const want = Math.min(size, this.cards.length);
+    const dealable = this.cards.filter((card) => !blocked.has(card.id)).length;
+    const hand: JobDef[] = [];
+    const take = (allowBlocked: boolean): void => {
+      for (let refilled = false; hand.length < want; ) {
+        const at = this.queue.findIndex(
+          (card) => (allowBlocked || !blocked.has(card.id)) && !hand.some((h) => h.id === card.id)
+        );
+        if (at < 0) {
+          // A refill brings back every card not in the queue; one more is pointless.
+          if (refilled) return;
+          this.refill(hand);
+          refilled = true;
+          continue;
+        }
+        const [card] = this.queue.splice(at, 1);
+        if (card) hand.push(card);
+        refilled = false;
+        if (!allowBlocked && hand.length >= dealable) return;
+      }
+    };
+    take(false);
+    // Only a pool too small for the gap gets here: repeat the oldest-dealt cards.
+    take(true);
+    this.recent = [...this.recent, new Set(hand.map((card) => card.id))].slice(-REPEAT_GAP_DAYS);
+    return hand;
+  }
+}
+
+/**
+ * Per-kind hand sizes: enough of each kind for the largest shift, topping one
+ * kind up when the other is short (pickJobs does the same).
+ */
+const handSizes = (soloPool: number, crewPool: number): { solo: number; crew: number } => ({
+  solo: Math.min(soloPool, MAX_JOBS_PER_SHIFT - Math.min(crewPool, Math.floor(MAX_JOBS_PER_SHIFT / 2))),
+  crew: Math.min(crewPool, MAX_JOBS_PER_SHIFT - Math.min(soloPool, Math.ceil(MAX_JOBS_PER_SHIFT / 2))),
+});
+
+/**
+ * The jobs dealt for a day: deterministic in (day, jobPool), replayed day by
+ * day from DEAL_EPOCH so that no job repeats within REPEAT_GAP_DAYS days.
+ * Every candidate of the day's quality gate picks its jobs from this hand.
+ */
+export const dealHand = (day: string, jobPool: readonly JobDef[]): DealtHand => {
+  const soloCards = jobPool.filter((job) => job.teamMax === 1);
+  const crewCards = jobPool.filter((job) => job.teamMax !== 1);
+  const sizes = handSizes(soloCards.length, crewCards.length);
+  const solos = new Deck('solo', soloCards);
+  const crews = new Deck('crew', crewCards);
+  const target = utcMillis(day);
+  const epoch = utcMillis(DEAL_EPOCH);
+  let hand: DealtHand = { solos: [], crews: [] };
+  for (let at = Math.min(epoch, target); at <= target; at += MS_PER_DAY) {
+    hand = { solos: solos.deal(sizes.solo), crews: crews.deal(sizes.crew) };
+  }
+  return hand;
+};
+
+/**
+ * 12-14 distinct jobs from the day's hand: ceil(n/2) with teamMax 1, the
+ * rest teamMax 2 or 3 (topped up from the other kind if the hand runs short).
+ * Arrivals: 2-3 at hour 0, the rest spread over hours 1-6 with at most 3 per
+ * hour. Sorted by arrival (stable).
+ */
+const pickJobs = (rng: Rng, hand: DealtHand): ShiftJob[] => {
   const count = Math.min(
-    jobPool.length,
+    hand.solos.length + hand.crews.length,
     MIN_JOBS_PER_SHIFT + weightedIndex(rng, JOB_COUNT_WEIGHTS)
   );
-  const solos = shuffled(
-    rng,
-    jobPool.filter((job) => job.teamMax === 1)
-  );
-  const crews = shuffled(
-    rng,
-    jobPool.filter((job) => job.teamMax !== 1)
-  );
+  const solos = shuffled(rng, hand.solos);
+  const crews = shuffled(rng, hand.crews);
   const crewCount = Math.min(crews.length, count - Math.min(solos.length, Math.ceil(count / 2)));
   const soloCount = count - crewCount;
   const chosen = shuffled(rng, [...solos.slice(0, soloCount), ...crews.slice(0, crewCount)]);
@@ -855,7 +957,8 @@ export const generateCandidate = (
   salt: number,
   mods: DayModifiers,
   roster: WorkerDef[],
-  jobPool: JobDef[]
+  jobPool: JobDef[],
+  hand: DealtHand = dealHand(day, jobPool)
 ): Puzzle => {
   if (roster.length < WORKERS_PER_SHIFT) {
     throw new Error(
@@ -869,7 +972,7 @@ export const generateCandidate = (
   }
   const rng = mulberry32(hashString(`${day}:${salt}`));
   const workers = pickWorkers(rng, mods, roster);
-  const jobs = pickJobs(rng, jobPool);
+  const jobs = pickJobs(rng, hand);
   return {
     day,
     shiftNumber: shiftNumberFor(day),
@@ -903,10 +1006,11 @@ export const generateReport = (
 ): GenerationReport => {
   let best: GenerationReport | null = null;
   let tries = 0;
+  const hand = dealHand(day, jobPool);
   while (tries < MAX_GENERATION_TRIES && (best === null || !best.passed)) {
     const salt = tries;
     tries++;
-    const puzzle = generateCandidate(day, salt, mods, roster, jobPool);
+    const puzzle = generateCandidate(day, salt, mods, roster, jobPool, hand);
     const stats = gateStats(puzzle.workers, puzzle.jobs, puzzle.perfectScore);
     if (best === null || stats.penalty < best.stats.penalty) {
       best = { puzzle, salt, tries, passed: stats.penalty <= 0, stats };

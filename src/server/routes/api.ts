@@ -6,10 +6,11 @@ import type {
   ShiftResponse,
   SubmitResponse,
 } from '../../shared/types';
-import { dayForRequest } from '../core/day';
+import { dayForRequest, todayUtc } from '../core/day';
 import { HttpError } from '../core/errors';
 import { isSubmitRequest } from '../core/guards';
 import { getPlayerState, getViewer, submitShift } from '../core/player';
+import { todaysPostUrl } from '../core/post';
 import { getOrCreatePuzzle } from '../core/puzzle';
 import { shareShift } from '../core/share';
 import { getCommunity } from '../core/stats';
@@ -36,7 +37,10 @@ api.get('/shift', async (c) => {
     const puzzle = await getOrCreatePuzzle(day);
     const player = await getPlayerState(viewer, day);
     const community = player.result ? await getCommunity(puzzle) : null;
-    return c.json<ShiftResponse>({ puzzle, player, community });
+    // An old post stays playable as an archive shift that links to today's.
+    const today = todayUtc();
+    const todayPostUrl = day === today ? null : await todaysPostUrl();
+    return c.json<ShiftResponse>({ puzzle, player, community, today, todayPostUrl });
   } catch (error) {
     return fail(c, 'GET /api/shift', error);
   }

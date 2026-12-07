@@ -13,8 +13,8 @@ type WorkerPickProps = {
   worker: ShiftWorker;
   /** First hour the worker is free again; null when free now. */
   awayUntil: number | null;
-  /** Place in the team being built: 0 leads, null when not in it. */
-  draftIndex: number | null;
+  /** In the team being built. Order never matters, so there is no rank. */
+  picked: boolean;
   onTap: () => void;
 };
 
@@ -28,15 +28,15 @@ const STATUS_SPOKEN = {
  * A worker in the ticket sheet: skills, quirk and status, tapped in and out
  * of the team. Never says how well the worker fits the job (rule 14).
  */
-export const WorkerPick = ({ worker, awayUntil, draftIndex, onTap }: WorkerPickProps) => {
+export const WorkerPick = ({ worker, awayUntil, picked, onTap }: WorkerPickProps) => {
   const away = awayUntil !== null;
-  const inTeam = draftIndex !== null;
+  const inTeam = picked;
   const ribbon = away ? `back ${hourLabel(awayUntil)}` : STATUS_RIBBON[worker.status];
   const skills = skillsToday(worker);
   const state = away
     ? `Out until ${hourLabel(awayUntil)}, cannot join.`
     : inTeam
-      ? `In the team${draftIndex === 0 ? ' as leader' : ''}. Tap to take them off.`
+      ? 'In the team. Tap to take them off.'
       : 'Free. Tap to add to the team.';
   const label = `${worker.name}. ${skills
     .map((s) => `${SKILL_LABEL[s.skill].toLowerCase()} ${s.value}`)
@@ -53,17 +53,22 @@ export const WorkerPick = ({ worker, awayUntil, draftIndex, onTap }: WorkerPickP
       onClick={onTap}
     >
       {inTeam && (
-        <span className="pick-tag anim-thunk" aria-hidden="true">
-          {draftIndex === 0 ? 'lead' : `#${draftIndex + 1}`}
+        <span className="pick-tick anim-thunk" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 12 12">
+            <path d="M2.2 6.4 4.8 9 9.8 3.2" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </span>
       )}
-      <span className="relative flex justify-center" aria-hidden="true">
+      <span className="flex justify-center" aria-hidden="true">
         <WorkerPortrait workerId={worker.id} size={32} />
-        {ribbon !== null && (
-          <span className="pick-ribbon" data-kind={away ? 'away' : worker.status}>
-            {ribbon}
-          </span>
-        )}
+      </span>
+      {/* Under the face, never over it; the empty row keeps the five aligned. */}
+      <span
+        className="pick-ribbon"
+        data-kind={ribbon === null ? 'none' : away ? 'away' : worker.status}
+        aria-hidden="true"
+      >
+        {ribbon ?? ''}
       </span>
       <span className="pick-name" aria-hidden="true">
         {worker.name}

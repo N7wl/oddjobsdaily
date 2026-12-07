@@ -87,3 +87,14 @@ export const hashId = (s: string): number => {
   }
   return h >>> 0;
 };
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Dec 7" for "2026-12-07". */
+export const shortDay = (day: string): string => {
+  const [, month, date] = day.split('-').map(Number);
+  return `${MONTHS[(month ?? 1) - 1] ?? ''} ${date ?? ''}`.trim();
+};
+
+/** Community pick lines ("x% sent the same team") show from this many players. */
+export const MIN_PLAYERS_FOR_PICKS = 5;

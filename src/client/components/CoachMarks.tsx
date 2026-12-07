@@ -10,7 +10,7 @@ type CoachMarkProps = {
 export const COACH_STEPS = 4;
 
 const TIPS = [
-  'Tap a slip on the map to read the job',
+  'Tap a slip to read the job. Where it is pinned hints at what it needs',
   'Pick who you think fits',
   'Press Send',
   'Press Next hour. Teams report back when done',

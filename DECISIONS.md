@@ -311,3 +311,109 @@ rules, server, content and SPEC.md are untouched.
 - `src/client/lib/mapLayout.test.ts` runs with `npm run test:unit`. It references Node types
   with a triple-slash directive, because the client tsconfig (in `tools/`, which this change
   did not touch) has no Node types.
+
+## v5: seven fixes (2026-12-07)
+
+Branch `seven-fixes`, merged into `main` with `--no-ff`.
+
+### 1. No job repeats within 3 days
+
+- Jobs are dealt from two shuffled decks, one for solo jobs and one for crew jobs
+  (`dealHand` in `src/shared/engine.ts`). Dealing is deterministic in the day and the pool.
+  It replays day by day from `DEAL_EPOCH` (2026-12-01); a day before the epoch starts fresh.
+- Each day deals a hand big enough for the largest shift (7 solo + 7 crew with the real
+  content). A card dealt in the last `REPEAT_GAP_DAYS` (3) days is skipped and keeps its
+  place, so it comes up as soon as it may. An empty deck, or one with nothing dealable
+  left, is topped up with a fresh shuffle of the cards not already in it.
+- The guarantee: a job dealt on day D is not dealt on D+1, D+2 or D+3. This needs more than
+  3 days' worth of hands in each pool: 45 solo jobs against 21, and 30 crew jobs against 21
+  (9 to spare for a 7-card hand). A pool too small for the gap still deals a full shift,
+  repeating the oldest-dealt jobs.
+- The quality gate is unchanged. Each salt now picks its 12-14 jobs from the day's hand,
+  instead of from the whole pool, plus arrivals, patience and workers as before.
+  `generateReport` deals once per day and hands the deal to every try.
+- `src/shared/deal.test.ts` checks 60 days of generated puzzles from 2026-12-07 and 60 days
+  of hands for both the real content and the fixture pool. It also checks that dealing is
+  deterministic, ignores pool order, cycles through every job, and copes with a tiny pool.
+- Puzzles already frozen in Redis (any day already played) keep the jobs they were dealt.
+  From the next new day on, puzzles come from the decks.
+- 60-day balance report, before and after:
+
+  | pool | perfect / total pay (median) | greedy / perfect (median) | gate pass | tries (median, max) |
+  | --- | --- | --- | --- | --- |
+  | real content, before | 80.7% | 75.0% | 60/60 | 2, 16 |
+  | real content, after | 78.2% | 74.2% | 60/60 | 3, 22 |
+  | fixture pool, before | 83.3% | 73.9% | 60/60 | 2, 9 |
+  | fixture pool, after | 85.5% | 73.7% | 60/60 | 2, 11 |
+
+  The slowest day takes 11.8 ms over all its tries (budget 2 s).
+
+### 2. Archive shift
+
+- `GET /api/shift` now also returns `today` (UTC) and `todayPostUrl`. The URL is only looked
+  up on a post whose day is not today. It comes from `day:post:{today}`, and is null until
+  the 00:05 UTC cron (or the menu) has made today's post. The GET never creates a post.
+- A post for any other day is an archive shift:
+  - The splash reads "Archive shift #N · Dec 7" with "Play this shift" (or "View results")
+    and "Go to today's shift".
+  - The play screen's punch clock reads "Archive shift" where "Hour N of 8" goes. The time
+    card still shows the hour.
+  - On the result card the streak is hidden and "Today's shift" sits next to Share. With no
+    today's post yet, a note says it is posted just after midnight UTC.
+- Today's post opens with `navigateTo(url)` (AGENTS.md rule; no `window.location`).
+- An archive play still counts in that day's stats; the streak only moves for today's
+  day, as before.
+
+### 3. Crew jobs never state a team size
+
+- Removed from every blurb and title: "two of you", "bring a friend", "between you",
+  "it takes two", "a crew", "takes a crew", "one of you on each", "a double act",
+  "all of you", "together", "split up", "bring a team", "a judging panel".
+- Crew jobs now show their size by scale: an enormous wardrobe, a whole crowd, every last
+  crate, forty sheep. Three titles changed for the same reason: "Tug of War, Three Short",
+  "Quiz Night Ringers" and "Two Ghosts Wanted...".
+- Cue tests: the old crew-cue test is now two tests. One says no title or blurb uses a
+  team-size phrase. The other says every crew job carries a scale word (enormous, giant,
+  huge, whole, every, the lot, a mile, hundred, forty...).
+- Skill and tag cues that no job uses any more were dropped from the lists ("works out",
+  "double act", "climbs"), following the existing no-padding test.
+- Why lines are only shown after the shift, so one may still mention a double act.
+
+### 4. Where the job is
+
+- The ticket's client line reads "for Wopping Chain Ferry · at the harbour". It uses the
+  spoken name of the landmark of the job's first tag. On the rare day a landmark's three
+  spots are full and a slip borrows a spot elsewhere, the line still names the landmark
+  that is the hint.
+- Tip 1 was extended rather than adding a fifth tip, so the tour stays four steps: "Tap a
+  slip to read the job. Where it is pinned hints at what it needs".
+
+### 5. Team order
+
+- The ticket no longer says "The first one leads." Picked workers get a plain teal tick in
+  the corner instead of "lead" / "#2". The screen-reader label says "In the team".
+- The engine is untouched. `workerIds[0]` still fills `{worker}` in outcome lines
+  (SPEC rule 13). Order only changes the story line, never the score.
+
+### 6 and 7. Result screen
+
+- The streak ("3-day streak", "Best: 5") and "Share to comments" sit in the score card,
+  under a dashed rule right below "% of a perfect shift". They show above the fold at
+  360 x 640. Buttons there use 16px text so "Share to comments" stays on one line next to
+  the streak; on an archive shift the two buttons wrap to two rows.
+- "Tomorrow at the office", the player count and "Refresh community" stay below the jobs.
+- "x% sent the same team" / "x% also missed it" show only once at least 5 players have
+  clocked out (`MIN_PLAYERS_FOR_PICKS`). With fewer, a percentage says more about chance
+  than about the crowd.
+
+### Ticket worker cards
+
+- "burnt out", "fired up" and "back 12pm" now sit in the card's flow, under the portrait,
+  never over the face. Every card keeps an empty ribbon row when it has none, so the five
+  cards stay aligned. The sheet is about 14px taller.
+
+### Screens
+
+- New in `docs/screens/`: `archive-*`, `result-archive-*`, `result-few-players-360x640`,
+  `tips-360x640`. All the others were re-shot (the new deal gives the preview's mock day
+  different jobs). Preview scenes added: `archive`, `resultarchive`, `resultfew`.

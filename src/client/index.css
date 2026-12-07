@@ -581,27 +581,28 @@
     opacity: 0.55;
   }
 
-  .pick-tag {
+  /* A plain tick on every picked worker: the order they were tapped in never matters. */
+  .pick-tick {
     position: absolute;
     z-index: 1;
-    top: -8px;
-    left: 50%;
-    translate: -50% 0;
-    padding: 0 5px;
-    border-radius: 3px;
+    top: -7px;
+    right: -5px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 1.5px solid var(--color-paper);
+    border-radius: 50%;
     background: var(--color-accent);
     color: #fff;
-    font-family: var(--font-label);
-    font-size: 12px;
-    line-height: 15px;
-    font-weight: 700;
   }
 
+  /* In the flow under the portrait, so it never covers the face. */
   .pick-ribbon {
-    position: absolute;
-    bottom: -5px;
-    left: 50%;
-    translate: -50% 0;
+    max-width: 100%;
+    min-height: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding: 0 3px;
     border-radius: 2px;
     background: var(--color-ink);
@@ -611,6 +612,10 @@
     line-height: 14px;
     font-weight: 700;
     white-space: nowrap;
+  }
+
+  .pick-ribbon[data-kind='none'] {
+    background: none;
   }
 
   .pick-ribbon[data-kind='firedUp'] {
@@ -629,7 +634,7 @@
     line-clamp: 2;
     overflow: hidden;
     height: 30px;
-    margin-top: 3px;
+    margin-top: 1px;
     font-family: var(--font-sign);
     font-size: 12px;
     line-height: 15px;
@@ -1139,6 +1144,23 @@
   }
 
   /* ---------- result sheet ---------- */
+
+  /* Score card: streak and share right under the percentage line. */
+  .score-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    border-top: 1px dashed var(--color-ink-soft);
+  }
+
+  .score-actions .btn-primary,
+  .score-actions .btn-quiet {
+    min-width: 150px;
+    padding-inline: 10px;
+    font-size: 16px;
+    white-space: nowrap;
+  }
 
   .sheet-row {
     border-top: 1px dashed var(--color-ink-soft);

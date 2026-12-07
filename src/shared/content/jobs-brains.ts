@@ -4,9 +4,9 @@ import type { JobDef } from '../types.ts';
 export const BRAINS_JOBS: JobDef[] = [
   {
     id: 'quiz-night-ringer',
-    title: 'Quiz Night Ringers',
+    title: 'Quiz Night Grudge Match',
     client: 'Dabble Village Hall',
-    blurb: 'Eleven straight quiz defeats by the allotment society. The village crowds in. Know everything, between you.',
+    blurb: 'Eleven quiz defeats in a row by the allotment society. The whole village crowds in. Know everything.',
     why: 'Quiz nights are won by people who know things. Three of them, ideally, under pressure.',
     tags: ['crowds'],
     needs: { brains: 12 },
@@ -99,9 +99,9 @@ export const BRAINS_JOBS: JobDef[] = [
   },
   {
     id: 'maize-maze-rescue',
-    title: 'Rescue Party, Maize Maze',
+    title: 'Maize Maze Rescue',
     client: 'Bramblewick Farm Park',
-    blurb: 'Families are lost in the maze and the map is wrong. Solve it and carry the tired children out. Two of you.',
+    blurb: 'Whole families are lost in the giant maze and the map is wrong. Solve it and carry the tired children out.',
     why: 'A maze is a puzzle until the toddlers get tired. Then it is a long carry.',
     tags: ['kids'],
     needs: { brains: 6, muscle: 6 },
@@ -348,7 +348,7 @@ export const BRAINS_JOBS: JobDef[] = [
     id: 'rubber-duck-race',
     title: 'Rubber Duck Race Adjudication',
     client: 'Dabble River Carnival',
-    blurb: 'A river of rubber ducks, a photo finish, an angry crowd. Work out the winner, calm them down. Two of you.',
+    blurb: 'A whole river of rubber ducks, a photo finish, an angry crowd. Work out the winner, then calm everyone down.',
     why: 'Photo finishes need a careful eye. Angry duck owners need a soothing voice. Two people.',
     tags: ['water', 'crowds'],
     needs: { brains: 7, charm: 6 },

@@ -129,7 +129,9 @@ const isShiftResponse = (v: unknown): v is ShiftResponse =>
   isRec(v) &&
   isPuzzle(v.puzzle) &&
   isPlayer(v.player) &&
-  (v.community === null || isCommunity(v.community));
+  (v.community === null || isCommunity(v.community)) &&
+  isStr(v.today) &&
+  (v.todayPostUrl === null || isStr(v.todayPostUrl));
 
 const isSubmitResponse = (v: unknown): v is SubmitResponse =>
   isRec(v) &&

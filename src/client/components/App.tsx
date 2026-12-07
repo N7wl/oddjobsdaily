@@ -18,7 +18,8 @@ export const App = () => {
           puzzle={phase.puzzle}
           saved={phase.saved}
           submitting={submitting}
-          onFinish={(assignments) => void submit(phase.puzzle, assignments)}
+          archive={phase.archive !== null}
+          onFinish={(assignments) => void submit(phase.puzzle, assignments, phase.archive)}
         />
       );
     case 'result':
@@ -26,6 +27,7 @@ export const App = () => {
         <ResultScreen
           puzzle={phase.puzzle}
           view={phase.view}
+          archive={phase.archive}
           onRefresh={refreshCommunity}
         />
       );

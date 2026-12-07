@@ -48,5 +48,11 @@ export const ensurePostForDay = async (day: string): Promise<string> => {
   }
 };
 
+/** URL of today's post (UTC), or null while it has not been created yet. */
+export const todaysPostUrl = async (): Promise<string | null> => {
+  const postId = await redis.get(dayPostKey(todayUtc()));
+  return postId ? postUrl(postId) : null;
+};
+
 export const ensureTodaysPost = (): Promise<string> =>
   ensurePostForDay(todayUtc());

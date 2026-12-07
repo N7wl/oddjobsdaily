@@ -21,23 +21,34 @@ export type ResultView = {
   local: boolean;
 };
 
+/** Set on a post whose day is not today (UTC). */
+export type Archive = {
+  /** Today's post, or null while it has not been created yet. */
+  todayPostUrl: string | null;
+};
+
 export type ShiftPhase =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
-  | { kind: 'play'; puzzle: Puzzle; saved: SavedProgress | null }
-  | { kind: 'result'; puzzle: Puzzle; view: ResultView };
+  | { kind: 'play'; puzzle: Puzzle; saved: SavedProgress | null; archive: Archive | null }
+  | { kind: 'result'; puzzle: Puzzle; view: ResultView; archive: Archive | null };
+
+export const archiveOf = (res: ShiftResponse): Archive | null =>
+  res.puzzle.day === res.today ? null : { todayPostUrl: res.todayPostUrl };
 
 const phaseFor = (res: ApiResult<ShiftResponse>): ShiftPhase => {
   if (!res.ok) return { kind: 'error', message: res.message };
   const { puzzle, player, community } = res.data;
+  const archive = archiveOf(res.data);
   if (player.result) {
     return {
       kind: 'result',
       puzzle,
       view: { result: player.result, player, community, local: false },
+      archive,
     };
   }
-  return { kind: 'play', puzzle, saved: loadProgress(puzzle) };
+  return { kind: 'play', puzzle, saved: loadProgress(puzzle), archive };
 };
 
 export const useShift = () => {
@@ -60,7 +71,7 @@ export const useShift = () => {
   }, []);
 
   const submit = useCallback(
-    async (puzzle: Puzzle, assignments: Assignment[]) => {
+    async (puzzle: Puzzle, assignments: Assignment[], archive: Archive | null) => {
       setSubmitting(true);
       const res = await postSubmit({ day: puzzle.day, assignments });
       setSubmitting(false);
@@ -70,6 +81,7 @@ export const useShift = () => {
           kind: 'result',
           puzzle,
           view: { result, player, community, local: false },
+          archive,
         });
         return;
       }
@@ -82,6 +94,7 @@ export const useShift = () => {
           kind: 'result',
           puzzle,
           view: { result, player: null, community: null, local: true },
+          archive,
         });
       } catch {
         // Stay on the board; the button lets them try again.

@@ -416,7 +416,7 @@ const SKILL_CUES: Record<Skill, string[]> = {
     'push', 'pull', 'dig', 'weighs', 'tow', 'sweaty', 'holds it down',
   ],
   brains: [
-    'work out', 'works out', 'work it out', 'fix', 'fault', 'rewire', 'wiring', 'count',
+    'work out', 'work it out', 'fix', 'fault', 'rewire', 'wiring', 'count',
     'counted', 'sort', 'sums', 'puzzle', 'riddles', 'decode', 'shorthand', 'plan', 'measure',
     'solve', 'settings', 'reprogram', 'check', 'sources', 'quiz', 'long division', 'rewrite',
     'score', 'rank', 'survey', 'know everything',
@@ -425,7 +425,7 @@ const SKILL_CUES: Record<Skill, string[]> = {
     'talk', 'chatting', 'calm', 'coax', 'kind words', 'gentle word', 'reason with',
     'reassuring', 'entertain', 'entertained', 'perform', 'speech', 'smile', 'smiling',
     'kindly', 'apology', 'apologise', 'patter', 'sell', 'cheerful', 'friendly', 'lovely',
-    'win him round', 'double act', 'persuasive', 'mediate', 'storytime', 'compere',
+    'win him round', 'persuasive', 'mediate', 'storytime', 'compere',
   ],
 };
 
@@ -436,7 +436,7 @@ const TAG_CUES: Record<Tag, string[]> = {
   ],
   water: ['water', 'lake', 'swim', 'river', 'pool', 'sea', 'tide', 'pond', 'diving'],
   heights: [
-    'roof', 'high', 'climb', 'climbs', 'climbed', 'tower', 'tree', 'oak', 'lighthouse',
+    'roof', 'high', 'climb', 'climbed', 'tower', 'tree', 'oak', 'lighthouse',
     'floors up',
   ],
   kids: [
@@ -458,10 +458,21 @@ const TAG_CUES: Record<Tag, string[]> = {
   crowds: ['crowd', 'crowds', 'crowded', 'queue', 'packed', 'public'],
 };
 
-/** Words that say one worker will not be enough. Team jobs need one; solo jobs must not. */
-const CREW_CUES = [
-  'bring a friend', 'it takes two', 'a crew', 'two of you', 'all of you', 'between you',
-  'together', 'one of you', 'double act', 'split up', 'bring a team', 'judging panel',
+/**
+ * Crew jobs never state a team size; they show it by scale (an enormous
+ * thing, a whole crowd, every last one). No job may use these phrases.
+ */
+const TEAM_SIZE_PHRASES = [
+  'bring a friend', 'it takes two', 'takes a crew', 'a crew', 'two of you', 'all of you',
+  'between you', 'together', 'one of you', 'double act', 'split up', 'bring a team',
+  'judging panel', 'a pair', 'three of you', 'team of',
+];
+
+/** Scale words: every crew job carries at least one. */
+const SCALE_CUES = [
+  'enormous', 'giant', 'huge', 'whole', 'every', 'every last', 'the lot', 'a mile',
+  'hundred', 'hundreds', 'thousand', 'forty', 'fifty', 'sixty', 'ninety', 'thirty',
+  'eleven', 'very heavy',
 ];
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -530,17 +541,23 @@ void test('every tag is cued in the title or blurb, and no other tag is', () => 
   }
 });
 
-void test('crew jobs say one person is not enough; solo jobs do not', () => {
-  const crew = cueRe(CREW_CUES);
+void test('no job states a team size', () => {
+  const sized = cueRe(TEAM_SIZE_PHRASES);
   for (const job of JOBS) {
-    const hit = crew.exec(scenario(job));
-    if (job.teamMax > 1) assert.ok(hit, `${job.id}: crew job with no crew cue`);
-    else assert.equal(hit, null, `${job.id}: solo job says "${hit?.[0] ?? ''}"`);
+    const hit = sized.exec(scenario(job));
+    assert.equal(hit, null, `${job.id}: states a team size with "${hit?.[0] ?? ''}"`);
+  }
+});
+
+void test('crew jobs show their size by scale', () => {
+  const scale = cueRe(SCALE_CUES);
+  for (const job of JOBS) {
+    if (job.teamMax > 1) assert.ok(scale.test(scenario(job)), `${job.id}: crew job with no scale cue`);
   }
 });
 
 void test('each cue is used by at least one job (no padding the lists)', () => {
-  const lists = [...Object.values(SKILL_CUES), ...Object.values(TAG_CUES), CREW_CUES];
+  const lists = [...Object.values(SKILL_CUES), ...Object.values(TAG_CUES)];
   for (const cues of lists) {
     for (const cue of cues) {
       assert.ok(JOBS.some((j) => cueRe([cue]).test(scenario(j))), `cue "${cue}" is unused`);

@@ -30,6 +30,8 @@ type PlayScreenProps = {
   puzzle: Puzzle;
   saved: SavedProgress | null;
   submitting: boolean;
+  /** An old day's post (labelled "Archive shift"). */
+  archive: boolean;
   onFinish: (assignments: Assignment[]) => void;
 };
 
@@ -39,7 +41,7 @@ export type Sheet =
   | { kind: 'worker'; workerId: string }
   | { kind: 'reports'; focusJobId: string | null };
 
-export const PlayScreen = ({ puzzle, saved, submitting, onFinish }: PlayScreenProps) => {
+export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: PlayScreenProps) => {
   const reducer = useMemo(() => makePlayReducer(puzzle), [puzzle]);
   const [state, dispatch] = useReducer(reducer, saved, initialPlayState);
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -173,7 +175,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, onFinish }: PlayScreenPr
     <div className="screen cork overflow-hidden">
       <main ref={mainRef} className="relative mx-auto flex h-full w-full max-w-[640px] flex-col">
         <header className="clock-housing on-dark relative z-10 flex h-[48px] shrink-0 items-center gap-[6px] pr-0 pl-2">
-          <PunchClock hour={hour} />
+          <PunchClock hour={hour} archive={archive} />
           <p className="m-0 ml-auto shrink-0 text-right" aria-live="polite">
             {/* Re-keyed so the total thunks when a team brings pay back. */}
             <span
