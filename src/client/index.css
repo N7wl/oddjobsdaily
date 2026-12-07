@@ -22,6 +22,8 @@
   --color-messy: #a5460c;
   --color-disaster: #a11d18;
   --color-missed: #57504a;
+  /* the red string from the agency to a job: a thing on the board, not UI */
+  --color-string: #b3352c;
 
   --font-type:
     'American Typewriter', 'Courier Prime', ui-monospace, 'SFMono-Regular',
@@ -120,18 +122,10 @@
     display: none;
   }
 
-  .tag-chip.quirk-chip {
-    width: 100%;
-    font-size: 9px;
-    letter-spacing: 0;
-    padding: 1px 0;
-    text-align: center;
-  }
-
   .label {
     font-family: var(--font-label);
-    font-size: 10px;
-    line-height: 12px;
+    font-size: 12px;
+    line-height: 15px;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -166,92 +160,253 @@
     font-weight: 700;
   }
 
-  /* ---------- job tickets ---------- */
+  /* ---------- town map ---------- */
 
-  .ticket {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-height: 44px;
-    padding: 13px 8px 7px;
-    border: 0;
-    border-radius: 3px;
-    text-align: left;
-    color: var(--color-ink);
-    background-color: var(--color-paper);
-    background-image: repeating-linear-gradient(
-      to bottom,
-      transparent 0 17px,
-      rgb(42 33 26 / 0.055) 17px 18px
-    );
-    box-shadow:
-      0 2px 3px rgb(42 33 26 / 0.35),
-      0 7px 10px -5px rgb(42 33 26 / 0.5);
+  .map-board {
+    background: transparent;
   }
 
-  .ticket::before {
+  /* the town map: a big sheet of paper pinned to the cork */
+  .map-sheet {
+    border-radius: 2px;
+    background-color: var(--color-paper);
+    background-image:
+      radial-gradient(ellipse at 30% 20%, rgb(255 255 255 / 0.5), transparent 60%),
+      radial-gradient(ellipse at 80% 90%, rgb(125 86 48 / 0.12), transparent 55%);
+    box-shadow:
+      0 2px 3px rgb(42 33 26 / 0.35),
+      0 10px 18px -6px rgb(42 33 26 / 0.5);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .map-sheet {
+      transition: translate 220ms ease;
+    }
+  }
+
+  /* brass pins in the sheet's corners */
+  .map-sheet::before,
+  .map-sheet::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    top: -3px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #f8e39a, var(--color-brass) 55%, #7c5d12);
+    box-shadow: 0 2px 2px rgb(0 0 0 / 0.4);
+    pointer-events: none;
+  }
+
+  .map-sheet::before {
+    left: -3px;
+  }
+
+  .map-sheet::after {
+    right: -3px;
+  }
+
+  .map-label {
+    font-family: var(--font-sign);
+    font-size: 12px;
+    font-style: italic;
+    fill: var(--color-ink);
+    paint-order: stroke;
+    stroke: var(--color-paper);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+
+  .map-label[data-bold='true'] {
+    font-style: normal;
+    font-weight: 700;
+  }
+
+  .map-title {
+    font-family: var(--font-sign);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    fill: var(--color-ink);
+  }
+
+  /* next hour's arrivals, pencilled in */
+  .pencil circle {
+    stroke: var(--color-ink-soft);
+    stroke-width: 1.3px;
+    stroke-dasharray: 3 3;
+    opacity: 0.75;
+  }
+
+  .pencil text {
+    font-family: var(--font-label);
+    font-size: 12px;
+    font-weight: 700;
+    fill: var(--color-ink-soft);
+  }
+
+  .red-string {
+    fill: none;
+    stroke: var(--color-string);
+    stroke-width: 1.7px;
+    stroke-linecap: round;
+  }
+
+  .string-pin {
+    fill: var(--color-string);
+    stroke: #5e1712;
+    stroke-width: 1px;
+  }
+
+  /* a job pinned on the map */
+  .slip {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 44px;
+    padding: 6px 2px 2px;
+    border: 0;
+    border-radius: 3px;
+    color: var(--color-ink);
+    background-color: var(--color-laminate);
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0 13px,
+      rgb(42 33 26 / 0.06) 13px 14px
+    );
+    box-shadow:
+      0 1px 2px rgb(42 33 26 / 0.4),
+      0 5px 8px -4px rgb(42 33 26 / 0.55);
+  }
+
+  /* the pin */
+  .slip::before {
     content: '';
     position: absolute;
     top: -5px;
     left: 50%;
-    width: 13px;
-    height: 13px;
-    margin-left: -6.5px;
+    width: 11px;
+    height: 11px;
+    margin-left: -5.5px;
     border-radius: 50%;
-    background: radial-gradient(
-      circle at 35% 30%,
-      #f8e39a,
-      var(--color-brass) 55%,
-      #7c5d12
-    );
+    background: radial-gradient(circle at 35% 30%, #f8e39a, var(--color-brass) 55%, #7c5d12);
     box-shadow: 0 2px 2px rgb(0 0 0 / 0.45);
   }
 
-  .tilt-0 {
-    rotate: -1.5deg;
-  }
-  .tilt-1 {
-    rotate: 0.9deg;
-  }
-  .tilt-2 {
-    rotate: -0.6deg;
-  }
-  .tilt-3 {
-    rotate: 1.6deg;
-  }
-  .tilt-4 {
-    rotate: 0.3deg;
+  .slip-pay {
+    font-family: var(--font-type);
+    font-size: 15px;
+    line-height: 18px;
+    font-weight: 700;
+    white-space: nowrap;
   }
 
-  .ticket[aria-pressed='true'] {
-    rotate: 0deg;
-    translate: 0 -2px;
-    background-color: var(--color-laminate);
+  .slip[data-last='true'] {
+    justify-content: space-between;
+    padding-bottom: 0;
+    outline: 2px solid var(--color-disaster);
+    outline-offset: -1px;
+  }
+
+  .slip-last {
+    align-self: stretch;
+    margin: 0 -2px;
+    border-radius: 0 0 3px 3px;
+    background: var(--color-disaster);
+    color: #fff;
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 14px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-align: center;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .slip[data-selected='true'] {
+    z-index: 3;
     outline: 3px solid var(--color-accent);
     outline-offset: 1px;
-    box-shadow:
-      0 4px 6px rgb(42 33 26 / 0.35),
-      0 14px 18px -8px rgb(42 33 26 / 0.6);
+    translate: 0 -2px;
   }
 
-  .ticket[data-sent='true'] {
+  .slip[data-state='sent'] {
     background-color: var(--color-accent-wash);
+    justify-content: flex-start;
+    padding-top: 4px;
   }
 
-  .ticket:focus-visible {
+  .slip[data-state='out'] {
+    background-color: var(--color-paper-dim);
+    justify-content: flex-start;
+    padding-top: 4px;
+  }
+
+  .slip[data-state='back'] {
+    padding-top: 5px;
+  }
+
+  /* the team's portraits hang along the slip's foot */
+  .slip-team {
+    display: flex;
+    margin-top: 1px;
+  }
+
+  .slip-team > * + * {
+    margin-left: -6px;
+  }
+
+  .slip-more {
+    position: relative;
+    padding: 0 3px;
+    border-radius: 4px;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 19px;
+    font-weight: 700;
+  }
+
+  .slip:focus-visible {
     outline: 3px solid var(--color-ink);
     outline-offset: 2px;
   }
 
+  .map-note {
+    position: absolute;
+    z-index: 4;
+    top: 14px;
+    left: 50%;
+    margin: 0;
+    padding: 4px 10px;
+    translate: -50% 0;
+    border-radius: 3px;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 2px 4px rgb(0 0 0 / 0.4);
+  }
+
   .tag-chip {
     font-family: var(--font-label);
-    font-size: 10px;
-    line-height: 12px;
+    font-size: 12px;
+    line-height: 15px;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    padding: 1px 4px;
+    padding: 1px 5px;
     border: 1px solid var(--color-ink-soft);
     border-radius: 2px;
     color: var(--color-ink);
@@ -264,71 +419,6 @@
     box-shadow: 0 1px 1px rgb(42 33 26 / 0.25);
   }
 
-  /* the job's story: the only clue to what it really takes */
-  .ticket-blurb {
-    display: block;
-    font-size: 11px;
-    line-height: 14px;
-    color: var(--color-ink);
-  }
-
-  .ticket-rule {
-    border-top: 1px dashed var(--color-ink-soft);
-    margin-top: auto;
-    padding-top: 4px;
-  }
-
-  /* section labels pinned to the cork: ink tape, paper letters */
-  .board-heading {
-    font-family: var(--font-label);
-    font-size: 10px;
-    line-height: 12px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    padding: 3px 8px;
-    border-radius: 2px;
-    background: var(--color-ink);
-    color: var(--color-paper);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
-  }
-
-  /* a report clipped to the board when a team is back */
-  .report {
-    padding: 7px 8px 8px;
-    border-radius: 3px;
-    color: var(--color-ink);
-    background-color: var(--color-paper);
-    background-image: repeating-linear-gradient(
-      to bottom,
-      transparent 0 14px,
-      rgb(42 33 26 / 0.055) 14px 15px
-    );
-    box-shadow:
-      0 2px 3px rgb(42 33 26 / 0.35),
-      0 7px 10px -5px rgb(42 33 26 / 0.5);
-  }
-
-  .report[data-fresh='false'] {
-    background-color: var(--color-paper-dim);
-    box-shadow: 0 1px 2px rgb(42 33 26 / 0.35);
-  }
-
-  /* a team still out: a carbon copy, no verdict yet */
-  .away-slip {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 32px;
-    padding: 4px 8px;
-    border: 1px dashed var(--color-ink-soft);
-    border-radius: 3px;
-    background: rgb(251 243 223 / 0.88);
-    color: var(--color-ink);
-    font-size: 12px;
-    line-height: 15px;
-  }
-
   .mini-portrait {
     display: block;
     border: 1.5px solid var(--color-paper);
@@ -337,39 +427,286 @@
     box-shadow: 0 1px 2px rgb(42 33 26 / 0.4);
   }
 
-  /* ---------- team panel (crew sheet) ---------- */
+  /* ---------- header ---------- */
 
-  .team-panel {
+  .reports-tab {
     position: relative;
-    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 4px 4px 0 0;
+    background: var(--color-paper);
     color: var(--color-ink);
-    background-color: var(--color-paper);
-    background-image: repeating-linear-gradient(
-      to bottom,
-      transparent 0 17px,
-      rgb(42 33 26 / 0.055) 17px 18px
-    );
-    border-top: 2px solid var(--color-ink);
-    box-shadow: 0 -4px 8px rgb(42 33 26 / 0.35);
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 15px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    align-self: flex-end;
+    box-shadow: inset 0 -2px 0 var(--color-brass);
   }
 
-  .panel-blurb {
+  .reports-count {
+    min-width: 22px;
+    padding: 2px 5px;
+    border-radius: 999px;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-size: 12px;
+    line-height: 14px;
+    text-align: center;
+  }
+
+  .reports-tab[data-fresh='true'] .reports-count {
+    background: var(--color-accent);
+    color: #fff;
+  }
+
+  /* ---------- bottom sheet ---------- */
+
+  .sheet-scrim {
+    background: rgb(42 33 26 / 0.18);
+  }
+
+  .sheet {
+    position: relative;
+    color: var(--color-ink);
+    background-color: var(--color-paper);
+    border-top: 2px solid var(--color-ink);
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 -6px 16px rgb(42 33 26 / 0.45);
+  }
+
+  .sheet-grab {
+    padding-top: 6px;
+    cursor: grab;
+  }
+
+  .sheet-handle {
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin: 0 auto 2px;
+    border-radius: 3px;
+    background: var(--color-rule);
+  }
+
+  .sheet-close:focus-visible {
+    outline-offset: -4px;
+  }
+
+  .sheet-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-top: -6px;
+    border: 0;
+    background: transparent;
+    color: var(--color-ink);
+    font-family: var(--font-sign);
+    font-size: 26px;
+    line-height: 1;
+  }
+
+  .sheet-body {
+    padding-top: 4px;
+  }
+
+  .ticket-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ticket-facts li {
+    padding: 2px 7px;
+    border: 1px solid var(--color-ink-soft);
+    border-radius: 3px;
+    background: var(--color-laminate);
+    font-family: var(--font-label);
+    font-size: 13px;
+    line-height: 17px;
+    font-weight: 700;
+  }
+
+  .ticket-facts li[data-last='true'] {
+    border-color: var(--color-disaster);
+    background: var(--color-disaster);
+    color: #fff;
+    text-transform: uppercase;
+  }
+
+  /* a worker to pick in the ticket sheet */
+  .pick {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 2px 5px;
+    border: 1.5px solid var(--color-rule);
+    border-radius: 8px;
+    color: var(--color-ink);
+    background: linear-gradient(160deg, var(--color-laminate), #f3ecd6);
+    box-shadow: 0 2px 3px rgb(42 33 26 / 0.3);
+  }
+
+  .pick[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px var(--color-accent);
+    background: var(--color-accent-wash);
+  }
+
+  .pick[data-away='true'] {
+    background: var(--color-paper-dim);
+    box-shadow: none;
+    border-style: dashed;
+  }
+
+  .pick[data-away='true'] .portrait {
+    filter: grayscale(1);
+    opacity: 0.55;
+  }
+
+  .pick-tag {
+    position: absolute;
+    z-index: 1;
+    top: -8px;
+    left: 50%;
+    translate: -50% 0;
+    padding: 0 5px;
+    border-radius: 3px;
+    background: var(--color-accent);
+    color: #fff;
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 15px;
+    font-weight: 700;
+  }
+
+  .pick-ribbon {
+    position: absolute;
+    bottom: -5px;
+    left: 50%;
+    translate: -50% 0;
+    padding: 0 3px;
+    border-radius: 2px;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .pick-ribbon[data-kind='firedUp'] {
+    background: var(--color-accent);
+    color: #fff;
+  }
+
+  .pick-ribbon[data-kind='away'] {
+    background: var(--color-ink-soft);
+  }
+
+  .pick-name {
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    font-size: 11px;
-    line-height: 14px;
-    color: var(--color-ink);
+    height: 30px;
+    margin-top: 3px;
+    font-family: var(--font-sign);
+    font-size: 12px;
+    line-height: 15px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-align: center;
+  }
+
+  .pick-skill {
+    display: flex;
+    justify-content: space-between;
+    padding: 0 2px;
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 15px;
+  }
+
+  .pick-quirk {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 3px;
+    border: 1px solid var(--color-ink-soft);
+    border-radius: 2px;
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 15px;
+    font-weight: 700;
+  }
+
+  .id-photo {
+    padding: 3px;
+    border: 1.5px solid var(--color-rule);
+    border-radius: 6px;
+    background: var(--color-laminate);
+  }
+
+  .skill-dot {
+    width: 12px;
+    height: 12px;
+    border: 1.5px solid var(--color-ink);
+    border-radius: 50%;
+  }
+
+  .skill-dot[data-on='true'] {
+    background: var(--color-ink);
+  }
+
+  .quirk-note {
+    padding: 8px 10px;
+    border: 1px dashed var(--color-ink-soft);
+    border-radius: 4px;
+    background: var(--color-laminate);
+  }
+
+  .label[data-free='true'] {
+    color: var(--color-accent-deep);
+  }
+
+  .report-row {
+    padding: 10px 0;
+  }
+
+  .report-row[data-focus='true'] {
+    margin: 0 -8px;
+    padding: 10px 8px;
+    border-radius: 4px;
+    background: var(--color-accent-wash);
   }
 
   /* the job's why line on the result sheet: a pencilled margin note */
   .why-note {
     padding-left: 8px;
     border-left: 3px solid var(--color-ink-soft);
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 13px;
+    line-height: 18px;
     font-style: italic;
     color: var(--color-ink);
   }
@@ -410,54 +747,14 @@
   }
 
   .need-count {
-    font-size: 12px;
-    line-height: 14px;
+    font-size: 13px;
+    line-height: 16px;
     font-weight: 700;
     white-space: nowrap;
   }
 
   .need-count[data-met='true'] {
     color: var(--color-great);
-  }
-
-  .crew-slot {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 38px;
-    border: 1.5px dashed var(--color-ink-soft);
-    border-radius: 6px;
-    background: rgb(255 253 246 / 0.6);
-  }
-
-  .crew-slot[data-filled='true'] {
-    border-style: solid;
-    border-color: var(--color-ink);
-  }
-
-  .crew-lead {
-    position: absolute;
-    bottom: -5px;
-    left: 50%;
-    translate: -50% 0;
-    padding: 0 3px;
-    border-radius: 2px;
-    background: var(--color-ink);
-    color: var(--color-paper);
-    font-family: var(--font-label);
-    font-size: 8px;
-    line-height: 10px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .btn-primary.btn-send {
-    min-height: 44px;
-    padding: 0 12px;
-    font-size: 16px;
   }
 
   /* ---------- stamps and rating chips ---------- */
@@ -480,14 +777,15 @@
 
   .rate-chip {
     display: inline-block;
+    flex: none;
     max-width: 100%;
-    padding: 1px 3px;
+    padding: 1px 4px;
     border-radius: 2px;
     background: var(--rate);
     color: #fff;
     font-family: var(--font-label);
-    font-size: 10px;
-    line-height: 12px;
+    font-size: 12px;
+    line-height: 15px;
     font-weight: 700;
     letter-spacing: 0.03em;
     text-transform: uppercase;
@@ -512,26 +810,27 @@
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.5);
   }
 
-  /* ---------- preview strip ---------- */
-
-  .preview-band {
-    background: rgb(251 243 223 / 0.6);
-    border-top: 1px dashed rgb(42 33 26 / 0.55);
+  /* a result row's stamp: DISASTER fits in 100px */
+  .stamp.stamp-row {
+    font-size: 13px;
+    line-height: 18px;
+    letter-spacing: 0.04em;
   }
 
-  .preview-slip {
-    flex: none;
-    padding: 3px 7px;
-    border: 1px dashed var(--color-ink-soft);
-    border-radius: 3px;
-    background: rgb(251 243 223 / 0.75);
-    color: var(--color-ink);
-    font-size: 11px;
+  /* fits across a 56px slip */
+  .stamp.stamp-mini {
+    max-width: none;
+    padding: 0 3px;
+    border-width: 1.5px;
+    font-family: var(--font-label);
+    font-size: 12px;
     line-height: 14px;
-    white-space: nowrap;
+    letter-spacing: 0;
+    rotate: -8deg;
+    background: rgb(255 253 246 / 0.85);
   }
 
-  /* ---------- worker badges ---------- */
+  /* ---------- worker badges (the row under the map) ---------- */
 
   .tray {
     background: linear-gradient(var(--color-cork-deep), #6a4827);
@@ -540,48 +839,19 @@
   }
 
   .badge {
-    position: relative;
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
+    gap: 0;
     min-width: 0;
     min-height: 44px;
-    padding: 11px 2px 4px;
+    padding: 3px 2px 2px;
     border: 1.5px solid var(--color-rule);
-    border-radius: 8px;
+    border-radius: 7px;
     color: var(--color-ink);
     background: linear-gradient(160deg, var(--color-laminate), #f3ecd6);
     box-shadow: 0 2px 4px rgb(0 0 0 / 0.4);
-    overflow: hidden;
-  }
-
-  /* lanyard slot */
-  .badge::before {
-    content: '';
-    position: absolute;
-    top: 4px;
-    left: 50%;
-    width: 18px;
-    height: 4px;
-    margin-left: -9px;
-    border-radius: 2px;
-    background: var(--color-cork-deep);
-    box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.5);
-  }
-
-  /* laminate sheen */
-  .badge::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      115deg,
-      transparent 38%,
-      rgb(255 255 255 / 0.45) 47%,
-      transparent 56%
-    );
-    pointer-events: none;
   }
 
   .badge[data-away='true'] {
@@ -594,64 +864,50 @@
     opacity: 0.6;
   }
 
-  /* free and able to join the selected job's crew */
-  .badge[data-pick='true'] {
-    border: 2px dashed var(--color-accent);
-  }
-
-  .badge[data-inspected='true'] {
-    border-color: var(--color-ink);
-    box-shadow: 0 0 0 2px var(--color-ink);
-  }
-
-  /* in the team being built */
-  .badge[aria-pressed='true'] {
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent);
-    background: var(--color-accent-wash);
-  }
-
-  .draft-tag {
-    position: absolute;
-    z-index: 1;
-    top: 2px;
-    left: 2px;
-    padding: 0 3px;
-    border-radius: 2px;
-    background: var(--color-accent);
-    color: #fff;
-    font-family: var(--font-label);
-    font-size: 9px;
-    line-height: 11px;
+  .badge-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    width: 100%;
+    height: 28px;
+    margin-top: 1px;
+    font-family: var(--font-sign);
+    font-size: 12px;
+    line-height: 14px;
     font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: -0.02em;
+    text-align: center;
+  }
+
+  .badge-state {
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--color-accent-deep);
+  }
+
+  .badge[data-away='true'] .badge-state {
+    color: var(--color-ink);
+  }
+
+  /* "back at 2pm" when the badge is wide enough, "back 2pm" when not */
+  .badge-at {
+    display: none;
+  }
+
+  @container (min-width: 68px) {
+    .badge-at {
+      display: inline;
+    }
   }
 
   .badge:focus-visible {
     outline: 3px solid var(--color-paper);
     outline-offset: 1px;
-  }
-
-  .status-flag {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -1px;
-    text-align: center;
-    font-family: var(--font-label);
-    font-size: 9px;
-    line-height: 11px;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    color: var(--color-paper);
-    background: var(--color-ink);
-  }
-
-  .status-flag[data-kind='firedUp'] {
-    background: var(--color-accent);
-    color: #fff;
   }
 
   /* ---------- buttons ---------- */
@@ -713,7 +969,7 @@
 
   .coach {
     position: absolute;
-    z-index: 20;
+    z-index: 25;
     left: 8px;
     right: 8px;
     display: flex;
@@ -723,9 +979,38 @@
     border-radius: 8px;
     background: var(--color-ink);
     color: var(--color-paper);
-    font-size: 13px;
-    line-height: 16px;
+    font-size: 14px;
+    line-height: 18px;
     box-shadow: 0 6px 14px rgb(0 0 0 / 0.5);
+  }
+
+  /* over the map and the footer the tip lets taps through to what is
+     under it; only its button takes a tap */
+  .coach[data-place='map'],
+  .coach[data-place='above-next'] {
+    pointer-events: none;
+  }
+
+  .coach[data-place='map'] {
+    bottom: 12px;
+  }
+
+  .coach[data-place='above-next'] {
+    bottom: calc(100% + 8px);
+  }
+
+  /* inside the ticket sheet the tip sits in the flow, so it never hides
+     the job's story */
+  .coach[data-place='above-picks'],
+  .coach[data-place='above-send'] {
+    position: relative;
+    left: auto;
+    right: auto;
+    margin-top: 12px;
+  }
+
+  .coach[data-place='above-picks'] {
+    margin-bottom: -6px;
   }
 
   .coach::after {
@@ -746,14 +1031,15 @@
     border-top-color: var(--color-ink);
   }
 
-  /* points at the Send button, which sits at the right of the crew sheet */
-  .coach[data-arrow-x='right']::after {
+  /* points at the Send button, at the right of its row */
+  .coach[data-place='above-send']::after {
     left: auto;
-    right: 56px;
+    right: 34px;
     margin-left: 0;
   }
 
   .coach-ok {
+    pointer-events: auto;
     flex: none;
     min-width: 64px;
     min-height: 44px;
@@ -762,6 +1048,7 @@
     background: transparent;
     color: var(--color-paper);
     font-family: var(--font-sign);
+    font-size: 15px;
     font-weight: 700;
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -857,6 +1144,36 @@
     border-top: 1px dashed var(--color-ink-soft);
   }
 
+  .result-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 52px;
+    padding: 8px 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-ink);
+    font: inherit;
+    text-align: left;
+  }
+
+  .result-caret {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    margin: 0 4px 0 2px;
+    border-right: 2px solid var(--color-ink);
+    border-bottom: 2px solid var(--color-ink);
+    rotate: 45deg;
+    translate: 0 -2px;
+  }
+
+  .result-caret[data-open='true'] {
+    rotate: -135deg;
+    translate: 0 2px;
+  }
+
   .memo {
     background: var(--color-accent-wash);
     border-left: 5px solid var(--color-accent);
@@ -866,19 +1183,6 @@
 /* ---------- motion (only when the player allows it) ---------- */
 
 @media (prefers-reduced-motion: no-preference) {
-  @keyframes pin-in {
-    from {
-      opacity: 0;
-      translate: 0 -14px;
-      scale: 1.06;
-    }
-    to {
-      opacity: 1;
-      translate: 0 0;
-      scale: 1;
-    }
-  }
-
   @keyframes thunk {
     0% {
       opacity: 0;
@@ -917,10 +1221,6 @@
     }
   }
 
-  .anim-pin-in {
-    animation: pin-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
-  }
-
   .anim-thunk {
     animation: thunk 240ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
   }
@@ -937,7 +1237,60 @@
     animation: bob 1.6s ease-in-out infinite;
   }
 
-  .ticket,
+  @keyframes drop {
+    0% {
+      opacity: 0;
+      translate: 0 -18px;
+      scale: 1.12;
+    }
+    70% {
+      opacity: 1;
+      translate: 0 1px;
+      scale: 0.97;
+    }
+    100% {
+      translate: 0 0;
+      scale: 1;
+    }
+  }
+
+  @keyframes sheet-up {
+    from {
+      translate: 0 100%;
+    }
+    to {
+      translate: 0 0;
+    }
+  }
+
+  @keyframes string-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .anim-drop {
+    animation: drop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  }
+
+  .anim-sheet {
+    animation: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+
+  .anim-string {
+    stroke-dasharray: 1;
+    animation: string-draw 420ms ease-out both;
+  }
+
+  .sheet {
+    transition: translate 160ms ease;
+  }
+
+  .slip,
+  .pick,
   .badge,
   .btn-primary {
     transition:

@@ -1,4 +1,4 @@
-import type { Rating, Skill, WorkerStatus } from '../../shared/types';
+import type { Rating, ShiftWorker, Skill, WorkerStatus } from '../../shared/types';
 
 export const SKILLS: Skill[] = ['muscle', 'brains', 'charm'];
 
@@ -26,6 +26,19 @@ export const STATUS_MOD: Record<WorkerStatus, number> = {
   normal: 0,
   burntOut: -1,
   firedUp: 1,
+};
+
+/** Ribbon on a worker's portrait for today's status. */
+export const STATUS_RIBBON: Record<WorkerStatus, string | null> = {
+  normal: null,
+  burntOut: 'burnt out',
+  firedUp: 'fired up',
+};
+
+/** A worker's skills as they count today, status included. */
+export const skillsToday = (w: ShiftWorker): { skill: Skill; value: number }[] => {
+  const mod = STATUS_MOD[w.status];
+  return SKILLS.map((skill) => ({ skill, value: w.skills[skill] + mod }));
 };
 
 /** 0 -> "9am", 3 -> "12pm", 4 -> "1pm", 8 -> "5pm". */

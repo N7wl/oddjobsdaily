@@ -12,14 +12,14 @@ const NeedBar = ({ skill, need, have }: NeedBarProps) => {
   const pct = need > 0 ? Math.min(100, Math.round((have / need) * 100)) : 100;
   return (
     <div
-      className="flex h-[16px] items-center gap-2"
+      className="flex min-h-[18px] items-center gap-2"
       role="meter"
       aria-label={`${SKILL_LABEL[skill]}: needed ${need}, team had ${have}`}
       aria-valuemin={0}
       aria-valuemax={need}
       aria-valuenow={Math.min(have, need)}
     >
-      <span className="label w-[48px] shrink-0">{SKILL_LABEL[skill]}</span>
+      <span className="label w-[60px] shrink-0">{SKILL_LABEL[skill]}</span>
       <span className="need-track" data-met={met}>
         <span className="need-fill" style={{ width: `${pct}%` }} />
       </span>
