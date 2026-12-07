@@ -7,6 +7,7 @@ import {
   signed,
   skillsToday,
 } from '../lib/format';
+import { WILDCARD_RIBBON } from '../lib/wildcard';
 import { WorkerPortrait } from './WorkerPortrait';
 
 type WorkerPickProps = {
@@ -31,14 +32,19 @@ const STATUS_SPOKEN = {
 export const WorkerPick = ({ worker, awayUntil, picked, onTap }: WorkerPickProps) => {
   const away = awayUntil !== null;
   const inTeam = picked;
-  const ribbon = away ? `back ${hourLabel(awayUntil)}` : STATUS_RIBBON[worker.status];
+  const wild = worker.move !== undefined;
+  const ribbon = away
+    ? `back ${hourLabel(awayUntil)}`
+    : wild
+      ? WILDCARD_RIBBON
+      : STATUS_RIBBON[worker.status];
   const skills = skillsToday(worker);
   const state = away
     ? `Out until ${hourLabel(awayUntil)}, cannot join.`
     : inTeam
       ? 'In the team. Tap to take them off.'
       : 'Free. Tap to add to the team.';
-  const label = `${worker.name}. ${skills
+  const label = `${worker.name}${wild ? ", today's wildcard" : ''}. ${skills
     .map((s) => `${SKILL_LABEL[s.skill].toLowerCase()} ${s.value}`)
     .join(', ')}. Quirk: ${worker.quirk.text} (${worker.quirk.tag} ${signed(worker.quirk.mod)}).${STATUS_SPOKEN[worker.status]} ${state}`;
 
@@ -65,7 +71,7 @@ export const WorkerPick = ({ worker, awayUntil, picked, onTap }: WorkerPickProps
       {/* Under the face, never over it; the empty row keeps the five aligned. */}
       <span
         className="pick-ribbon"
-        data-kind={ribbon === null ? 'none' : away ? 'away' : worker.status}
+        data-kind={ribbon === null ? 'none' : away ? 'away' : wild ? 'wildcard' : worker.status}
         aria-hidden="true"
       >
         {ribbon ?? ''}

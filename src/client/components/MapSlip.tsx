@@ -93,7 +93,7 @@ export const MapSlip = ({
         ? `${job.title}. Sent ${spokenTeam(team)} this hour. Open the ticket to call them back.`
         : state === 'out'
           ? `${job.title}. ${spokenTeam(team)} out on the job, back at ${hourLabel(backAt)}.`
-          : `${job.title}. Back: ${result ? `${result.rating}, earned ${money(result.earned)}` : 'report in'}. Open the report.`;
+          : `${job.title}. Back: ${result ? `${result.move === 'mog' ? 'mogged' : result.rating}, earned ${money(result.earned)}` : 'report in'}. Open the report.`;
 
   return (
     <button
@@ -117,7 +117,7 @@ export const MapSlip = ({
       {state === 'back' && result ? (
         <span className="flex max-w-full min-w-0 flex-col items-center gap-[1px]">
           <span className="slip-pay text-[13px]!">+{money(result.earned)}</span>
-          <RatingStamp rating={result.rating} variant="mini" />
+          <RatingStamp rating={result.rating} variant="mini" move={result.move} />
         </span>
       ) : (
         <span className="flex max-w-full min-w-0 items-center gap-[3px]">

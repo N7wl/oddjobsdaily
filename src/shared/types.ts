@@ -52,7 +52,28 @@ export type JobDef = {
   lines: Record<Rating, string>;
 };
 
-export type ShiftWorker = WorkerDef & { status: WorkerStatus };
+/**
+ * A wildcard's once-per-shift move. `mog` and `announce` change the score
+ * and are stored on the assignment; `requirements` only shows a job's hidden
+ * needs on the player's device and never reaches the server.
+ */
+export type WildcardMove = 'mog' | 'announce' | 'requirements';
+
+/** The moves that change the score (see Assignment.move). */
+export type ScoringMove = 'mog' | 'announce';
+
+/**
+ * One of the daily wildcards: a worker like the regulars (skills 1-5, total
+ * 8 or 9, one quirk) plus a signature move. Every player gets the same
+ * wildcard on the same day, chosen from the date alone.
+ */
+export type WildcardDef = WorkerDef & { move: WildcardMove };
+
+/**
+ * `move` is set only on the day's wildcard. Its status is always normal.
+ * Puzzles frozen before wildcards existed have no worker with a move.
+ */
+export type ShiftWorker = WorkerDef & { status: WorkerStatus; move?: WildcardMove };
 
 export type ShiftJob = JobDef & { arrives: number; patience: number };
 
@@ -71,11 +92,24 @@ export type Puzzle = {
 
 /**
  * A whole team (1 to 5 distinct free workers, any job) is sent in one go.
- * `workerIds[0]` is the team leader.
+ * `workerIds[0]` is the team leader. `move` is the wildcard's scoring move,
+ * used on this job (at most once per shift): `mog` needs the wildcard
+ * Mogger alone, `announce` needs the wildcard Larper on the team. Absent on
+ * every ordinary assignment, including all made before wildcards existed.
  */
-export type Assignment = { jobId: string; workerIds: string[]; hour: number };
+export type Assignment = {
+  jobId: string;
+  workerIds: string[];
+  hour: number;
+  move?: ScoringMove;
+};
 
-/** `workerIds` is empty when the job was missed. */
+/**
+ * `workerIds` is empty when the job was missed. `move` is copied from the
+ * assignment: a mogged job is rated great; an announced job keeps its
+ * rating and earns double pay when great, else nothing. `line` is then the
+ * move's line instead of the job's own.
+ */
 export type JobResult = {
   jobId: string;
   workerIds: string[];
@@ -83,6 +117,7 @@ export type JobResult = {
   rating: Rating;
   earned: number;
   line: string;
+  move?: ScoringMove;
 };
 
 export type ShiftResult = {

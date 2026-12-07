@@ -123,6 +123,24 @@ void test('report cards show the full pay beside what was earned, except for gre
   assert.equal(cardMoneyText(cardMoney(0, 90, 'disaster')), '+$0 of $90');
 });
 
+void test('moves on report cards: mogged is great, announced shows only what it earned', () => {
+  assert.equal(cardMoneyText(cardMoney(90, 90, 'great', 'mog')), '+$90');
+  assert.equal(cardMoneyText(cardMoney(180, 90, 'great', 'announce')), '+$180');
+  assert.equal(cardMoneyText(cardMoney(0, 90, 'ok', 'announce')), '+$0');
+  assert.equal(cardMoneyText(cardMoney(0, 90, 'disaster', 'announce')), '+$0');
+});
+
+void test('pace counts an announced job at double pay, so earned never passes possible', () => {
+  const great = report('a', 0, 90, 'great', 1);
+  const announced: ReturnedJob = { ...great, result: { ...great.result, earned: 180, move: 'announce' } };
+  const flop = report('b', 0, 50, 'ok', 1);
+  const flopped: ReturnedJob = { ...flop, result: { ...flop.result, earned: 0, move: 'announce' } };
+  const mogged: ReturnedJob = { ...great, result: { ...great.result, move: 'mog' } };
+  assert.deepEqual(paceOf([announced, flopped]), { earned: 180, possible: 280 });
+  assert.deepEqual(paceOf([mogged]), { earned: 90, possible: 90 });
+  assert.equal(pacePercent(paceOf([announced])), 100);
+});
+
 void test('wordCount counts words across any spacing', () => {
   assert.equal(wordCount('Haul the piano'), 3);
   assert.equal(wordCount('  two   words\n'), 2);

@@ -12,10 +12,12 @@ gets the same shift, and there is no luck, so there is a perfect score to chase.
 
 - The shift is 8 one-hour turns. The first turn starts at 9am, the last starts at 4pm, and
   the shift ends at 5pm.
-- Each day has 12 to 14 jobs and 5 workers. The workers are picked from a roster of 10.
-- Workers have three skills: muscle, intelligence and charm (`brains` in code and data; INT
-  where space is short). Each worker also has one quirk that adds or removes 2 skill points
-  on jobs with a matching tag (for example animals, water or heights).
+- Each day has 12 to 14 jobs and 5 workers: 4 regulars picked from a roster of 10, plus
+  today's wildcard (see below).
+- Workers have three skills: strength, intelligence and charm (`muscle`, `brains` and `charm`
+  in code and data; STR, INT and CHA in the worker picker, where space is short). Each worker
+  also has one quirk that adds or removes 2 skill points on jobs with a matching tag (for
+  example animals, water or heights).
 - A job needs one or two skills at a hidden level, which is a team total for bigger jobs. It
   also has a duration of 1 to 4 hours, a pay amount, and a patience window. A job that is not
   assigned inside its window is missed.
@@ -35,6 +37,22 @@ gets the same shift, and there is no luck, so there is a perfect score to chase.
 - Press "Next hour" to advance. You see the jobs that have arrived and a dimmed preview of
   the jobs arriving next hour. On the last hour the button reads "End shift" and submits.
 
+### Today's wildcard
+
+Every day the agency gets one wildcard worker, the same for every player, chosen from the
+date (there is no luck). The wildcard takes the fifth place on the shift, wears a WILDCARD
+ribbon, and has skills and a quirk like anyone else, plus one move it can use once per shift.
+The game shows today's wildcard with a short spin at the start of your shift.
+
+| Wildcard     | Move                  | What it does                                                    |
+| ------------ | --------------------- | --------------------------------------------------------------- |
+| Mogger       | Mog                   | Send Mogger alone to any job and pick "Mog it": the job counts as great and pays in full, whatever it needs. |
+| Larper       | Thrilled to announce  | Pick "Announce it" for a team with Larper on it: if the job goes great it pays double, otherwise it pays nothing. |
+| Open To Work | Read the requirements | Show one open job's hidden needs and tags. Open To Work does not have to go. It never changes the score. |
+
+The three take turns: the same wildcard never comes two days running, and all three come up
+equally often.
+
 ### Ratings and pay
 
 Each team member adds their skills (base skill, plus quirk on a matching job, plus today's
@@ -49,11 +67,13 @@ short of the job's needs, added up over the needed skills.
 | 3 or more | Disaster | 0%         |
 | Not sent  | Missed   | 0          |
 
-Your score is the total pay earned.
+Your score is the total pay earned. A mogged job is great; an announced job pays double when
+great and nothing otherwise.
 
 ### Stars
 
-Stars compare your score with the day's perfect score.
+Stars compare your score with the day's perfect score. The perfect score counts the
+wildcard's move, so on a Larper day it can be more than the total pay on offer.
 
 | Score              | Stars |
 | ------------------ | ----- |
@@ -70,24 +90,30 @@ scores the shift again itself, so the stored result does not depend on the clien
 After the shift you get a result card: stars and score against perfect, then the reveal for
 each job: the team you sent, its rating and outcome line, the job's true needs as paper bars
 against what your team had, its tags, and a short line on why it needed what it needed. It
-also shows how many players sent the same team, your streak, a teaser for tomorrow, and a
-button that posts a spoiler-free summary as a comment on the post.
+also says where today's wildcard used its move (or that it never did), how many players sent
+the same team, your streak, a teaser for tomorrow, and a button that posts a summary as a
+comment on the post: squares only, plus one line naming the job if a move was used (for
+example "Mogger mogged The Haunted Piano.").
 
 ## How daily content works
 
 - The day is the UTC date. The puzzle is generated from a seed based on that date, so the
   same date always gives the same puzzle and every player gets the same one.
-- The generator picks 5 workers and 12 to 14 jobs, about half of them solo jobs and the rest
-  crew jobs. It then sets arrival hours (2 or 3 jobs at 9am, at most 3 per hour, none in the
+- The generator picks 4 regulars, then adds the day's wildcard last, and 12 to 14 jobs, about
+  half of them solo jobs and the rest crew jobs. The wildcard is dealt from its own deck,
+  replayed day by day like the jobs, so it depends on the date alone. It then sets arrival hours (2 or 3 jobs at 9am, at most 3 per hour, none in the
   last hour) and a patience of 1 or 2 hours for each job.
-- An exact solver works out the best possible score with full knowledge of the day. That is the
-  perfect score shown on the result card.
-- A quality gate checks each generated day. The perfect score must be at least 70% of the
+- An exact solver works out the best possible score with full knowledge of the day, using the
+  wildcard's move on whichever job and hour is best. That is the perfect score shown on the
+  result card.
+- A quality gate checks each generated day, measured without the wildcard's move (the
+  wildcard counts as a plain worker). The perfect score must be at least 70% of the
   total pay on offer. A simple greedy player must score between 45% and 80% of perfect. Each
   hour, in arrival order, the greedy player (who can see the needs) sends the smallest free
   team that would do a job great, else the best team it can make. It never sends a team that would earn nothing. If a
   day fails, the generator tries again with a new seed, up to 60 tries, and keeps the closest
-  one if none pass. A whole day, all tries included, takes a few milliseconds.
+  one if none pass. A whole day, all tries included, takes about 5 ms on average (under 30 ms
+  at most) on a laptop.
 - The server generates each day's puzzle once and stores it in Redis. After that it is
   frozen for that day.
 
@@ -95,11 +121,12 @@ button that posts a spoiler-free summary as a comment on the post.
 
 Each day is shaped by how everyone played the day before.
 
-- The server counts how often each of yesterday's 5 workers was used across all submitted
-  shifts. A worker counts once for each job their team was sent to.
+- The server counts how often each of yesterday's 4 regulars was used across all submitted
+  shifts. A worker counts once for each job their team was sent to. The wildcard is left out:
+  it is never burnt out or fired up.
 - The most used worker is **burnt out** today: minus 1 on every skill.
 - The least used worker is **fired up** today: plus 1 on every skill.
-- Both workers are always part of today's team of 5.
+- Both workers are always among today's 4 regulars.
 - Ties go to the worker whose id comes first alphabetically.
 - If nobody submitted a shift yesterday, or all workers were used equally, there are no
   modifiers today.

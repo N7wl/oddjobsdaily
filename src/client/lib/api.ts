@@ -42,12 +42,18 @@ const MAX_TEAM = 5;
 const isTeam = (v: unknown, min: number): v is string[] =>
   isStrArray(v) && v.length >= min && v.length <= MAX_TEAM;
 
+/** No move (any saved or stored assignment from before wildcards), or a scoring move. */
+const isMoveField = (v: Rec): boolean => !('move' in v) || v.move === 'mog' || v.move === 'announce';
+
 export const isAssignment = (v: unknown): v is Assignment =>
   isRec(v) &&
   isStr(v.jobId) &&
   isTeam(v.workerIds, 1) &&
   isNum(v.hour) &&
-  Number.isInteger(v.hour);
+  Number.isInteger(v.hour) &&
+  isMoveField(v);
+
+const WILDCARD_MOVES: unknown[] = ['mog', 'announce', 'requirements'];
 
 const isWorker = (v: unknown): v is ShiftWorker =>
   isRec(v) &&
@@ -62,7 +68,8 @@ const isWorker = (v: unknown): v is ShiftWorker =>
   isRec(v.quirk) &&
   isStr(v.quirk.text) &&
   isStr(v.quirk.tag) &&
-  isNum(v.quirk.mod);
+  isNum(v.quirk.mod) &&
+  (!('move' in v) || WILDCARD_MOVES.includes(v.move));
 
 const isJob = (v: unknown): v is ShiftJob =>
   isRec(v) &&
@@ -95,7 +102,8 @@ const isJobResult = (v: unknown): v is JobResult =>
   (v.hour === null || isNum(v.hour)) &&
   isRating(v.rating) &&
   isNum(v.earned) &&
-  isStr(v.line);
+  isStr(v.line) &&
+  isMoveField(v);
 
 const isShiftResult = (v: unknown): v is ShiftResult =>
   isRec(v) &&

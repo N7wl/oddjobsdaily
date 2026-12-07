@@ -53,12 +53,20 @@ export const isPuzzle = (value: unknown): value is Puzzle =>
   Array.isArray(value.jobs) &&
   value.jobs.every(hasStringId);
 
+/**
+ * No move, or one of the two scoring moves. Whether it is today's
+ * wildcard's, unused and with the right team is scoreShift's check.
+ */
+const isMoveField = (value: Record<string, unknown>): boolean =>
+  !('move' in value) || value.move === 'mog' || value.move === 'announce';
+
 export const isAssignment = (value: unknown): value is Assignment =>
   isRecord(value) &&
   isId(value.jobId) &&
   isTeam(value.workerIds) &&
   typeof value.hour === 'number' &&
-  Number.isInteger(value.hour);
+  Number.isInteger(value.hour) &&
+  isMoveField(value);
 
 const isAssignments = (value: unknown): value is Assignment[] =>
   Array.isArray(value) &&
@@ -69,13 +77,16 @@ const isAssignments = (value: unknown): value is Assignment[] =>
 export const hasDistinctJobs = (assignments: Assignment[]): boolean =>
   isDistinct(assignments.map((a) => a.jobId));
 
-/** Copies only the known fields, so extra request data is never stored. */
+/**
+ * Copies only the known fields, so extra request data is never stored. An
+ * assignment with no move stays exactly as it was before wildcards.
+ */
 export const cleanAssignments = (assignments: Assignment[]): Assignment[] =>
-  assignments.map(({ jobId, workerIds, hour }) => ({
-    jobId,
-    workerIds: [...workerIds],
-    hour,
-  }));
+  assignments.map(({ jobId, workerIds, hour, move }) =>
+    move === undefined
+      ? { jobId, workerIds: [...workerIds], hour }
+      : { jobId, workerIds: [...workerIds], hour, move }
+  );
 
 /** `workerIds` is the team, empty when the job was missed. */
 const isJobResult = (value: unknown): value is JobResult =>

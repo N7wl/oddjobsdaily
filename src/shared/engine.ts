@@ -1,8 +1,15 @@
 // Pure game engine. No Devvit imports. Used by client and server. See SPEC.md
-// (v3: hidden needs, free team size).
+// (v3: hidden needs, free team size; v9: the daily wildcard).
 // NOTE: relative imports inside src/shared must keep the explicit `.ts`
 // extension so `node --test` can load these files directly.
-import { JOBS, WORKERS } from './content/index.ts';
+import {
+  ANNOUNCE_LINES,
+  JOBS,
+  MOG_LINES,
+  WILDCARDS,
+  WORKERS,
+  isScoringMove,
+} from './content/index.ts';
 import { hashString, mulberry32, shuffled, weightedIndex } from './rng.ts';
 import type { Rng } from './rng.ts';
 import type {
@@ -12,10 +19,12 @@ import type {
   JobResult,
   Puzzle,
   Rating,
+  ScoringMove,
   ShiftJob,
   ShiftResult,
   ShiftWorker,
   Skill,
+  WildcardDef,
   WorkerDef,
   WorkerStatus,
 } from './types.ts';
@@ -184,6 +193,26 @@ const findWorker = (puzzle: Puzzle, workerId: string): ShiftWorker | undefined =
 const findJob = (puzzle: Puzzle, jobId: string): ShiftJob | undefined =>
   puzzle.jobs.find((j) => j.id === jobId);
 
+/**
+ * The day's wildcard: the one worker with a move. Undefined on a puzzle
+ * frozen before wildcards existed.
+ */
+export const wildcardOf = (workers: readonly ShiftWorker[]): ShiftWorker | undefined =>
+  workers.find((w) => w.move !== undefined);
+
+/**
+ * Ids of the shift's regular workers, in order. Wildcards are left out of
+ * tomorrow's burnt out and fired up workers.
+ */
+export const regularIds = (workers: readonly ShiftWorker[]): string[] =>
+  workers.filter((w) => w.move === undefined).map((w) => w.id);
+
+/** The day's wildcard when its move is `move` (and changes the score). */
+const scoringWildcard = (
+  workers: readonly ShiftWorker[],
+  move: ScoringMove
+): ShiftWorker | undefined => workers.find((w) => w.move === move);
+
 const jobOrThrow = (puzzle: Puzzle, jobId: string): ShiftJob => {
   const job = findJob(puzzle, jobId);
   if (job === undefined) throw new Error(`Unknown job "${jobId}"`);
@@ -250,6 +279,35 @@ export const workerFreeAt = (
   return freeAt;
 };
 
+/**
+ * Why the scoring move on `next` (if any) is not allowed, or null. A move
+ * must belong to the day's wildcard and is used at most once per shift.
+ * Mog needs the wildcard Mogger alone; an announcement needs the wildcard
+ * Larper on the team. An assignment with no move is always fine here.
+ */
+const assignMoveProblem = (
+  puzzle: Puzzle,
+  current: Assignment[],
+  next: Assignment
+): string | null => {
+  // A stray `"move": null` from JSON is not "no move": it fails below.
+  const move: unknown = next.move;
+  if (move === undefined) return null;
+  if (!isScoringMove(move)) return `Unknown move "${String(move)}"`;
+  const wildcard = scoringWildcard(puzzle.workers, move);
+  if (wildcard === undefined) return `Move "${move}" does not belong to today's wildcard`;
+  if (current.some((a) => a.move !== undefined)) {
+    return `The wildcard's move was already used this shift`;
+  }
+  if (move === 'mog' && (next.workerIds.length !== 1 || next.workerIds[0] !== wildcard.id)) {
+    return `Mog needs ${wildcard.name} alone on "${next.jobId}"`;
+  }
+  if (move === 'announce' && !next.workerIds.includes(wildcard.id)) {
+    return `An announcement needs ${wildcard.name} on the team for "${next.jobId}"`;
+  }
+  return null;
+};
+
 /** Why `next` cannot be added to `current`, or null when it is legal. */
 const assignProblem = (
   puzzle: Puzzle,
@@ -282,6 +340,8 @@ const assignProblem = (
   if (next.hour < job.arrives || next.hour >= job.arrives + job.patience) {
     return `Job "${next.jobId}" cannot be assigned at hour ${next.hour}`;
   }
+  const moveProblem = assignMoveProblem(puzzle, current, next);
+  if (moveProblem !== null) return moveProblem;
   const end = next.hour + job.duration;
   for (const a of current) {
     const other = findJob(puzzle, a.jobId);
@@ -300,6 +360,8 @@ const assignProblem = (
  * MAX_TEAM_SIZE (5) distinct known workers (whatever the job's teamMax),
  * `next.hour` is a whole hour 0-7 inside the job's window, and every member is
  * free for the whole of the job. A job may run past the end of the shift.
+ * A move on `next` must be the day's wildcard's, unused so far in `current`,
+ * with Mogger alone (mog) or Larper on the team (announce).
  */
 export const canAssign = (
   puzzle: Puzzle,
@@ -310,6 +372,31 @@ export const canAssign = (
 /** {worker} is the leader's name, {team} every member's name (rule 13). */
 const fillLine = (template: string, leader: string, team: string): string =>
   template.split('{worker}').join(leader).split('{team}').join(team);
+
+/** A move's line, with {job} as the job's title. Mog lines are picked by job id. */
+const moveLine = (move: ScoringMove, job: JobDef, rating: WorkedRating): string => {
+  const template =
+    move === 'mog'
+      ? (MOG_LINES[hashString(job.id) % MOG_LINES.length] ?? MOG_LINES[0] ?? '{job}')
+      : ANNOUNCE_LINES[rating === 'great' ? 'great' : 'flop'];
+  return template.split('{job}').join(job.title);
+};
+
+/**
+ * Rating and pay of a team on a job, with the assignment's move. Mog: great,
+ * full pay, whatever the job needs. Announce: rated as normal; double pay
+ * when great, else nothing. No move: rule 8.
+ */
+const ratedWithMove = (
+  members: readonly ShiftWorker[],
+  job: JobDef,
+  move: ScoringMove | undefined
+): { rating: WorkedRating; earned: number } => {
+  if (move === 'mog') return { rating: 'great', earned: job.pay };
+  const rating = ratingFor(shortfall(members, job));
+  if (move === 'announce') return { rating, earned: rating === 'great' ? job.pay * 2 : 0 };
+  return { rating, earned: earnedFor(job.pay, rating) };
+};
 
 /** Throws on illegal input. The order of `assignments` does not matter. */
 export const scoreShift = (
@@ -341,23 +428,28 @@ export const scoreShift = (
         line: fillLine(job.lines.missed, 'Nobody', 'Nobody'),
       };
     }
-    // Validated above: every id is known and distinct.
+    // Validated above: every id is known and distinct, and any move is legal.
     const members = membersOrThrow(puzzle, assignment.workerIds);
-    const rating = ratingFor(shortfall(members, job));
-    const earned = earnedFor(job.pay, rating);
+    const { move } = assignment;
+    const { rating, earned } = ratedWithMove(members, job, move);
     score += earned;
-    return {
+    const result: JobResult = {
       jobId: job.id,
       workerIds: members.map((m) => m.id),
       hour: assignment.hour,
       rating,
       earned,
-      line: fillLine(
-        job.lines[rating],
-        members[0]?.name ?? 'Nobody',
-        teamLabel(members.map((m) => m.name))
-      ),
+      line:
+        move === undefined
+          ? fillLine(
+              job.lines[rating],
+              members[0]?.name ?? 'Nobody',
+              teamLabel(members.map((m) => m.name))
+            )
+          : moveLine(move, job, rating),
     };
+    if (move !== undefined) result.move = move;
+    return result;
   });
 
   return {
@@ -415,12 +507,13 @@ const shortfallTable = (workers: readonly ShiftWorker[], job: JobDef): number[] 
 };
 
 /**
- * Pay of every subset on `job`; 0 for the empty team and for teams over
- * MAX_TEAM_SIZE (only possible with more than 5 workers). teamMax plays no part.
+ * Pay of every subset from its shortfall table (see shortfallTable); 0 for
+ * the empty team and for teams over MAX_TEAM_SIZE (only possible with more
+ * than 5 workers). teamMax plays no part.
  */
-const earnedTable = (workers: readonly ShiftWorker[], job: JobDef): number[] =>
-  shortfallTable(workers, job).map((s, mask) =>
-    mask === 0 || bitCount(mask) > MAX_TEAM_SIZE ? 0 : earnedFor(job.pay, ratingFor(s))
+const earnedFrom = (shortfalls: readonly number[], pay: number): number[] =>
+  shortfalls.map((s, mask) =>
+    mask === 0 || bitCount(mask) > MAX_TEAM_SIZE ? 0 : earnedFor(pay, ratingFor(s))
   );
 
 /**
@@ -540,27 +633,60 @@ const usefulTeams = (earned: readonly number[]): Team[] => {
   return teams.sort((a, b) => b.gain - a.gain || a.mask - b.mask);
 };
 
+/**
+ * Teams that can carry the wildcard's scoring move on a job, with what the
+ * move pays. Mog: the wildcard alone, full pay whatever the job needs.
+ * Announce: teams with the wildcard that rate great, double pay, minimal
+ * (no other member can be dropped and still rate great); an announcement
+ * that is not great pays nothing, so it is never worth making. Best pay
+ * first. Empty when the wildcard is not in the shift (index < 0).
+ */
+const moveTeams = (
+  move: ScoringMove,
+  wildcard: number,
+  shortfalls: readonly number[],
+  job: JobDef
+): Team[] => {
+  if (wildcard < 0 || job.pay <= 0) return [];
+  const bit = 1 << wildcard;
+  if (move === 'mog') return [{ mask: bit, gain: job.pay }];
+  const teams: Team[] = [];
+  shortfalls.forEach((missing, mask) => {
+    if ((mask & bit) === 0 || missing > 0 || bitCount(mask) > MAX_TEAM_SIZE) return;
+    for (let rest = mask & ~bit; rest !== 0; rest &= rest - 1) {
+      if ((shortfalls[mask ^ (rest & -rest)] ?? 1) <= 0) return;
+    }
+    teams.push({ mask, gain: job.pay * 2 });
+  });
+  return teams.sort((a, b) => a.mask - b.mask);
+};
+
 /** Swap bits a and b of mask. */
 const swapBits = (mask: number, a: number, b: number): number =>
   ((mask >> a) & 1) === ((mask >> b) & 1) ? mask : mask ^ ((1 << a) | (1 << b));
 
 /**
- * Exact best possible score (rule 9).
+ * Exact best possible score (rule 9), the wildcard's scoring move included.
  *
  * DFS over hours. A state is (hour, jobs handled or gone, each worker's
- * free-at hour relative to the hour), memoized with its exact value. Inside an
- * hour it places every set of disjoint teams on the open jobs (each open job
- * gets a useful team of free workers of any size, whatever its teamMax, or
- * waits / expires).
+ * free-at hour relative to the hour, whether the move is used), memoized
+ * with its exact value. Inside an hour it places every set of disjoint teams
+ * on the open jobs (each open job gets a useful team of free workers of any
+ * size, whatever its teamMax, or waits / expires). While the move is unused,
+ * any open job may instead take one of its move teams (see moveTeams), at
+ * any hour, once per shift.
  *
  * Branch and bound: a partial placement is dropped when its pay so far plus
- * an optimistic bound (the best pay of every job still reachable) cannot beat
- * the best already found for this state. Each state's own value stays exact,
- * so the memo only ever holds exact values.
+ * an optimistic bound (the best pay of every job still reachable, plus,
+ * while the move is unused, the most the move could add on any one of them)
+ * cannot beat the best already found for this state. Each state's own value
+ * stays exact, so the memo only ever holds exact values. A job only the move
+ * can pay is open only while the move is unused.
  *
  * Workers whose pay tables are symmetric on every job (swapping them never
  * changes any team's pay) are interchangeable, so their free times are
- * sorted within the group before the memo lookup.
+ * sorted within the group before the memo lookup. The wildcard with a
+ * scoring move is never merged with anyone.
  */
 export const solvePerfect = (
   workers: ShiftWorker[],
@@ -576,7 +702,8 @@ export const solvePerfect = (
   }
   if (jobCount === 0 || workerCount === 0) return 0;
 
-  const earned = jobs.map((job) => earnedTable(workers, job));
+  const shortfalls = jobs.map((job) => shortfallTable(workers, job));
+  const earned = jobs.map((job, j) => earnedFrom(shortfalls[j] ?? [], job.pay));
   const teams = earned.map(usefulTeams);
   const maxGain = teams.map((list) => list[0]?.gain ?? 0);
   const durations = jobs.map((job) => job.duration);
@@ -585,25 +712,49 @@ export const solvePerfect = (
     Math.min(HOURS_PER_SHIFT - 1, job.arrives + job.patience - 1)
   );
 
-  // openAt[h]: jobs that can be started at hour h and pay something.
+  // The wildcard's scoring move, if the shift has one.
+  const moveIndex = workers.findIndex((w) => isScoringMove(w.move));
+  const moveWorker = workers[moveIndex];
+  const move: ScoringMove | null =
+    moveWorker !== undefined && isScoringMove(moveWorker.move) ? moveWorker.move : null;
+  const byMove = jobs.map((job, j) =>
+    move === null ? [] : moveTeams(move, moveIndex, shortfalls[j] ?? [], job)
+  );
+  const moveGain = byMove.map((list) => list.reduce((most, t) => Math.max(most, t.gain), 0));
+  // What the move could add on a job over its best ordinary team.
+  const extra = moveGain.map((gain, j) => Math.max(0, gain - (maxGain[j] ?? 0)));
+
+  // openAt[u][h]: jobs that can be started at hour h and pay something,
+  // with the move unused (u = 0: the move can pay too) or used (u = 1).
   // goneAt[h]: jobs whose window closed before hour h.
-  const openAt: number[] = [];
+  const openAt: [number[], number[]] = [[], []];
   const goneAt: number[] = [];
   for (let hour = 0; hour < HOURS_PER_SHIFT; hour++) {
     let open = 0;
+    let openUsed = 0;
     let gone = 0;
     jobs.forEach((job, j) => {
-      if ((maxGain[j] ?? 0) <= 0) return;
+      const pays = (maxGain[j] ?? 0) > 0;
+      if (!pays && (moveGain[j] ?? 0) <= 0) return;
       if (job.arrives + job.patience <= hour) gone |= 1 << j;
-      else if (job.arrives <= hour) open |= 1 << j;
+      else if (job.arrives <= hour) {
+        open |= 1 << j;
+        if (pays) openUsed |= 1 << j;
+      }
     });
-    openAt.push(open);
+    openAt[0].push(open);
+    openAt[1].push(openUsed);
     goneAt.push(gone);
   }
-  // futureAt[h]: jobs that can still be started at hour h or later.
-  const futureAt: number[] = new Array<number>(HOURS_PER_SHIFT + 1).fill(0);
-  for (let hour = HOURS_PER_SHIFT - 1; hour >= 0; hour--) {
-    futureAt[hour] = (futureAt[hour + 1] ?? 0) | (openAt[hour] ?? 0);
+  // futureAt[u][h]: jobs that can still be started at hour h or later.
+  const futureAt: [number[], number[]] = [
+    new Array<number>(HOURS_PER_SHIFT + 1).fill(0),
+    new Array<number>(HOURS_PER_SHIFT + 1).fill(0),
+  ];
+  for (const u of [0, 1] as const) {
+    for (let hour = HOURS_PER_SHIFT - 1; hour >= 0; hour--) {
+      futureAt[u][hour] = (futureAt[u][hour + 1] ?? 0) | (openAt[u][hour] ?? 0);
+    }
   }
   const gainOf = (mask: number): number => {
     let total = 0;
@@ -612,9 +763,17 @@ export const solvePerfect = (
     }
     return total;
   };
+  const extraOf = (mask: number): number => {
+    let most = 0;
+    for (let rest = mask; rest !== 0; rest &= rest - 1) {
+      most = Math.max(most, extra[lowestBitIndex(rest)] ?? 0);
+    }
+    return most;
+  };
 
   // Interchangeable workers: groupOf[w] is the first worker symmetric to w.
   const symmetric = (a: number, b: number): boolean =>
+    (move === null || (a !== moveIndex && b !== moveIndex)) &&
     earned.every((row) => row.every((gain, mask) => row[swapBits(mask, a, b)] === gain));
   const groupOf = workers.map((_, w) => {
     for (let v = 0; v < w; v++) if (symmetric(v, w)) return v;
@@ -633,20 +792,31 @@ export const solvePerfect = (
   let radix = 2;
   for (const d of durations) radix = Math.max(radix, d);
   const numericKeys =
-    2 ** jobCount * radix ** workerCount * HOURS_PER_SHIFT < Number.MAX_SAFE_INTEGER;
-  const keyFor = (hour: number, mask: number, free: readonly number[]): number | string => {
-    if (!numericKeys) return `${hour}|${mask}|${free.join(',')}`;
+    2 ** jobCount * radix ** workerCount * HOURS_PER_SHIFT * 2 < Number.MAX_SAFE_INTEGER;
+  const keyFor = (
+    hour: number,
+    mask: number,
+    free: readonly number[],
+    used: boolean
+  ): number | string => {
+    if (!numericKeys) return `${hour}|${mask}|${free.join(',')}|${used ? 1 : 0}`;
     let key = mask;
     for (const f of free) key = key * radix + (f - hour);
-    return key * HOURS_PER_SHIFT + hour;
+    return (key * HOURS_PER_SHIFT + hour) * 2 + (used ? 1 : 0);
   };
 
   const memo = new Map<number | string, number>();
 
-  const solveHour = (hour: number, handled: number, free: readonly number[]): number => {
+  const solveHour = (
+    hour: number,
+    handled: number,
+    free: readonly number[],
+    used: boolean
+  ): number => {
     if (hour >= HOURS_PER_SHIFT) return 0;
+    const u = used || move === null ? 1 : 0;
     const mask = handled | (goneAt[hour] ?? 0);
-    const reachable = (futureAt[hour] ?? 0) & ~mask;
+    const reachable = (futureAt[u][hour] ?? 0) & ~mask;
     if (reachable === 0) return 0;
 
     const now = free.map((f) => Math.max(f, hour));
@@ -656,7 +826,7 @@ export const solvePerfect = (
         now[w] = sorted[i] ?? hour;
       });
     }
-    const key = keyFor(hour, mask, now);
+    const key = keyFor(hour, mask, now, u === 1);
     const cached = memo.get(key);
     if (cached !== undefined) return cached;
 
@@ -665,48 +835,63 @@ export const solvePerfect = (
       if (f <= hour) freeMask |= 1 << w;
     });
     const open: number[] = [];
-    const openMask = (openAt[hour] ?? 0) & ~mask;
+    const openMask = (openAt[u][hour] ?? 0) & ~mask;
     for (let rest = openMask; rest !== 0; rest &= rest - 1) {
       open.push(lowestBitIndex(rest));
     }
+    // The most the unused move could still add, on any one reachable job.
+    const moveBound = u === 1 ? 0 : extraOf(reachable);
 
     let best = 0;
     if (freeMask === 0 || open.length === 0) {
-      best = solveHour(hour + 1, mask, now);
+      best = solveHour(hour + 1, mask, now, u === 1);
     } else {
-      // index: next open job to decide. bound: best pay of every job still
-      // reachable after this hour's decisions so far.
+      // index: next open job to decide. bound: best ordinary pay of every
+      // job still reachable after this hour's decisions so far. usedNow:
+      // the move is used (before this hour or on a job placed this hour).
       const place = (
         index: number,
         freeNow: number,
         gain: number,
         bound: number,
-        placed: number
+        placed: number,
+        usedNow: boolean
       ): void => {
-        if (gain + bound <= best) return;
+        if (gain + bound + (usedNow ? 0 : moveBound) <= best) return;
         const j = open[index];
         if (j === undefined) {
-          const value = gain + solveHour(hour + 1, mask | placed, now);
+          const value = gain + solveHour(hour + 1, mask | placed, now, usedNow);
           if (value > best) best = value;
           return;
         }
         const jobGain = maxGain[j] ?? 0;
         const end = hour + (durations[j] ?? 1);
-        for (const team of teams[j] ?? []) {
-          if ((team.mask & ~freeNow) !== 0) continue;
-          for (let rest = team.mask; rest !== 0; rest &= rest - 1) {
-            now[lowestBitIndex(rest)] = end;
+        const tryTeams = (list: readonly Team[], withMove: boolean): void => {
+          for (const team of list) {
+            if ((team.mask & ~freeNow) !== 0) continue;
+            for (let rest = team.mask; rest !== 0; rest &= rest - 1) {
+              now[lowestBitIndex(rest)] = end;
+            }
+            place(
+              index + 1,
+              freeNow & ~team.mask,
+              gain + team.gain,
+              bound - jobGain,
+              placed | (1 << j),
+              usedNow || withMove
+            );
+            for (let rest = team.mask; rest !== 0; rest &= rest - 1) {
+              now[lowestBitIndex(rest)] = hour;
+            }
           }
-          place(index + 1, freeNow & ~team.mask, gain + team.gain, bound - jobGain, placed | (1 << j));
-          for (let rest = team.mask; rest !== 0; rest &= rest - 1) {
-            now[lowestBitIndex(rest)] = hour;
-          }
-        }
+        };
+        if (!usedNow) tryTeams(byMove[j] ?? [], true);
+        tryTeams(teams[j] ?? [], false);
         // Leave it waiting (or let it expire after its last hour).
         const lost = (lastHour[j] ?? 0) <= hour ? jobGain : 0;
-        place(index + 1, freeNow, gain, bound - lost, placed);
+        place(index + 1, freeNow, gain, bound - lost, placed, usedNow);
       };
-      place(0, freeMask, 0, gainOf(reachable), 0);
+      place(0, freeMask, 0, gainOf(reachable), 0, u === 1);
     }
     memo.set(key, best);
     return best;
@@ -715,7 +900,8 @@ export const solvePerfect = (
   return solveHour(
     0,
     0,
-    workers.map(() => 0)
+    workers.map(() => 0),
+    false
   );
 };
 
@@ -770,17 +956,31 @@ export const qualityPenalty = (
   perfectScore: number
 ): number => gateStats(workers, jobs, perfectScore).penalty;
 
+/**
+ * Regular workers per shift: all five, or four when a wildcard takes the
+ * fifth place.
+ */
+const regularsPerShift = (wildcard: WildcardDef | null): number =>
+  wildcard === null ? WORKERS_PER_SHIFT : WORKERS_PER_SHIFT - 1;
+
 const statusFor = (workerId: string, mods: DayModifiers): WorkerStatus => {
   if (workerId === mods.burntOutId) return 'burntOut';
   if (workerId === mods.firedUpId) return 'firedUp';
   return 'normal';
 };
 
+/**
+ * The shift's workers: `count` regulars from the roster (yesterday's burnt
+ * out and fired up workers always among them), in roster order, then the
+ * day's wildcard last, always with normal status.
+ */
 const pickWorkers = (
   rng: Rng,
   mods: DayModifiers,
-  roster: WorkerDef[]
+  roster: WorkerDef[],
+  wildcard: WildcardDef | null
 ): ShiftWorker[] => {
+  const count = regularsPerShift(wildcard);
   const forced = new Set<string>();
   const others: string[] = [];
   for (const worker of roster) {
@@ -792,13 +992,14 @@ const pickWorkers = (
   }
   const picked = new Set<string>(forced);
   for (const id of shuffled(rng, others)) {
-    if (picked.size >= WORKERS_PER_SHIFT) break;
+    if (picked.size >= count) break;
     picked.add(id);
   }
   // Keep roster order so the tray looks the same from day to day.
-  return roster
+  const regulars = roster
     .filter((worker) => picked.has(worker.id))
-    .map((worker) => ({ ...worker, status: statusFor(worker.id, mods) }));
+    .map((worker): ShiftWorker => ({ ...worker, status: statusFor(worker.id, mods) }));
+  return wildcard === null ? regulars : [...regulars, { ...wildcard, status: 'normal' }];
 };
 
 // Jobs per shift 12, 13, 14.
@@ -830,24 +1031,27 @@ export type DealtHand = {
 
 /**
  * One kind's deck. Cards come off the front of a shuffled deck; a card dealt
- * in the last REPEAT_GAP_DAYS days is skipped and stays where it is, so it
- * comes up as soon as it may. An empty deck, or one with nothing dealable
- * left, is topped up with a fresh shuffle of the cards not in it (nor in
- * the hand being dealt).
+ * in the last `gap` days (REPEAT_GAP_DAYS for jobs) is skipped and stays
+ * where it is, so it comes up as soon as it may. An empty deck, or one with
+ * nothing dealable left, is topped up with a fresh shuffle of the cards not
+ * in it (nor in the hand being dealt). Each card is dealt once per pass
+ * through the deck, so over time every card comes up equally often.
  */
-class Deck {
-  private readonly cards: readonly JobDef[];
+class Deck<T extends { id: string }> {
+  private readonly cards: readonly T[];
   private readonly kind: string;
-  private queue: JobDef[] = [];
+  private readonly gap: number;
+  private queue: T[] = [];
   private refills = 0;
   private recent: Set<string>[] = [];
 
-  constructor(kind: string, cards: readonly JobDef[]) {
+  constructor(kind: string, cards: readonly T[], gap: number = REPEAT_GAP_DAYS) {
     this.kind = kind;
+    this.gap = gap;
     this.cards = [...cards].sort((a, b) => byCodeUnit(a.id, b.id));
   }
 
-  private refill(dealing: readonly JobDef[]): void {
+  private refill(dealing: readonly T[]): void {
     const inQueue = new Set([...this.queue, ...dealing].map((card) => card.id));
     const rng = mulberry32(hashString(`deal:${this.kind}:${this.refills}`));
     this.refills++;
@@ -855,12 +1059,12 @@ class Deck {
   }
 
   /** Deals one day's hand of up to `size` distinct cards. */
-  deal(size: number): JobDef[] {
+  deal(size: number): T[] {
     const blocked = new Set<string>();
     for (const day of this.recent) for (const id of day) blocked.add(id);
     const want = Math.min(size, this.cards.length);
     const dealable = this.cards.filter((card) => !blocked.has(card.id)).length;
-    const hand: JobDef[] = [];
+    const hand: T[] = [];
     const take = (allowBlocked: boolean): void => {
       for (let refilled = false; hand.length < want; ) {
         const at = this.queue.findIndex(
@@ -882,7 +1086,7 @@ class Deck {
     take(false);
     // Only a pool too small for the gap gets here: repeat the oldest-dealt cards.
     take(true);
-    this.recent = [...this.recent, new Set(hand.map((card) => card.id))].slice(-REPEAT_GAP_DAYS);
+    this.recent = [...this.recent, new Set(hand.map((card) => card.id))].slice(-this.gap);
     return hand;
   }
 }
@@ -914,6 +1118,27 @@ export const dealHand = (day: string, jobPool: readonly JobDef[]): DealtHand => 
     hand = { solos: solos.deal(sizes.solo), crews: crews.deal(sizes.crew) };
   }
   return hand;
+};
+
+/**
+ * The day's wildcard: dealt from its own deck like the jobs, replayed day by
+ * day from DEAL_EPOCH, so it depends on the date alone. The same wildcard
+ * never comes two days in a row (with two or more), and each comes up once
+ * per pass through the deck, so all appear equally often. Null when there
+ * are no wildcards.
+ */
+export const dealWildcard = (
+  day: string,
+  wildcards: readonly WildcardDef[]
+): WildcardDef | null => {
+  if (wildcards.length === 0) return null;
+  const deck = new Deck('wildcard', wildcards, 1);
+  const target = utcMillis(day);
+  let card: WildcardDef | null = null;
+  for (let at = Math.min(utcMillis(DEAL_EPOCH), target); at <= target; at += MS_PER_DAY) {
+    card = deck.deal(1)[0] ?? card;
+  }
+  return card;
 };
 
 /**
@@ -949,8 +1174,10 @@ const pickJobs = (rng: Rng, hand: DealtHand): ShiftJob[] => {
 };
 
 /**
- * One generation attempt for a given salt, with no quality gate.
- * Throws when the roster has fewer than 5 workers or the pool fewer than 12 jobs.
+ * One generation attempt for a given salt, with no quality gate. With a
+ * wildcard the shift has four regulars and the wildcard; without, five
+ * regulars. perfectScore counts the wildcard's move. Throws when the roster
+ * is too small for the shift or the pool has fewer than 12 jobs.
  */
 export const generateCandidate = (
   day: string,
@@ -958,11 +1185,13 @@ export const generateCandidate = (
   mods: DayModifiers,
   roster: WorkerDef[],
   jobPool: JobDef[],
-  hand: DealtHand = dealHand(day, jobPool)
+  hand: DealtHand = dealHand(day, jobPool),
+  wildcard: WildcardDef | null = null
 ): Puzzle => {
-  if (roster.length < WORKERS_PER_SHIFT) {
+  const regulars = regularsPerShift(wildcard);
+  if (roster.length < regulars) {
     throw new Error(
-      `Need at least ${WORKERS_PER_SHIFT} workers to generate a shift, got ${roster.length}`
+      `Need at least ${regulars} workers to generate a shift, got ${roster.length}`
     );
   }
   if (jobPool.length < MIN_JOBS_PER_SHIFT) {
@@ -971,7 +1200,7 @@ export const generateCandidate = (
     );
   }
   const rng = mulberry32(hashString(`${day}:${salt}`));
-  const workers = pickWorkers(rng, mods, roster);
+  const workers = pickWorkers(rng, mods, roster, wildcard);
   const jobs = pickJobs(rng, hand);
   return {
     day,
@@ -984,6 +1213,8 @@ export const generateCandidate = (
 
 export type GenerationReport = {
   puzzle: Puzzle;
+  /** The day's wildcard (also the puzzle's last worker), or null. */
+  wildcard: WildcardDef | null;
   /** Salt of the kept candidate. */
   salt: number;
   /** Candidates generated. */
@@ -992,28 +1223,52 @@ export type GenerationReport = {
   stats: GateStats;
 };
 
+/** The workers as plain workers: the wildcard keeps its skills but no move. */
+const withoutMoves = (workers: readonly ShiftWorker[]): ShiftWorker[] =>
+  workers.map(({ id, name, role, bio, skills, quirk, status }) => ({
+    id,
+    name,
+    role,
+    bio,
+    skills,
+    quirk,
+    status,
+  }));
+
 /**
  * generatePuzzleFrom with the gate numbers, for tests and balance reports.
  * Tries salts 0..MAX_GENERATION_TRIES-1 and keeps the first candidate that
  * passes the quality gate, else the one with the smallest penalty (earliest
  * salt on ties).
+ *
+ * The gate measures the shift without the wildcard's move: the wildcard is
+ * counted as a plain worker, and stats.perfectScore is the best score with
+ * no move. So "perfect >= 70% of the pay" still means ordinary play can earn
+ * most of the pay, and the greedy share still compares like with like (the
+ * greedy player never uses a move). The puzzle's own perfectScore counts the
+ * move, and on a Larper day it can be more than the total pay.
  */
 export const generateReport = (
   day: string,
   mods: DayModifiers,
   roster: WorkerDef[],
-  jobPool: JobDef[]
+  jobPool: JobDef[],
+  wildcards: readonly WildcardDef[] = []
 ): GenerationReport => {
   let best: GenerationReport | null = null;
   let tries = 0;
   const hand = dealHand(day, jobPool);
+  const wildcard = dealWildcard(day, wildcards);
+  const scoring = wildcard !== null && isScoringMove(wildcard.move);
   while (tries < MAX_GENERATION_TRIES && (best === null || !best.passed)) {
     const salt = tries;
     tries++;
-    const puzzle = generateCandidate(day, salt, mods, roster, jobPool, hand);
-    const stats = gateStats(puzzle.workers, puzzle.jobs, puzzle.perfectScore);
+    const puzzle = generateCandidate(day, salt, mods, roster, jobPool, hand, wildcard);
+    const plain = scoring ? withoutMoves(puzzle.workers) : puzzle.workers;
+    const basePerfect = scoring ? solvePerfect(plain, puzzle.jobs) : puzzle.perfectScore;
+    const stats = gateStats(plain, puzzle.jobs, basePerfect);
     if (best === null || stats.penalty < best.stats.penalty) {
-      best = { puzzle, salt, tries, passed: stats.penalty <= 0, stats };
+      best = { puzzle, wildcard, salt, tries, passed: stats.penalty <= 0, stats };
     }
   }
   if (best === null) throw new Error('MAX_GENERATION_TRIES must be at least 1');
@@ -1021,19 +1276,20 @@ export const generateReport = (
 };
 
 /**
- * All generation logic. Deterministic in (day, mods, roster, jobPool).
- * See generateReport for the retry rule. Throws when the roster has fewer
- * than 5 workers or the pool fewer than 12 jobs.
+ * All generation logic. Deterministic in (day, mods, roster, jobPool,
+ * wildcards). See generateReport for the retry rule. Throws when the roster
+ * is too small for the shift or the pool has fewer than 12 jobs.
  */
 export const generatePuzzleFrom = (
   day: string,
   mods: DayModifiers,
   roster: WorkerDef[],
-  jobPool: JobDef[]
-): Puzzle => generateReport(day, mods, roster, jobPool).puzzle;
+  jobPool: JobDef[],
+  wildcards: readonly WildcardDef[] = []
+): Puzzle => generateReport(day, mods, roster, jobPool, wildcards).puzzle;
 
 export const generatePuzzle = (day: string, mods: DayModifiers): Puzzle =>
-  generatePuzzleFrom(day, mods, WORKERS, JOBS);
+  generatePuzzleFrom(day, mods, WORKERS, JOBS, WILDCARDS);
 
 // ---------------------------------------------------------------------------
 // Community modifiers
@@ -1085,8 +1341,26 @@ const squareFor = (rating: Rating): string => {
 };
 
 /**
- * Spoiler-free result summary: a header line, then one row per arrival hour
- * with one square per job (whatever its team size).
+ * One short line for the share comment when the wildcard's scoring move was
+ * used: "Mogger mogged The Haunted Piano.", "Larper announced The Haunted
+ * Piano. It paid double." or "Larper announced The Haunted Piano too
+ * early." Null when no move was used.
+ */
+export const moveShareLine = (puzzle: Puzzle, result: ShiftResult): string | null => {
+  const used = result.jobs.find((jr) => jr.move !== undefined);
+  if (used?.move === undefined) return null;
+  const name = scoringWildcard(puzzle.workers, used.move)?.name ?? 'The wildcard';
+  const title = findJob(puzzle, used.jobId)?.title ?? 'a job';
+  if (used.move === 'mog') return `${name} mogged ${title}.`;
+  return used.rating === 'great'
+    ? `${name} announced ${title}. It paid double.`
+    : `${name} announced ${title} too early.`;
+};
+
+/**
+ * Result summary: a header line, then one row per arrival hour with one
+ * square per job (whatever its team size), then the move line when the
+ * wildcard's scoring move was used (the only line that names a job).
  */
 export const buildShareText = (puzzle: Puzzle, result: ShiftResult): string => {
   const ratings = new Map<string, Rating>();
@@ -1107,5 +1381,7 @@ export const buildShareText = (puzzle: Puzzle, result: ShiftResult): string => {
       .join('');
     lines.push(`${hourLabel(hour)} ${squares}`);
   }
+  const moveLine = moveShareLine(puzzle, result);
+  if (moveLine !== null) lines.push(moveLine);
   return lines.join('\n');
 };

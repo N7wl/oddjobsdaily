@@ -8,7 +8,9 @@ import type {
   Assignment,
   JobResult,
   Puzzle,
+  ScoringMove,
   ShiftJob,
+  ShiftWorker,
 } from '../../shared/types';
 
 export const LAST_HOUR = 7;
@@ -16,7 +18,12 @@ export const LAST_HOUR = 7;
 /** Hour index at which the shift closes (5pm). */
 export const CLOSING_HOUR = LAST_HOUR + 1;
 
-export type SavedProgress = { hour: number; assignments: Assignment[] };
+/**
+ * What is saved on the device during a shift. `peek` is the job Open To
+ * Work read the requirements of (client only, never sent), so a reload
+ * does not give the move back.
+ */
+export type SavedProgress = { hour: number; assignments: Assignment[]; peek?: string };
 
 export type PlayState = {
   hour: number;
@@ -29,13 +36,16 @@ export type PlayState = {
   armed: boolean;
   /** Jobs that expired unassigned at the last hour change. */
   expiredCount: number;
+  /** The job whose requirements Open To Work read, or null. */
+  peekJobId: string | null;
 };
 
 export type PlayAction =
   | { type: 'selectJob'; jobId: string }
   | { type: 'closeJob' }
   | { type: 'toggleWorker'; workerId: string }
-  | { type: 'sendTeam' }
+  | { type: 'sendTeam'; move?: ScoringMove }
+  | { type: 'peek'; jobId: string }
   | { type: 'undoJob'; jobId: string }
   | { type: 'arm' }
   | { type: 'nextHour' };
@@ -57,7 +67,37 @@ export const initialPlayState = (saved: SavedProgress | null): PlayState => ({
   draftWorkerIds: [],
   armed: false,
   expiredCount: 0,
+  peekJobId: saved?.peek ?? null,
 });
+
+/** The progress to save: the clock, the teams and any requirements read. */
+export const progressOf = (
+  state: Pick<PlayState, 'hour' | 'assignments' | 'peekJobId'>
+): SavedProgress =>
+  state.peekJobId === null
+    ? { hour: state.hour, assignments: state.assignments }
+    : { hour: state.hour, assignments: state.assignments, peek: state.peekJobId };
+
+/** Where the wildcard's move went: the job's id, or null while unused. */
+export type MoveUse = { move: ScoringMove | 'requirements'; jobId: string } | null;
+
+/**
+ * Whether the day's wildcard has used its move, and on which job. A scoring
+ * move counts once its team is sent (calling the team back this hour gives
+ * it back); reading the requirements counts at once and for good.
+ */
+export const moveUseOf = (
+  wildcard: ShiftWorker | undefined,
+  assignments: Assignment[],
+  peekJobId: string | null
+): MoveUse => {
+  if (wildcard?.move === undefined) return null;
+  if (wildcard.move === 'requirements') {
+    return peekJobId === null ? null : { move: 'requirements', jobId: peekJobId };
+  }
+  const used = assignments.find((a) => a.move !== undefined);
+  return used?.move === undefined ? null : { move: used.move, jobId: used.jobId };
+};
 
 export const findAssignment = (
   assignments: Assignment[],
@@ -176,14 +216,15 @@ export const unstaffedExpiring = (
 };
 
 /** The draft team as an assignment for the selected job, or null. */
-export const draftAssignment = (state: PlayState): Assignment | null =>
-  state.selectedJobId === null || state.draftWorkerIds.length === 0
-    ? null
-    : {
-        jobId: state.selectedJobId,
-        workerIds: state.draftWorkerIds,
-        hour: state.hour,
-      };
+export const draftAssignment = (state: PlayState, move?: ScoringMove): Assignment | null => {
+  if (state.selectedJobId === null || state.draftWorkerIds.length === 0) return null;
+  const base: Assignment = {
+    jobId: state.selectedJobId,
+    workerIds: state.draftWorkerIds,
+    hour: state.hour,
+  };
+  return move === undefined ? base : { ...base, move };
+};
 
 export const makePlayReducer =
   (puzzle: Puzzle) =>
@@ -228,7 +269,9 @@ export const makePlayReducer =
         };
       }
       case 'sendTeam': {
-        const next = draftAssignment(state);
+        // canAssign also checks the move: today's wildcard's, unused, with
+        // Mogger alone or Larper on the team.
+        const next = draftAssignment(state, action.move);
         if (next === null || !canAssign(puzzle, state.assignments, next)) {
           return state;
         }
@@ -252,6 +295,16 @@ export const makePlayReducer =
           armed: false,
         };
       }
+      case 'peek': {
+        // Read the requirements: once a shift, on an open job, for good.
+        if (puzzle.workers.every((w) => w.move !== 'requirements')) return state;
+        if (state.peekJobId !== null) return state;
+        const job = puzzle.jobs.find((j) => j.id === action.jobId);
+        if (!job || !isOpen(job, state.hour) || findAssignment(state.assignments, job.id)) {
+          return state;
+        }
+        return { ...state, peekJobId: job.id };
+      }
       case 'arm':
         return { ...state, armed: true };
       case 'nextHour': {
@@ -264,6 +317,7 @@ export const makePlayReducer =
           armed: false,
           expiredCount: expiringJobs(puzzle, state.hour, state.assignments)
             .length,
+          peekJobId: state.peekJobId,
         };
       }
     }

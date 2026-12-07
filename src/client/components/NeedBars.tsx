@@ -1,5 +1,5 @@
 import type { Skill } from '../../shared/types';
-import { SKILL_LABEL, SKILL_SLOT_LABEL, needList } from '../lib/format';
+import { SKILL_LABEL, needList } from '../lib/format';
 
 /**
  * The "met" tick, drawn rather than typed: U+2713 is not in the bundled
@@ -35,7 +35,7 @@ const NeedBar = ({ skill, need, have }: NeedBarProps) => {
       aria-valuemax={need}
       aria-valuenow={Math.min(have, need)}
     >
-      <span className="label skill-label w-[60px] shrink-0">{SKILL_SLOT_LABEL[skill]}</span>
+      <span className="label skill-label need-skill shrink-0">{SKILL_LABEL[skill]}</span>
       <span className="need-track" data-met={met}>
         <span className="need-fill" style={{ width: `${pct}%` }} />
       </span>

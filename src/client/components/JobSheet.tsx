@@ -1,6 +1,7 @@
+import { MOVES, REQUIREMENTS_LINE } from '../../shared/content';
 import { teamLabel } from '../../shared/engine';
-import type { Assignment, Puzzle, ShiftJob, ShiftWorker } from '../../shared/types';
-import { backLabel, money } from '../lib/format';
+import type { Assignment, Puzzle, ScoringMove, ShiftJob, ShiftWorker } from '../../shared/types';
+import { SKILL_LABEL, backLabel, money, needList } from '../lib/format';
 import { landmarkFor, type SlipState } from '../lib/mapLayout';
 import { BottomSheet } from './BottomSheet';
 import { CoachMark } from './CoachMarks';
@@ -21,9 +22,22 @@ type JobSheetProps = {
   freeAt: Record<string, number>;
   /** Tip to show inside the sheet: 1 above the workers, 2 above Send. */
   coachStep: number | null;
+  /** How many tips there are in all (for "2/5"). */
+  coachCount: number;
   onCoachDismiss: () => void;
   onToggleWorker: (workerId: string) => void;
   onSend: () => void;
+  /**
+   * The wildcard's scoring move, when it can be used on this job with the
+   * team being built (Mogger alone, or Larper on the team), else null.
+   */
+  scoringMove: ScoringMove | null;
+  onSendWithMove: (move: ScoringMove) => void;
+  /** Open To Work can read this ticket's requirements (move unused). */
+  canRead: boolean;
+  /** This ticket's requirements were read: show its needs and tags. */
+  revealed: boolean;
+  onRead: () => void;
   onCallBack: () => void;
   onClose: () => void;
   onHeight: (px: number) => void;
@@ -47,9 +61,15 @@ export const JobSheet = ({
   draftWorkerIds,
   freeAt,
   coachStep,
+  coachCount,
   onCoachDismiss,
   onToggleWorker,
   onSend,
+  scoringMove,
+  onSendWithMove,
+  canRead,
+  revealed,
+  onRead,
   onCallBack,
   onClose,
   onHeight,
@@ -81,10 +101,39 @@ export const JobSheet = ({
           )}
         </ul>
 
+        {revealed ? (
+          <section className="requirements" aria-label="Requirements">
+            <p className="m-0 text-[13px] leading-[18px] italic">{REQUIREMENTS_LINE}</p>
+            <ul className="m-0 mt-[6px] flex list-none flex-wrap gap-x-3 gap-y-1 p-0">
+              {needList(job.needs).map(({ skill, need }) => (
+                <li key={skill} className="flex items-baseline gap-[5px]">
+                  <span className="label">{SKILL_LABEL[skill]}</span>
+                  <span className="text-[15px] leading-[18px] font-bold">{need}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-[6px] flex flex-wrap items-center gap-1">
+              <span className="label mr-1 text-ink-soft">Tags</span>
+              {job.tags.map((tag) => (
+                <span key={tag} className="tag-chip paper-chip">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          </section>
+        ) : (
+          canRead &&
+          state === 'open' && (
+            <button type="button" className="btn-quiet read-btn mt-3 w-full" onClick={onRead}>
+              {MOVES.requirements.button}
+            </button>
+          )
+        )}
+
         {state === 'open' ? (
           <>
             {coachStep === 1 && (
-              <CoachMark step={1} onDismiss={onCoachDismiss} placement="above-picks" />
+              <CoachMark step="pick" index={1} count={coachCount} onDismiss={onCoachDismiss} placement="above-picks" />
             )}
             <div
               className="-mx-1 mt-4 grid grid-cols-5 gap-[5px]"
@@ -105,7 +154,7 @@ export const JobSheet = ({
               })}
             </div>
             {coachStep === 2 && (
-              <CoachMark step={2} onDismiss={onCoachDismiss} placement="above-send" />
+              <CoachMark step="send" index={2} count={coachCount} onDismiss={onCoachDismiss} placement="above-send" />
             )}
             <div className="relative mt-3 flex items-center gap-2">
               <p className="m-0 min-w-0 flex-1 text-[13px] leading-[17px]" aria-live="polite">
@@ -113,6 +162,16 @@ export const JobSheet = ({
                   ? 'Tap the workers you want to send.'
                   : `Sending ${teamLabel(draft.map((w) => w.name))}.`}
               </p>
+              {scoringMove !== null && (
+                <button
+                  type="button"
+                  className="btn-quiet move-btn shrink-0"
+                  aria-label={`${MOVES[scoringMove].button}: ${MOVES[scoringMove].does}`}
+                  onClick={() => onSendWithMove(scoringMove)}
+                >
+                  {MOVES[scoringMove].button}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn-primary shrink-0"

@@ -105,7 +105,7 @@ const ReportLayer = ({
   const team = teamOf(workers, result.workerIds);
   const last = index >= cards.length - 1;
   const who = team.length > 0 ? teamLabel(team.map((w) => w.name)) : null;
-  const pay = cardMoney(result.earned, job.pay, result.rating);
+  const pay = cardMoney(result.earned, job.pay, result.rating, result.move);
 
   return (
     <div
@@ -145,7 +145,7 @@ const ReportLayer = ({
           </p>
         </div>
         <div className="mt-[6px] flex items-center justify-between gap-2">
-          <RatingStamp rating={result.rating} variant="card" />
+          <RatingStamp rating={result.rating} variant="card" move={result.move} />
           <p className={`report-money m-0 rate-${result.rating}`}>
             <span className="sr-only">Earned </span>
             {pay.earned}

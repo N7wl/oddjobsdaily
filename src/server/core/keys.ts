@@ -36,6 +36,12 @@ import { teamKey } from '../../shared/engine';
  * {day} is the UTC date string, {userId} is context.userId (t2_...).
  * Modifiers for day D come from D-1's v3 puzzle and v3 use counts only; with
  * no v3 puzzle for D-1 (the first v3 day) there are no modifiers.
+ *
+ * Wildcards (v9) keep these keys: a puzzle frozen before them has no
+ * wildcard and still loads and scores as it did. The day's wildcard is a
+ * worker of the puzzle, its jobs count in use:v3 like anyone's, and it is
+ * left out of the next day's modifiers. A scoring move is stored on its
+ * assignment in played:v3 (`move`); picks keep using the team key alone.
  */
 
 const V = 'v3';

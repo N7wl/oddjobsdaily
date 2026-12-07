@@ -1,31 +1,38 @@
-export type CoachPlacement = 'map' | 'above-picks' | 'above-send' | 'above-next';
+import type { CoachStep } from '../lib/coach';
+
+export type CoachPlacement = 'map' | 'above-picks' | 'above-send' | 'above-tray' | 'above-next';
+
 
 type CoachMarkProps = {
-  /** 0: tap a slip, 1: pick workers, 2: press Send, 3: press Next hour. */
-  step: number;
+  step: CoachStep;
+  /** Position in the tips, from 0, and how many there are. */
+  index: number;
+  count: number;
   placement: CoachPlacement;
   onDismiss: () => void;
 };
 
-export const COACH_STEPS = 4;
-
-const TIPS = [
-  'Tap a slip to read the job. Where it is pinned hints at what it needs',
-  'Pick who you think fits',
-  'Press Send',
-  'Press Next hour. Teams report back when done',
-];
+const TIPS: Record<CoachStep, string> = {
+  slip: 'Tap a slip. Where it is pinned is a hint',
+  pick: 'Pick who you think fits',
+  send: 'Press Send',
+  wildcard: 'The wildcard has one move per shift',
+  next: 'Press Next hour. Teams report back',
+};
 
 // map: at the foot of the map, pointing up at the slips. above-picks and
-// above-send sit inside the ticket sheet; above-next sits over the button.
+// above-send sit inside the ticket sheet; above-tray sits at the foot of
+// the map, pointing down at the wildcard (last in the tray); above-next
+// sits over the button.
 const ARROW: Record<CoachPlacement, string> = {
   map: 'up',
   'above-picks': 'down',
   'above-send': 'down',
+  'above-tray': 'down',
   'above-next': 'down',
 };
 
-export const CoachMark = ({ step, placement, onDismiss }: CoachMarkProps) => (
+export const CoachMark = ({ step, index, count, placement, onDismiss }: CoachMarkProps) => (
   <div
     role="status"
     className="coach anim-bob"
@@ -33,9 +40,9 @@ export const CoachMark = ({ step, placement, onDismiss }: CoachMarkProps) => (
     data-arrow={ARROW[placement]}
   >
     <span className="label shrink-0 opacity-90">
-      {step + 1}/{COACH_STEPS}
+      {index + 1}/{count}
     </span>
-    <span className="min-w-0 flex-1 font-bold">{TIPS[step] ?? ''}</span>
+    <span className="min-w-0 flex-1 font-bold">{TIPS[step]}</span>
     <button type="button" className="coach-ok on-dark" onClick={onDismiss}>
       Got it
     </button>

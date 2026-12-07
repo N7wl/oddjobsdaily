@@ -1,5 +1,5 @@
-import type { Rating } from '../../shared/types';
-import { RATING_LABEL } from '../lib/format';
+import type { Rating, ScoringMove } from '../../shared/types';
+import { stampLabel } from '../lib/format';
 
 type RatingStampProps = {
   rating: Rating;
@@ -9,6 +9,8 @@ type RatingStampProps = {
    * card: a big stamp that slams down on a report card.
    */
   variant: 'chip' | 'stamp' | 'mini' | 'card';
+  /** A mogged job is stamped MOGGED instead of GREAT (same colour). */
+  move?: ScoringMove | undefined;
 };
 
 const RATE_CLASS: Record<Rating, string> = {
@@ -26,8 +28,8 @@ const CLASS_FOR = {
   card: 'stamp stamp-card anim-slam',
 };
 
-export const RatingStamp = ({ rating, variant }: RatingStampProps) => (
-  <span className={`${CLASS_FOR[variant]} ${RATE_CLASS[rating]}`}>
-    {RATING_LABEL[rating]}
+export const RatingStamp = ({ rating, variant, move }: RatingStampProps) => (
+  <span className={`${CLASS_FOR[variant]} ${RATE_CLASS[rating]}`} data-move={move}>
+    {stampLabel(rating, move)}
   </span>
 );

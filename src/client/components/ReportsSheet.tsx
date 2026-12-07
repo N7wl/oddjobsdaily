@@ -56,7 +56,7 @@ export const ReportsSheet = ({ reports, workers, focusJobId, onClose }: ReportsS
                 data-focus={focused}
               >
                 <div className="flex items-center gap-2">
-                  <RatingStamp rating={r.result.rating} variant="chip" />
+                  <RatingStamp rating={r.result.rating} variant="chip" move={r.result.move} />
                   <h3 className="m-0 min-w-0 flex-1 text-[14px] leading-[18px] font-bold">
                     {r.job.title}
                   </h3>

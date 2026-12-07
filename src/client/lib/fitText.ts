@@ -33,6 +33,7 @@ export const FIT_SELECTOR = [
   '.rate-chip',
   '.sign-title',
   '.sign-banner',
+  '.wild-ribbon',
 ].join(',');
 
 export type Fit = { scale: number; wrap: boolean };

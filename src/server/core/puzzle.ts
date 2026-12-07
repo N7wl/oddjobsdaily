@@ -1,5 +1,5 @@
 import { redis } from '@devvit/web/server';
-import { computeModifiers, generatePuzzle } from '../../shared/engine';
+import { computeModifiers, generatePuzzle, regularIds } from '../../shared/engine';
 import type { DayModifiers, Puzzle } from '../../shared/types';
 import { previousDay } from './day';
 import { isPuzzle, parseJson } from './guards';
@@ -13,12 +13,15 @@ const readPuzzle = async (day: string): Promise<Puzzle | null> => {
   return isPuzzle(parsed) ? parsed : null;
 };
 
-/** Modifiers for `day`, taken from the previous day's frozen puzzle and usage. */
+/**
+ * Modifiers for `day`, taken from the previous day's frozen puzzle and
+ * usage. Only the regulars count: the wildcard is never burnt out or fired up.
+ */
 const modifiersFor = async (day: string): Promise<DayModifiers> => {
   const prevDay = previousDay(day);
   const prev = await readPuzzle(prevDay);
   if (!prev) return NO_MODIFIERS;
-  const workerIds = prev.workers.map((w) => w.id);
+  const workerIds = regularIds(prev.workers);
   return computeModifiers(workerIds, await loadWorkerUse(prevDay, workerIds));
 };
 

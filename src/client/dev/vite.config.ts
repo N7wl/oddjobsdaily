@@ -7,7 +7,10 @@
 // then open http://localhost:5199/dev/preview.html?scene=map
 // Scenes: map, tips, tips2, tips3, sheet, sheetlow, mid, sent, reports,
 // report, reportbad, pace, worker, archive, result, resultfew,
-// resultarchive, splash, loading, loaderror.
+// resultarchive, splash, loading, loaderror, and for the wildcard: spin,
+// wildcard, wcworker, wcticket, requirements, mogged, announced,
+// announcedflop. Add &wildcard=mogger|opentowork|larper to pick the day's
+// wildcard, and &move to a result scene to use its move.
 // Add &fonts=fallback (generic families only) or &fonts=wide (Verdana,
 // Courier New, Georgia) to check the layout without the bundled fonts, and
 // &stress for the widest content (longest names, quirks, titles, pay).

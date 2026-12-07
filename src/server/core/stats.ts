@@ -1,5 +1,5 @@
 import { redis } from '@devvit/web/server';
-import { computeModifiers } from '../../shared/engine';
+import { computeModifiers, regularIds } from '../../shared/engine';
 import type {
   CommunityStats,
   Puzzle,
@@ -56,7 +56,8 @@ export const getCommunity = async (puzzle: Puzzle): Promise<CommunityStats> => {
     avgScore: players > 0 ? Math.round(toCount(stats.scoreSum) / players) : 0,
     picks: buildPicks(puzzle, rawPicks),
     workerUse,
-    tomorrow: computeModifiers(workerIds, workerUse),
+    // The wildcard's jobs count in workerUse, but never towards tomorrow.
+    tomorrow: computeModifiers(regularIds(puzzle.workers), workerUse),
   };
 };
 

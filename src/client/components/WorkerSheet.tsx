@@ -1,5 +1,6 @@
 import type { ShiftJob, ShiftWorker } from '../../shared/types';
-import { SKILL_LABEL, SKILL_SLOT_LABEL, STATUS_RIBBON, backLabel, signed, skillsToday } from '../lib/format';
+import { SKILL_LABEL, STATUS_RIBBON, backLabel, signed, skillsToday } from '../lib/format';
+import { type MoveNote, WILDCARD_RIBBON } from '../lib/wildcard';
 import { BottomSheet } from './BottomSheet';
 import { WorkerPortrait } from './WorkerPortrait';
 
@@ -11,6 +12,8 @@ type WorkerSheetProps = {
   freeAt: number;
   /** The job the worker is out on, if any. */
   awayOn: ShiftJob | null;
+  /** The wildcard's move and whether it is still unused; null for regulars. */
+  move: MoveNote | null;
   onClose: () => void;
 };
 
@@ -29,14 +32,20 @@ export const WorkerSheet = ({
   closingHour,
   freeAt,
   awayOn,
+  move,
   onClose,
 }: WorkerSheetProps) => {
   const free = freeAt <= hour;
   const ribbon = STATUS_RIBBON[worker.status];
   const header = (
     <>
-      <h2 className="m-0 font-sign text-[18px] leading-[22px] font-bold">{worker.name}</h2>
-      <p className="m-0 mt-[2px] text-[13px] leading-[17px] text-ink-soft">{worker.role}</p>
+      <h2 className="m-0 flex flex-wrap items-center gap-x-2 font-sign text-[18px] leading-[22px] font-bold">
+        <span>{worker.name}</span>
+        {move !== null && <span className="wild-ribbon">{WILDCARD_RIBBON}</span>}
+      </h2>
+      <p className="m-0 mt-[2px] text-[13px] leading-[17px] text-ink-soft">
+        {move !== null ? `Today's wildcard · ${worker.role}` : worker.role}
+      </p>
     </>
   );
 
@@ -60,7 +69,7 @@ export const WorkerSheet = ({
         <ul className="m-0 flex list-none flex-col gap-[6px] p-0" aria-label="Skills today">
           {skillsToday(worker).map((s) => (
             <li key={s.skill} className="flex items-center gap-2" aria-label={`${SKILL_LABEL[s.skill]} ${s.value}`}>
-              <span className="label skill-label w-[70px] shrink-0">{SKILL_SLOT_LABEL[s.skill]}</span>
+              <span className="label skill-label card-skill shrink-0">{SKILL_LABEL[s.skill]}</span>
               <span className="flex gap-[3px]" aria-hidden="true">
                 {DOTS.map((d) => (
                   <span key={d} className="skill-dot" data-on={d <= s.value} />
@@ -82,6 +91,16 @@ export const WorkerSheet = ({
             {worker.quirk.tag} jobs.
           </p>
         </div>
+
+        {move !== null && (
+          <div className="quirk-note move-note" data-used={move.used}>
+            <p className="label m-0 text-ink-soft">Move · {move.name}</p>
+            <p className="m-0 mt-1 text-[14px] leading-[20px]">{move.does}</p>
+            <p className="label m-0 mt-1" data-free={!move.used}>
+              {move.status}
+            </p>
+          </div>
+        )}
 
         {ribbon !== null && (
           <p className="memo m-0 px-3 py-2 text-[13px] leading-[18px]">

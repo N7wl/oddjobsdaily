@@ -1,28 +1,23 @@
-import type { Rating, ShiftWorker, Skill, WorkerStatus } from '../../shared/types';
+import type { Rating, ScoringMove, ShiftWorker, Skill, WorkerStatus } from '../../shared/types';
 
 export const SKILLS: Skill[] = ['muscle', 'brains', 'charm'];
 
+/**
+ * What the player reads for each skill. On screen only: code, types, keys
+ * and data keep muscle, brains and charm. The worker card and the result
+ * need bars have slots wide enough for these full words.
+ */
 export const SKILL_LABEL: Record<Skill, string> = {
-  muscle: 'MUSCLE',
+  muscle: 'STRENGTH',
   brains: 'INTELLIGENCE',
   charm: 'CHARM',
 };
 
-/**
- * The label in the fixed-width skill slots (result need bars, worker card).
- * INTELLIGENCE does not fit there without the bundled fonts, even fitted
- * (it breaks mid-word), so those slots say INT. Spoken labels keep SKILL_LABEL.
- */
-export const SKILL_SLOT_LABEL: Record<Skill, string> = {
-  muscle: 'MUSCLE',
-  brains: 'INT',
-  charm: 'CHARM',
-};
-
+/** The worker picker's narrow slots: all three short, never mixed. */
 export const SKILL_SHORT: Record<Skill, string> = {
-  muscle: 'MUS',
+  muscle: 'STR',
   brains: 'INT',
-  charm: 'CHM',
+  charm: 'CHA',
 };
 
 export const RATING_LABEL: Record<Rating, string> = {
@@ -32,6 +27,10 @@ export const RATING_LABEL: Record<Rating, string> = {
   disaster: 'DISASTER',
   missed: 'MISSED',
 };
+
+/** The word on a result's stamp: MOGGED for a mogged job, else the rating. */
+export const stampLabel = (rating: Rating, move?: ScoringMove): string =>
+  move === 'mog' ? 'MOGGED' : RATING_LABEL[rating];
 
 export const STATUS_MOD: Record<WorkerStatus, number> = {
   normal: 0,
@@ -76,8 +75,9 @@ export const signed = (n: number): string => (n > 0 ? `+${n}` : `${n}`);
 export type Need = { skill: Skill; need: number };
 
 /**
- * The job's needed skills, in MUSCLE, INTELLIGENCE, CHARM order. Result screen
- * only: needs stay hidden during play (rule 14).
+ * The job's needed skills, in STRENGTH, INTELLIGENCE, CHARM order. Result
+ * screen, and the one ticket Open To Work reads: needs stay hidden during
+ * play otherwise (rule 14).
  */
 export const needList = (needs: Partial<Record<Skill, number>>): Need[] =>
   SKILLS.flatMap((skill) => {

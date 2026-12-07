@@ -1,7 +1,7 @@
 import { showToast } from '@devvit/web/client';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { canAssign, workerFreeAt } from '../../shared/engine';
-import type { Assignment, Puzzle } from '../../shared/types';
+import type { Assignment, Puzzle, ScoringMove } from '../../shared/types';
 import { useCountUp, useReducedMotion } from '../hooks/useMotion';
 import { cardMoney, cardMoneyText, cardsFor, minusPace, paceOf, toneFor, withheld } from '../lib/feedback';
 import { hourLabel } from '../lib/format';
@@ -15,12 +15,22 @@ import {
   initialPlayState,
   isFree,
   makePlayReducer,
+  moveUseOf,
+  progressOf,
   reportJobs,
   returnedJobs,
   unstaffedExpiring,
 } from '../lib/shiftState';
-import { coachSeen, markCoachSeen, saveProgress } from '../lib/storage';
-import { COACH_STEPS, CoachMark } from './CoachMarks';
+import {
+  coachSeen,
+  markCoachSeen,
+  markWildcardIntroSeen,
+  saveProgress,
+  wildcardIntroSeen,
+} from '../lib/storage';
+import { moveNoteFor, wildcardOf } from '../lib/wildcard';
+import { type CoachStep, coachSteps } from '../lib/coach';
+import { CoachMark } from './CoachMarks';
 import { EarnChip, EarnedCounter, PaceMeter } from './Earnings';
 import { JobSheet } from './JobSheet';
 import { PunchClock } from './PunchClock';
@@ -28,6 +38,7 @@ import { ReportCards } from './ReportCards';
 import { ReportsSheet } from './ReportsSheet';
 import { type Recall, TownMap } from './TownMap';
 import { WorkerBadge } from './WorkerBadge';
+import { WildcardIntro } from './WildcardIntro';
 import { WorkerSheet } from './WorkerSheet';
 
 type PlayScreenProps = {
@@ -43,6 +54,8 @@ type PlayScreenProps = {
    * its still screenshots, which fake reduced motion.
    */
   timedCards?: boolean;
+  /** Dev preview only: hold the start-of-shift spin on a card. */
+  introSpin?: boolean;
 };
 
 /** The one sheet that may be open. */
@@ -59,20 +72,32 @@ const COUNT_MS = 600;
 /** How long a called-back team's string takes to wind back (see CSS). */
 const RECALL_MS = 420;
 
-export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timedCards }: PlayScreenProps) => {
+export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timedCards, introSpin }: PlayScreenProps) => {
   const reducer = useMemo(() => makePlayReducer(puzzle), [puzzle]);
   const [state, dispatch] = useReducer(reducer, saved, initialPlayState);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [coach, setCoach] = useState<number | null>(() => (coachSeen() ? null : 0));
-  const { hour, assignments, selectedJobId, draftWorkerIds, armed } = state;
+  const { hour, assignments, selectedJobId, draftWorkerIds, armed, peekJobId } = state;
   const reduced = useReducedMotion();
+  const wildcard = wildcardOf(puzzle.workers);
+  const steps = coachSteps(wildcard !== undefined);
+  const moveUse = moveUseOf(wildcard, assignments, peekJobId);
+  // Today's wildcard is shown once per day, never on an archive shift (a
+  // finished shift never reaches this screen).
+  const [intro, setIntro] = useState(
+    () => wildcard !== undefined && !archive && !wildcardIntroSeen(puzzle.day)
+  );
+  const startShift = useCallback(() => {
+    markWildcardIntroSeen(puzzle.day);
+    setIntro(false);
+  }, [puzzle.day]);
   const [cards, setCards] = useState<Cards | null>(null);
   const [recall, setRecall] = useState<Recall | null>(null);
   const counterRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    saveProgress(puzzle.day, { hour, assignments });
-  }, [puzzle.day, hour, assignments]);
+    saveProgress(puzzle.day, progressOf({ hour, assignments, peekJobId }));
+  }, [puzzle.day, hour, assignments, peekJobId]);
 
   // Only teams that are back are scored on the map (rule 15).
   const returned = useMemo(() => returnedJobs(puzzle, hour, assignments), [puzzle, hour, assignments]);
@@ -122,13 +147,14 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     setVisibleHeight(main.clientHeight - sheetH - map.offsetTop - 6);
   }, [sheet, sheetH]);
 
-  const stepCoach = (from: number) => {
-    if (coach !== from) return;
-    if (from >= COACH_STEPS - 1) {
+  const coachAt: CoachStep | null = coach === null ? null : (steps[coach] ?? null);
+  const stepCoach = (from: CoachStep) => {
+    if (coach === null || coachAt !== from) return;
+    if (coach >= steps.length - 1) {
       markCoachSeen();
       setCoach(null);
     } else {
-      setCoach(from + 1);
+      setCoach(coach + 1);
     }
   };
 
@@ -146,7 +172,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
       return;
     }
     if (item.state === 'open') {
-      stepCoach(0);
+      stepCoach('slip');
       if (selectedJobId !== item.job.id) dispatch({ type: 'selectJob', jobId: item.job.id });
     } else {
       dispatch({ type: 'closeJob' });
@@ -161,25 +187,45 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
         showToast('Still out on a job.');
         return;
       }
-      stepCoach(1);
+      stepCoach('pick');
     }
     dispatch({ type: 'toggleWorker', workerId });
   };
 
-  const sendTeam = () => {
+  const sendTeam = (move?: ScoringMove) => {
     if (submitting) return;
-    const next = draftAssignment(state);
+    const next = draftAssignment(state, move);
     if (next === null) return;
-    // A legality check only (window, busy workers); fit is never checked.
+    // A legality check only (window, busy workers, the move's rules); fit
+    // is never checked.
     if (!canAssign(puzzle, assignments, next)) {
       showToast('That team cannot go out on this job right now.');
       return;
     }
-    stepCoach(2);
-    dispatch({ type: 'sendTeam' });
+    stepCoach('send');
+    dispatch(move === undefined ? { type: 'sendTeam' } : { type: 'sendTeam', move });
     setSheet(null);
     setSheetH(0);
   };
+
+  /**
+   * The wildcard's scoring move, when the team being built for the open
+   * ticket can use it: Mogger alone (Mog) or Larper on the team (announce),
+   * the move unused, and the team legal.
+   */
+  const scoringMoveFor = (jobId: string): ScoringMove | null => {
+    const move = wildcard?.move;
+    if (wildcard === undefined || moveUse !== null || (move !== 'mog' && move !== 'announce')) return null;
+    if (selectedJobId !== jobId || draftWorkerIds.length === 0) return null;
+    const fits =
+      move === 'mog'
+        ? draftWorkerIds.length === 1 && draftWorkerIds[0] === wildcard.id
+        : draftWorkerIds.includes(wildcard.id);
+    if (!fits) return null;
+    const next = draftAssignment(state, move);
+    return next !== null && canAssign(puzzle, assignments, next) ? move : null;
+  };
+  const canRead = wildcard?.move === 'requirements' && moveUse === null;
 
   const callBack = (jobId: string) => {
     if (submitting) return;
@@ -195,7 +241,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
       dispatch({ type: 'arm' });
       return;
     }
-    stepCoach(3);
+    stepCoach('next');
     if (lastHour) {
       setCards(null);
       onFinish(assignments);
@@ -258,6 +304,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
             onClick={() => {
               setCards(null);
               closeSheet();
+              setIntro(false);
               setCoach(0);
             }}
           >
@@ -291,8 +338,17 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
               onSkip={() => setCards(null)}
             />
           )}
-          {coach === 0 && sheet === null && (
-            <CoachMark step={0} placement="map" onDismiss={() => stepCoach(0)} />
+          {coachAt === 'slip' && sheet === null && !intro && (
+            <CoachMark step="slip" index={0} count={steps.length} placement="map" onDismiss={() => stepCoach('slip')} />
+          )}
+          {coachAt === 'wildcard' && sheet === null && !intro && (
+            <CoachMark
+              step="wildcard"
+              index={steps.indexOf('wildcard')}
+              count={steps.length}
+              placement="above-tray"
+              onDismiss={() => stepCoach('wildcard')}
+            />
           )}
         </div>
 
@@ -307,6 +363,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
                   awayUntil={until > hour ? until : null}
                   onTap={() => {
                     if (submitting) return;
+                    if (w.move !== undefined) stepCoach('wildcard');
                     setCards(null);
                     dispatch({ type: 'closeJob' });
                     setSheet({ kind: 'worker', workerId: w.id });
@@ -318,8 +375,14 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
         </section>
 
         <footer className="relative shrink-0 bg-wood px-2 pt-[5px] pb-[8px]">
-          {coach === COACH_STEPS - 1 && sheet === null && (
-            <CoachMark step={COACH_STEPS - 1} placement="above-next" onDismiss={() => stepCoach(COACH_STEPS - 1)} />
+          {coachAt === 'next' && sheet === null && !intro && (
+            <CoachMark
+              step="next"
+              index={steps.length - 1}
+              count={steps.length}
+              placement="above-next"
+              onDismiss={() => stepCoach('next')}
+            />
           )}
           <button
             type="button"
@@ -343,12 +406,21 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
             assignment={sheetItem.assignment}
             draftWorkerIds={draftWorkerIds}
             freeAt={freeAt}
-            coachStep={coach === 1 || coach === 2 ? coach : null}
+            coachStep={coachAt === 'pick' ? 1 : coachAt === 'send' ? 2 : null}
+            coachCount={steps.length}
             onCoachDismiss={() => {
-              if (coach !== null) stepCoach(coach);
+              if (coachAt !== null) stepCoach(coachAt);
             }}
             onToggleWorker={toggleWorker}
-            onSend={sendTeam}
+            onSend={() => sendTeam()}
+            scoringMove={sheetItem.state === 'open' ? scoringMoveFor(sheetItem.job.id) : null}
+            onSendWithMove={(move) => sendTeam(move)}
+            canRead={canRead}
+            revealed={peekJobId === sheetItem.job.id}
+            onRead={() => {
+              if (submitting) return;
+              dispatch({ type: 'peek', jobId: sheetItem.job.id });
+            }}
             onCallBack={() => callBack(sheetItem.job.id)}
             onClose={closeSheet}
             onHeight={setSheetH}
@@ -366,6 +438,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
                 return a?.workerIds.includes(sheetWorker.id) && a.hour <= hour && a.hour + j.duration > hour;
               }) ?? null
             }
+            move={moveNoteFor(puzzle, sheetWorker, moveUse)}
             onClose={closeSheet}
           />
         )}
@@ -389,9 +462,18 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
         )}
         <p className="sr-only" aria-live="polite">
           {card
-            ? `Report: ${card.job.title}, ${card.result.rating}, ${cardMoneyText(cardMoney(card.result.earned, card.job.pay, card.result.rating))}. ${card.result.line}`
+            ? `Report: ${card.job.title}, ${card.result.rating}, ${cardMoneyText(cardMoney(card.result.earned, card.job.pay, card.result.rating, card.result.move))}. ${card.result.line}`
             : ''}
         </p>
+
+        {intro && wildcard !== undefined && (
+          <WildcardIntro
+            wildcard={wildcard}
+            reduced={reduced}
+            onStart={startShift}
+            {...(introSpin === true ? { frozenSpin: true } : {})}
+          />
+        )}
 
         {submitting && (
           <div

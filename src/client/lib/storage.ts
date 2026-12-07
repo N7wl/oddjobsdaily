@@ -31,13 +31,19 @@ export const loadProgress = (puzzle: Puzzle): SavedProgress | null => {
     const replayed: Assignment[] = [];
     for (const a of ordered) {
       if (a.hour > parsed.hour) return null;
-      const next: Assignment = {
+      const plain: Assignment = {
         jobId: a.jobId,
         workerIds: [...a.workerIds],
         hour: a.hour,
       };
+      const next: Assignment = a.move === undefined ? plain : { ...plain, move: a.move };
       if (!canAssign(puzzle, replayed, next)) return null;
       replayed.push(next);
+    }
+    // Requirements read on a job of this puzzle stay read.
+    const peek = parsed.peek;
+    if (typeof peek === 'string' && puzzle.jobs.some((j) => j.id === peek)) {
+      return { hour: parsed.hour, assignments: replayed, peek };
     }
     return { hour: parsed.hour, assignments: replayed };
   } catch {
@@ -50,6 +56,38 @@ export const saveProgress = (day: string, progress: SavedProgress): void => {
     localStorage.setItem(`${PREFIX}${day}`, JSON.stringify(progress));
   } catch {
     // Storage can be blocked in the iframe; the shift still plays.
+  }
+};
+
+/** Where Open To Work read the requirements this shift, from saved progress. */
+export const savedPeek = (day: string): string | null => {
+  try {
+    const raw = localStorage.getItem(`${PREFIX}${day}`);
+    if (raw === null) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return isRec(parsed) && typeof parsed.peek === 'string' ? parsed.peek : null;
+  } catch {
+    return null;
+  }
+};
+
+const introKey = (day: string): string => `${PREFIX}wildcard:${day}`;
+
+/** The start-of-shift wildcard card shows once per day per player. */
+export const wildcardIntroSeen = (day: string): boolean => {
+  try {
+    return localStorage.getItem(introKey(day)) === '1';
+  } catch {
+    // Storage blocked: show it, rather than never.
+    return false;
+  }
+};
+
+export const markWildcardIntroSeen = (day: string): void => {
+  try {
+    localStorage.setItem(introKey(day), '1');
+  } catch {
+    // Ignore: it will show again next time.
   }
 };
 

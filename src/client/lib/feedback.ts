@@ -1,7 +1,7 @@
 // Pure helpers for the feedback layer: report cards after "Next hour", the
 // money counter and the pace meter. Nothing here may reveal anything about
 // a job that is still open or a team that is still out (rules 14 and 15).
-import type { Rating } from '../../shared/types';
+import type { Rating, ScoringMove } from '../../shared/types';
 import type { ReturnedJob } from './shiftState';
 
 // Kept here rather than imported from format.ts, so the unit test can load
@@ -55,13 +55,23 @@ export const cardsFor = (reports: ReturnedJob[], hour: number): ReturnedJob[] =>
 export type Pace = { earned: number; possible: number };
 
 /**
+ * The most a finished job could have paid: its pay, or double for a job
+ * Larper announced (it pays double when great).
+ */
+export const possiblePay = (pay: number, move: ScoringMove | undefined): number =>
+  move === 'announce' ? pay * 2 : pay;
+
+/**
  * Pace over finished jobs only (teams back, jobs that left with no team).
  * Jobs still open and teams still out add nothing, so the meter never
  * hints at what they pay or how they will go.
  */
 export const paceOf = (reports: ReturnedJob[]): Pace =>
   reports.reduce(
-    (acc, r) => ({ earned: acc.earned + r.result.earned, possible: acc.possible + r.job.pay }),
+    (acc, r) => ({
+      earned: acc.earned + r.result.earned,
+      possible: acc.possible + possiblePay(r.job.pay, r.result.move),
+    }),
     { earned: 0, possible: 0 }
   );
 
@@ -105,11 +115,18 @@ export type CardMoney = { earned: string; of: string | null };
 
 /**
  * "+$27" and "of $90". A great result earns the full pay, so it shows just
- * "+$90"; missed and disaster show "+$0" and "of $90".
+ * "+$90"; missed and disaster show "+$0" and "of $90". A mogged job is
+ * great ("+$90"). An announced job shows only what it earned: the doubled
+ * pay when great ("+$180"), "+$0" when not.
  */
-export const cardMoney = (earned: number, pay: number, rating: Rating): CardMoney => ({
+export const cardMoney = (
+  earned: number,
+  pay: number,
+  rating: Rating,
+  move?: ScoringMove
+): CardMoney => ({
   earned: plusMoney(earned),
-  of: rating === 'great' ? null : `of ${money(pay)}`,
+  of: rating === 'great' || move === 'announce' ? null : `of ${money(pay)}`,
 });
 
 /** The card's money as one line: "+$27 of $90" or "+$90". */

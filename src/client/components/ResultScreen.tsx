@@ -10,6 +10,8 @@ import type {
 import { useCountUp, useReducedMotion } from '../hooks/useMotion';
 import type { Archive, ResultView } from '../hooks/useShift';
 import { postShare } from '../lib/api';
+import { savedPeek } from '../lib/storage';
+import { wildcardSummary } from '../lib/wildcard';
 import { MIN_PLAYERS_FOR_PICKS, hourLabel, money, percentOf, shortDay } from '../lib/format';
 import { NeedBars } from './NeedBars';
 import { RatingStamp } from './RatingStamp';
@@ -96,7 +98,7 @@ const ResultRow = ({ puzzle, jr, first, picked }: ResultRowProps) => {
         onClick={() => setOpen((v) => !v)}
       >
         <span className="w-[100px] shrink-0">
-          <RatingStamp rating={jr.rating} variant="stamp" />
+          <RatingStamp rating={jr.rating} variant="stamp" move={jr.move} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
           <span className="text-[14px] leading-[18px] font-bold">{job?.title ?? 'Odd job'}</span>
@@ -207,6 +209,8 @@ export const ResultScreen = ({
   };
 
   const pct = percentOf(result.score, result.perfectScore);
+  const [peek] = useState(() => savedPeek(puzzle.day));
+  const wild = wildcardSummary(puzzle, result, peek);
   const hasCommunity = community !== null && community.players >= 1;
   const burnt = community ? workerName(community.tomorrow.burntOutId) : null;
   const fired = community ? workerName(community.tomorrow.firedUpId) : null;
@@ -239,6 +243,12 @@ export const ResultScreen = ({
           <p className={`m-0 text-[13px] leading-[18px] text-ink-soft ${late}`} style={lateStyle}>
             {pct}% of a perfect shift
           </p>
+          {wild !== null && (
+            <p className={`wild-summary m-0 mt-2 text-[13px] leading-[18px] ${late}`} style={lateStyle}>
+              <span className="label block text-ink-soft">Today&apos;s wildcard: {wild.name}</span>
+              {wild.line}
+            </p>
+          )}
           {(!local || archive !== null) && (
             <div className={`score-actions mt-3 pt-3 ${late}`} style={lateStyle}>
               {archive === null && player !== null && (
