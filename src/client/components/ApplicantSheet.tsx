@@ -84,8 +84,8 @@ export const ApplicantSheet = ({ worker, state, awayOn, feedback, onClose }: App
           {state.traitKnown ? (
             <>
               <p className="label m-0 text-ink-soft">Trait revealed</p>
-              <p className="m-0 mt-[2px] text-[15px] leading-[20px] font-bold">{worker.quirk.text}</p>
-              <p className="m-0 mt-[6px] flex flex-wrap items-center gap-[6px] text-[13px] leading-[18px]">
+              <p className="m-0 mt-[2px] font-sign text-[15px] leading-[20px] font-bold">{worker.quirk.text}</p>
+              <p className="m-0 mt-[6px] flex flex-wrap items-center gap-[6px] font-label text-[13px] leading-[18px]">
                 <span className="tag-chip paper-chip">{TAG_LABELS[worker.quirk.tag]}</span>
                 <span>
                   <strong>{signed(worker.quirk.mod)}</strong> to every needed skill on posts with this tag.
@@ -97,8 +97,8 @@ export const ApplicantSheet = ({ worker, state, awayOn, feedback, onClose }: App
             </>
           ) : (
             <>
-              <p className="m-0 text-[15px] leading-[20px] font-bold">Trait: ???</p>
-              <p className="m-0 mt-[2px] text-[13px] leading-[18px] text-ink-soft">
+              <p className="m-0 font-sign text-[15px] leading-[20px] font-bold">Trait: ???</p>
+              <p className="m-0 mt-[2px] font-label text-[13px] leading-[18px] text-ink-soft">
                 Hidden. The CV line may hint at it. You find out if they come back rejected.
               </p>
             </>

@@ -121,64 +121,72 @@ const ReportLayer = ({
         {timed && (
           <span className="report-countdown" style={{ animationDuration: `${ms}ms` }} aria-hidden="true" />
         )}
-        <div className="flex items-center justify-between gap-2">
-          <p className="label m-0 text-ink-soft">Report · {hourLabel(at)}</p>
-          <p className="label m-0 text-ink-soft">
-            {index + 1} of {cards.length}
-          </p>
-        </div>
-        <div className="mt-[6px] flex items-center justify-between gap-2">
-          <RatingStamp rating={card.rating} variant="card" />
-          <p className={`report-money m-0 rate-${card.rating}`}>
-            <span className="sr-only">Earned </span>
-            {pay.earned}
-            {pay.of !== null && <span className="report-of"> {pay.of}</span>}
-          </p>
-        </div>
-        <p className="label m-0 mt-[5px] text-ink-soft">{RATING_NOTE[card.rating]}</p>
-        <div className="mt-[6px] flex items-center gap-2">
-          {who.length > 0 && (
-            <span className="flex shrink-0 -space-x-[5px]" aria-hidden="true">
-              {who.map((w) => (
-                <span key={w.id} className="mini-portrait">
-                  <WorkerPortrait workerId={w.id} size={26} />
-                </span>
-              ))}
-            </span>
+        <div className="report-body">
+          <div className="flex items-center justify-between gap-2">
+            <p className="label m-0 text-ink-soft">Report · {hourLabel(at)}</p>
+            <p className="label m-0 text-ink-soft">
+              {index + 1} of {cards.length}
+            </p>
+          </div>
+          <div className="mt-[6px] flex items-center justify-between gap-2">
+            <RatingStamp rating={card.rating} variant="card" />
+            <p className={`report-money m-0 rate-${card.rating}`}>
+              <span className="sr-only">Earned </span>
+              {pay.earned}
+              {pay.of !== null && <span className="report-of"> {pay.of}</span>}
+            </p>
+          </div>
+          <p className="label m-0 mt-[5px] text-ink-soft">{RATING_NOTE[card.rating]}</p>
+          <div className="mt-[6px] flex items-center gap-2">
+            {who.length > 0 && (
+              <span className="flex shrink-0 -space-x-[5px]" aria-hidden="true">
+                {who.map((w) => (
+                  <span key={w.id} className="mini-portrait">
+                    <WorkerPortrait workerId={w.id} size={26} />
+                  </span>
+                ))}
+              </span>
+            )}
+            <h3 className="m-0 min-w-0 flex-1 font-sign text-[16px] leading-[20px] font-bold">
+              {who.length > 0 ? teamLabel(who.map((w) => w.name)) : 'Nobody sent'}
+              <span className="report-post"> · {job.title}</span>
+            </h3>
+          </div>
+          <p className="m-0 mt-[5px] text-[14px] leading-[19px]">{card.line}</p>
+          {revealed.map((w) => (
+            <p key={w.id} className="trait-line m-0 mt-[5px]">
+              {revealed.length > 1 ? `${w.name}, trait revealed: ` : 'Trait revealed: '}
+              <strong>{w.quirk.text}</strong> ({traitEffect(w.quirk.tag, w.quirk.mod)})
+            </p>
+          ))}
+          {chemistry.map((hit) => (
+            <p key={hit.ruleId + hit.workerIds.join('+')} className="chem-line m-0 mt-[5px]">
+              {chemistryText(hit, nameOf)}
+            </p>
+          ))}
+          {emptySlots > 0 && (
+            <p className="m-0 mt-[5px] text-[13px] leading-[17px] text-ink-soft">
+              {emptySlots === 1 ? '1 opening was' : `${emptySlots} openings were`} left empty.
+            </p>
           )}
-          <h3 className="m-0 min-w-0 flex-1 font-sign text-[16px] leading-[20px] font-bold">
-            {who.length > 0 ? teamLabel(who.map((w) => w.name)) : 'Nobody sent'}
-            <span className="report-post"> · {job.title}</span>
-          </h3>
+          {walkIns.length > 0 && (
+            <p className="walkin-note m-0 mt-[5px]">
+              <span className="flex shrink-0 -space-x-[5px]" aria-hidden="true">
+                {walkIns.map((w) => (
+                  <span key={w.id} className="mini-portrait">
+                    <WorkerPortrait workerId={w.id} size={20} />
+                  </span>
+                ))}
+              </span>
+              <span>
+                {walkIns.length === 1 ? 'Walk-in: ' : 'Walk-ins: '}
+                <strong>{teamLabel(walkIns.map((w) => w.name))}</strong>
+                {walkIns.length === 1 ? ' takes a seat.' : ' take a seat.'}
+              </span>
+            </p>
+          )}
         </div>
-        <p className="m-0 mt-[5px] text-[14px] leading-[19px]">{card.line}</p>
-        {revealed.map((w) => (
-          <p key={w.id} className="trait-line m-0 mt-[5px]">
-            {revealed.length > 1 ? `${w.name}, trait revealed: ` : 'Trait revealed: '}
-            <strong>{w.quirk.text}</strong> ({traitEffect(w.quirk.tag, w.quirk.mod)})
-          </p>
-        ))}
-        {chemistry.map((hit) => (
-          <p key={hit.ruleId + hit.workerIds.join('+')} className="chem-line m-0 mt-[5px]">
-            {chemistryText(hit, nameOf)}
-          </p>
-        ))}
-        {emptySlots > 0 && (
-          <p className="m-0 mt-[5px] text-[13px] leading-[17px] text-ink-soft">
-            {emptySlots === 1 ? '1 opening was' : `${emptySlots} openings were`} left empty.
-          </p>
-        )}
-        {walkIns.map((w) => (
-          <p key={w.id} className="walkin-note m-0 mt-[5px]">
-            <span className="mini-portrait shrink-0" aria-hidden="true">
-              <WorkerPortrait workerId={w.id} size={20} />
-            </span>
-            <span>
-              Walk-in: <strong>{w.name}</strong> takes a seat.
-            </span>
-          </p>
-        ))}
-        <div className="mt-[8px] flex gap-2">
+        <div className="report-actions">
           <button
             type="button"
             className="btn-quiet flex-1"

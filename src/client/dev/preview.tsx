@@ -6,7 +6,7 @@ import '../index.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { startFitText } from '../lib/fitText';
-import { canAssign, generatePuzzle, resultsUpTo, scoreShift } from '../../shared/engine';
+import { canAssign, generatePuzzle, resultsUpTo, scoreShift, teamKey } from '../../shared/engine';
 import { type ReportCard, cardsFor, hired, reportsOf } from '../lib/feedback';
 import { arrivalsAt, boardItems, statesAt } from '../lib/shiftState';
 import { COACH_KEY } from '../lib/storage';
@@ -231,6 +231,9 @@ const emptySeatHour = (): number =>
 const community = (players = 132): CommunityStats => {
   const picks: CommunityStats['picks'] = {};
   for (const job of puzzle.jobs) picks[job.id] = { missed: 12 };
+  MOVES.forEach((move, i) => {
+    picks[move.jobId] = { ...picks[move.jobId], [teamKey(move.workerIds)]: 9 + ((i * 17) % 60) };
+  });
   return {
     day: FIXTURE_DAY,
     players,

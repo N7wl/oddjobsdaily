@@ -54,7 +54,7 @@ export const ApplicantBadge = ({ worker, state, arriving, onTap }: ApplicantBadg
       {worker.regular && <RegularMark />}
       {state.traitKnown && (
         <span className="badge-known" aria-hidden="true">
-          trait
+          T
         </span>
       )}
       <WorkerPortrait workerId={worker.id} size={28} />
@@ -71,8 +71,11 @@ export const ApplicantBadge = ({ worker, state, arriving, onTap }: ApplicantBadg
       </span>
       <span className="badge-state" aria-hidden="true">
         <span className="badge-line">{away ? 'at interview' : 'free'}</span>
-        <span className="badge-line badge-sub" data-kind={away ? 'away' : worker.status}>
-          {away ? `back ${back}` : (ribbon ?? '')}
+        <span
+          className="badge-line badge-sub"
+          data-kind={away ? 'away' : ribbon !== null ? worker.status : state.traitKnown ? 'known' : 'none'}
+        >
+          {away ? `back ${back}` : (ribbon ?? (state.traitKnown ? 'trait known' : ''))}
         </span>
       </span>
     </button>

@@ -155,7 +155,7 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
           )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <span className="text-[14px] leading-[18px] font-bold">{job?.title ?? 'Job post'}</span>
+          <span className="font-sign text-[14px] leading-[18px] font-bold">{job?.title ?? 'Job post'}</span>
           {sent.length > 0 ? (
             <span className="flex -space-x-[5px]" aria-hidden="true">
               {sent.map((w) => (

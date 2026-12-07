@@ -72,7 +72,7 @@ export const Splash = () => {
           </p>
         ) : (
           <p className="m-0 mt-1 text-[clamp(12px,3.6vw,15px)] leading-[1.35]">
-            You are the recruiter. Read the CVs, send the right people to the right interviews.
+            Read the CVs. Send the right people to the right interviews.
           </p>
         )}
       </div>

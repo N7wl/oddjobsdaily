@@ -433,6 +433,7 @@
 
   .post-away-text {
     min-width: 0;
+    font-family: var(--font-label);
     font-size: 13px;
     line-height: 17px;
   }
@@ -524,6 +525,18 @@
     line-height: 18px;
     font-weight: 700;
     text-align: right;
+  }
+
+  /* in the sheet two needs sit side by side */
+  .post-needs[data-compact='false'] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 4px 16px;
+  }
+
+  .post-needs[data-compact='false'] .post-need-label {
+    width: auto;
+    min-width: 40px;
   }
 
   .post-needs[data-compact='true'] {
@@ -1178,11 +1191,11 @@
     position: relative;
     width: 100%;
     max-width: 420px;
+    display: flex;
+    flex-direction: column;
     max-height: 100%;
     margin: 0 auto;
     padding: 10px 12px 10px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
     border-radius: 3px;
     border-top: 6px solid var(--rate-edge, var(--color-ink-soft));
     color: var(--color-ink);
@@ -1200,6 +1213,21 @@
   }
   .report-card[data-tone='bad'] {
     --rate-edge: var(--color-rejected);
+  }
+
+  /* a long report scrolls inside the card; Next and Skip stay in reach */
+  .report-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .report-actions {
+    display: flex;
+    flex: none;
+    gap: 8px;
+    margin-top: 8px;
   }
 
   .report-money {
@@ -1425,6 +1453,11 @@
   .badge-sub[data-kind='firedUp'] {
     background: var(--color-accent);
     color: #fff;
+  }
+
+  .badge .badge-sub[data-kind='known'] {
+    color: var(--color-ink);
+    font-weight: 400;
   }
 
   /* a seat nobody is in */
@@ -1672,8 +1705,10 @@
     font-family: var(--font-sign);
     font-weight: 700;
     font-size: clamp(13px, min(4.4vw, 5.5vh), 22px);
-    letter-spacing: 0.42em;
-    text-indent: 0.42em;
+    letter-spacing: 0.14em;
+    text-indent: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
   }
 
   /* ---------- result sheet ---------- */

@@ -511,8 +511,7 @@ const stressJob = (j: ShiftJob): ShiftJob => ({
   title: stretch(j.title, 34).replace(/\.$/, ''),
   client: stretch(j.client, 26).replace(/\.$/, ''),
   blurb: stretch(j.blurb, 140),
-  // The two longest tag labels, and two needs wherever the post allows it.
-  tags: j.tags.length > 1 ? ['startup', 'meetings'] : j.tags,
+  // Tags and needs stay as scripted, so the shift plays out the same way.
   pay: j.team ? 120 : 60,
   lines: {
     great: stretch(j.lines.great, 110),
@@ -549,22 +548,26 @@ export const fixturePuzzle = (stress: boolean): Puzzle => {
 };
 
 /**
- * A scripted shift with a bit of everything: great and close hires, three
+ * A scripted shift with a bit of everything: great and close hires, four
  * rejections (so traits get revealed), the team post, a two-person post with
- * one hire and one rejection, a post nobody was sent to, walk-ins every few
- * hours and, late on, an empty queue (empty seats).
+ * one hire and one rejection, posts nobody was sent to, walk-ins most hours
+ * and, at the end, an empty queue (an empty seat).
  */
 export const FIXTURE_MOVES: Assignment[] = [
+  // 9am: Kofi meets the legacy code (rejected), Tomasz and the AI (hired),
+  // Lucía (hired) and Mei (hired, just) take the two QA openings.
   { jobId: 'j01', workerIds: ['a01'], hour: 0 },
   { jobId: 'j03', workerIds: ['tomasz'], hour: 0 },
   { jobId: 'j02', workerIds: ['a02', 'mei'], hour: 0 },
-  { jobId: 'j01', workerIds: ['priya'], hour: 1 },
-  { jobId: 'j05', workerIds: ['a01', 'a03', 'a04'], hour: 2 },
+  // 11am: the team post, and Bram goes fully remote (rejected). j04 is left to close.
+  { jobId: 'j05', workerIds: ['a01', 'a03', 'priya'], hour: 2 },
   { jobId: 'j06', workerIds: ['a05'], hour: 2 },
-  { jobId: 'j04', workerIds: ['a06'], hour: 2 },
+  // 1pm: Anouk (hired) and Dmitri (rejected) share a post; two interns.
   { jobId: 'j07', workerIds: ['a07', 'a08'], hour: 4 },
-  { jobId: 'j09', workerIds: ['a09', 'a10'], hour: 4 },
-  { jobId: 'j10', workerIds: ['a11'], hour: 5 },
-  { jobId: 'j11', workerIds: ['a12'], hour: 5 },
-  { jobId: 'j12', workerIds: ['a05'], hour: 6 },
+  { jobId: 'j09', workerIds: ['a04', 'a06'], hour: 4 },
+  // 2pm: Caio and the AI tools (rejected), Bram on pipeline duty (hired, just).
+  { jobId: 'j10', workerIds: ['a10'], hour: 5 },
+  { jobId: 'j11', workerIds: ['a05'], hour: 5 },
+  // 3pm: Zainab and the clients (hired).
+  { jobId: 'j12', workerIds: ['a09'], hour: 6 },
 ];
