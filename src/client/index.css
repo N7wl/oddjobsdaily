@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './fonts.css';
 
 /* Odd Jobs Daily - small-town office palette.
    Paper, cork, ink, and ONE accent (municipal teal) for actions/selection.
@@ -25,15 +26,9 @@
   /* the red string from the agency to a job: a thing on the board, not UI */
   --color-string: #b3352c;
 
-  --font-type:
-    'American Typewriter', 'Courier Prime', ui-monospace, 'SFMono-Regular',
-    Menlo, Consolas, 'Courier New', monospace;
-  --font-sign:
-    Rockwell, 'Rockwell Nova', 'Roboto Slab', 'Bookman Old Style', Georgia,
-    'Times New Roman', serif;
-  --font-label:
-    'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, system-ui,
-    sans-serif;
+  --font-type: 'Courier Prime', 'Courier New', monospace;
+  --font-sign: 'Roboto Slab', Georgia, serif;
+  --font-label: 'Roboto Condensed', 'Arial Narrow', sans-serif;
 }
 
 :root {
@@ -299,6 +294,7 @@
   }
 
   .slip-pay {
+    min-width: 0;
     font-family: var(--font-type);
     font-size: 15px;
     line-height: 18px;
@@ -601,8 +597,6 @@
   .pick-ribbon {
     max-width: 100%;
     min-height: 14px;
-    overflow: hidden;
-    text-overflow: ellipsis;
     padding: 0 3px;
     border-radius: 2px;
     background: var(--color-ink);
@@ -654,8 +648,6 @@
 
   .pick-quirk {
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
     padding: 0 3px;
     border: 1px solid var(--color-ink-soft);
@@ -762,6 +754,28 @@
     color: var(--color-great);
   }
 
+  .need-tick {
+    display: inline-block;
+    width: 0.75em;
+    height: 0.75em;
+    margin-left: 0.3em;
+    vertical-align: -0.05em;
+  }
+
+  /* ---------- fitted text ---------- */
+
+  /* lib/fitText.ts shrinks one-line text that does not fit its box. Below
+     its smallest size the text wraps instead and the box grows: text is
+     never cut off. */
+  [data-fit='wrap'] {
+    height: auto !important;
+    overflow: visible !important;
+    white-space: normal !important;
+    overflow-wrap: break-word;
+    -webkit-line-clamp: none !important;
+    line-clamp: none !important;
+  }
+
   /* ---------- stamps and rating chips ---------- */
 
   .rate-great {
@@ -799,9 +813,8 @@
 
   .stamp {
     display: inline-block;
+    min-width: 0;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
     padding: 1px 6px;
     border: 2px solid currentColor;
@@ -956,6 +969,7 @@
   }
 
   .report-money {
+    min-width: 0;
     color: var(--rate);
     font-family: var(--font-type);
     font-size: 24px;
@@ -967,7 +981,8 @@
   /* the job's full pay beside what was earned: "+$27 of $90" */
   .report-of {
     color: var(--color-ink-soft);
-    font-size: 16px;
+    /* 16px beside the 24px amount, in em so the pair shrinks together */
+    font-size: 0.667em;
   }
 
   /* a long press is for reading: no text selection or callout menu */
@@ -1097,6 +1112,7 @@
   }
 
   .badge-state {
+    max-width: 100%;
     font-family: var(--font-label);
     font-size: 12px;
     line-height: 14px;
@@ -1273,6 +1289,7 @@
 
   .sign {
     position: relative;
+    max-width: 100%;
     padding: clamp(8px, 2.5vh, 18px) clamp(18px, 6vw, 40px);
     border-radius: 10px;
     text-align: center;

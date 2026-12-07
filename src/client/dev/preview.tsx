@@ -5,15 +5,41 @@ import '../index.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { canAssign, generatePuzzle, scoreShift } from '../../shared/engine';
+import { startFitText } from '../lib/fitText';
+import { JOBS, WORKERS } from '../../shared/content';
+import { canAssign, generatePuzzle, generatePuzzleFrom, scoreShift } from '../../shared/engine';
 import { cardsFor } from '../lib/feedback';
 import { reportJobs } from '../lib/shiftState';
 import type { Assignment, CommunityStats, Puzzle } from '../../shared/types';
 import { PlayScreen } from '../components/PlayScreen';
+import { LoadingScreen } from '../components/LoadingScreen';
 import { ResultScreen } from '../components/ResultScreen';
+import { Splash } from '../components/Splash';
 
 const DAY = '2026-12-08';
-const puzzle: Puzzle = generatePuzzle(DAY, { burntOutId: 'bruno', firedUpId: 'pip' });
+const params = new URLSearchParams(window.location.search);
+
+/**
+ * ?stress: the widest content the game can show at once, to check that
+ * nothing clips. The five workers with the longest names and quirk tags,
+ * both day ribbons on long names, every job paying the most any job pays
+ * and carrying one of the three longest titles.
+ */
+const stressPuzzle = (): Puzzle => {
+  const ids = ['doris', 'dave', 'finch', 'bruno', 'gus'];
+  const roster = WORKERS.filter((w) => ids.includes(w.id));
+  const base = generatePuzzleFrom(DAY, { burntOutId: 'doris', firedUpId: 'dave' }, roster, JOBS);
+  const maxPay = Math.max(...JOBS.map((j) => j.pay));
+  const titles = JOBS.map((j) => j.title)
+    .sort((a, b) => b.length - a.length)
+    .slice(0, 3);
+  const jobs = base.jobs.map((j, i) => ({ ...j, pay: maxPay, title: titles[i % 3] ?? j.title }));
+  return { ...base, jobs, perfectScore: maxPay * jobs.length };
+};
+
+const puzzle: Puzzle = params.has('stress')
+  ? stressPuzzle()
+  : generatePuzzle(DAY, { burntOutId: 'bruno', firedUpId: 'pip' });
 
 /**
  * A plausible, legal set of moves up to `hour`: most jobs get the first
@@ -45,7 +71,6 @@ const playUpTo = (hour: number): Assignment[] => {
   return done;
 };
 
-const params = new URLSearchParams(window.location.search);
 const scene = params.get('scene') ?? 'map';
 // ?frame=360x640 shows the scene in an iframe of exactly that size, since a
 // headless browser window cannot be made narrower than about 500px.
@@ -64,6 +89,24 @@ if (params.has('still')) {
     if (!query.includes('prefers-reduced-motion')) return realMatch(query);
     return realMatch(/:\s*reduce\b/.test(query) ? 'all' : 'not all');
   };
+}
+
+// ?fonts=fallback drops the bundled families and leaves only the generic
+// families, as on a device where the font files never arrived.
+// ?fonts=wide uses wide system fonts close to Linux's DejaVu metrics
+// (Verdana, Courier New, Georgia), the worst case seen in the wild.
+// "monospace, monospace" keeps Chrome from shrinking a lone generic
+// monospace to 13px.
+const fonts = params.get('fonts');
+const FONT_STACKS: Record<string, string> = {
+  fallback: '--font-sign:serif;--font-type:monospace,monospace;--font-label:sans-serif',
+  wide: "--font-sign:Georgia,serif;--font-type:'Courier New',monospace;--font-label:Verdana,sans-serif",
+};
+const fontStack = fonts === null ? undefined : FONT_STACKS[fonts];
+if (fontStack !== undefined) {
+  const style = document.createElement('style');
+  style.textContent = `:root,:host{${fontStack.replaceAll(';', '!important;')}!important}`;
+  document.head.append(style);
 }
 
 try {
@@ -251,6 +294,18 @@ const view = () => {
         />
       );
     }
+    case 'splash':
+      // The feed view, before (or without) the server's answer.
+      return <Splash />;
+    case 'loading':
+      return <LoadingScreen error={null} onRetry={() => undefined} />;
+    case 'loaderror':
+      return (
+        <LoadingScreen
+          error="Could not reach the office. Check your connection."
+          onRetry={() => undefined}
+        />
+      );
     case 'tips':
     case 'map':
     default:
@@ -264,12 +319,13 @@ if (root && frame) {
   createRoot(root).render(
     <iframe
       title="preview"
-      src={`preview.html?scene=${scene}&still`}
+      src={`preview.html?scene=${scene}&still${fonts === null ? '' : `&fonts=${fonts}`}${params.has('stress') ? '&stress' : ''}`}
       width={Number(frame[1])}
       height={Number(frame[2])}
       style={{ border: 0, display: 'block' }}
     />
   );
 } else if (root) {
+  startFitText();
   createRoot(root).render(<StrictMode>{view()}</StrictMode>);
 }

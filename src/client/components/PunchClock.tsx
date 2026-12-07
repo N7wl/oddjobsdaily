@@ -82,7 +82,7 @@ export const PunchClock = ({ hour, archive }: PunchClockProps) => (
       >
         {clockLabel(hour)}
       </p>
-      <p className="label m-0 mt-[1px] whitespace-nowrap">
+      <p className="clock-hour label m-0 mt-[1px] whitespace-nowrap">
         {archive ? 'Archive shift' : `Hour ${hour + 1} of 8`}
       </p>
     </div>

@@ -252,7 +252,7 @@ export const ResultScreen = ({
               {archive !== null && archive.todayPostUrl !== null && (
                 <button
                   type="button"
-                  className="btn-quiet flex-1"
+                  className="btn-quiet flex-auto"
                   onClick={() => {
                     if (archive.todayPostUrl !== null) navigateTo(archive.todayPostUrl);
                   }}
@@ -263,7 +263,7 @@ export const ResultScreen = ({
               {!local && (
                 <button
                   type="button"
-                  className="btn-primary flex-1"
+                  className="btn-primary flex-auto"
                   disabled={share !== 'idle'}
                   onClick={() => void shareResult()}
                 >

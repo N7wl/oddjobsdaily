@@ -7,7 +7,10 @@
 // then open http://localhost:5199/dev/preview.html?scene=map
 // Scenes: map, tips, tips2, tips3, sheet, sheetlow, mid, sent, reports,
 // report, reportbad, pace, worker, archive, result, resultfew,
-// resultarchive.
+// resultarchive, splash, loading, loaderror.
+// Add &fonts=fallback (generic families only) or &fonts=wide (Verdana,
+// Courier New, Georgia) to check the layout without the bundled fonts, and
+// &stress for the widest content (longest names, quirks, titles, pay).
 import tailwind from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
