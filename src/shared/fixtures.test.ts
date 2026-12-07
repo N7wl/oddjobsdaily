@@ -1,17 +1,19 @@
-// Shared test fixtures for engine.test.ts and balance.test.ts. It has no tests
-// of its own; it is named *.test.ts so it is type-checked with the test config
-// (Node types) and never shipped.
-import { dayString } from './engine.ts';
-import { mulberry32, randomInt, shuffled, weightedIndex } from './rng.ts';
+// Shared test fixtures for the v4 engine tests. It has no tests of its own;
+// it is named *.test.ts so it is type-checked with the test config (Node
+// types) and never shipped.
+import { applicantStates, canAssign, dayString, scoreShift, solvePerfect } from './engine.ts';
+import { mulberry32, randomInt, weightedIndex } from './rng.ts';
 import type { Rng } from './rng.ts';
 import type {
+  Assignment,
   DayModifiers,
   JobDef,
+  Puzzle,
+  Role,
   ShiftJob,
   ShiftWorker,
   Skill,
   Tag,
-  WorkerDef,
   WorkerStatus,
 } from './types.ts';
 
@@ -19,14 +21,14 @@ export const NO_MODS: DayModifiers = { burntOutId: null, firedUpId: null };
 
 export const SKILL_LIST: readonly Skill[] = ['muscle', 'brains', 'charm'];
 export const TAG_LIST: readonly Tag[] = [
-  'animals',
-  'water',
-  'heights',
-  'kids',
-  'tech',
-  'food',
-  'spooky',
-  'crowds',
+  'startup',
+  'legacy',
+  'meetings',
+  'office',
+  'remote',
+  'ai',
+  'oncall',
+  'clients',
 ];
 
 export const must = <T>(value: T | undefined): T => {
@@ -35,195 +37,201 @@ export const must = <T>(value: T | undefined): T => {
 };
 
 /** Day `offset` days after LAUNCH_DAY. */
-export const dayAt = (offset: number): string =>
-  dayString(new Date(Date.UTC(2026, 11, 7 + offset)));
+export const dayAt = (offset: number): string => dayString(new Date(Date.UTC(2026, 11, 7 + offset)));
 
-export const worker = (
+/** An applicant: skills [Code, Logic, People], one trait. */
+export const applicant = (
   id: string,
   skills: [number, number, number],
-  tag: Tag,
-  mod: 2 | -2,
+  tag: Tag = 'startup',
+  mod: 2 | -2 = 2,
+  status: WorkerStatus = 'normal',
   name: string = id.charAt(0).toUpperCase() + id.slice(1)
-): WorkerDef => ({
+): ShiftWorker => ({
   id,
   name,
   role: `${id} role`,
   bio: `${id} bio`,
   skills: { muscle: skills[0], brains: skills[1], charm: skills[2] },
-  quirk: { text: `${id} quirk`, tag, mod },
-});
-
-export const job = (
-  id: string,
-  tags: Tag[],
-  needs: Partial<Record<Skill, number>>,
-  duration: 1 | 2 | 3 | 4,
-  pay: number,
-  teamMax: 1 | 2 | 3 = 1
-): JobDef => ({
-  id,
-  title: `Job ${id}`,
-  client: `Client ${id}`,
-  blurb: `Blurb ${id}`,
-  why: `Why ${id}`,
-  tags,
-  needs,
-  teamMax,
-  duration,
-  pay,
-  lines: {
-    great: `{team} aced ${id}. Go {worker}!`,
-    ok: `{worker} managed ${id}.`,
-    messy: `{team} fumbled ${id}.`,
-    disaster: `{worker} wrecked ${id}.`,
-    missed: `{worker} and {team} never came for ${id}.`,
-  },
-});
-
-export const staffed = (def: WorkerDef, status: WorkerStatus = 'normal'): ShiftWorker => ({
-  ...def,
+  quirk: { id: `${id}-trait`, text: `${id} trait`, tag, mod, feedback: `{worker} flopped (${id}).` },
+  regular: false,
   status,
 });
 
-export const timed = (def: JobDef, arrives: number, patience: number): ShiftJob => ({
-  ...def,
-  arrives,
-  patience,
+type PostOptions = {
+  tags?: Tag[];
+  slots?: 1 | 2 | 3;
+  team?: boolean;
+  duration?: 1 | 2 | 3;
+  pay?: number;
+  arrives?: number;
+  patience?: number;
+  role?: Role;
+};
+
+/** A post with its timing. Defaults: 1 slot, 1 hour, pay 40, arrives 0, patience 2. */
+export const post = (id: string, needs: Partial<Record<Skill, number>>, o: PostOptions = {}): ShiftJob => {
+  const team = o.team ?? false;
+  const def: JobDef = {
+    id,
+    title: `Post ${id}`,
+    client: `Client ${id}`,
+    blurb: `Blurb ${id}`,
+    role: o.role ?? 'backend',
+    tags: o.tags ?? ['office'],
+    needs,
+    slots: o.slots ?? (team ? 3 : 1),
+    team,
+    duration: o.duration ?? 1,
+    pay: o.pay ?? 40,
+    lines: {
+      great: `{worker} aced ${id} ({team}).`,
+      ok: `{worker} scraped ${id} ({team}).`,
+      missed: `Nobody took ${id}.`,
+    },
+  };
+  return { ...def, arrives: o.arrives ?? 0, patience: o.patience ?? 2 };
+};
+
+/** A puzzle with perfectScore filled in by the solver. */
+export const puzzleOf = (
+  workers: ShiftWorker[],
+  walkIns: ShiftWorker[],
+  jobs: ShiftJob[],
+  day = '2026-12-07'
+): Puzzle => ({
+  day,
+  shiftNumber: 1,
+  workers,
+  walkIns,
+  jobs,
+  perfectScore: solvePerfect(workers, walkIns, jobs),
 });
 
 // ---------------------------------------------------------------------------
-// Real-style roster: ten workers, skills 1-5 summing to 9, quirks +-2.
+// Random small cases and an independent brute force
 // ---------------------------------------------------------------------------
 
-export const ROSTER: WorkerDef[] = [
-  worker('bruno', [5, 1, 3], 'spooky', -2, 'Big Bruno'),
-  worker('kai', [4, 2, 3], 'water', 2),
-  worker('gus', [5, 2, 2], 'heights', -2),
-  worker('nadia', [3, 3, 3], 'food', 2),
-  worker('pip', [1, 5, 3], 'tech', 2),
-  worker('finch', [2, 5, 2], 'kids', -2, 'Mr. Finch'),
-  worker('winnie', [1, 4, 4], 'crowds', -2),
-  worker('doris', [2, 3, 4], 'kids', 2),
-  worker('dave', [2, 2, 5], 'animals', -2),
-  worker('tilly', [4, 4, 1], 'heights', 2),
-];
+const inRange = (rng: Rng, low: number, high: number): number => low + randomInt(rng, high - low + 1);
 
-// ---------------------------------------------------------------------------
-// Realistic job pool (SPEC rule 5): 45 solo jobs, 18 teamMax 2, 12 teamMax 3.
-// teamMax is the intended crew size (not a limit in play). Team jobs are
-// mostly 1-2 hours. Every team job can be done great by some roster team of
-// its intended size or less and by no single normal worker; every solo job can
-// be done great by some worker.
-// ---------------------------------------------------------------------------
-
-const normalRoster = ROSTER.map((def) => staffed(def));
-
-const teamSum = (team: readonly WorkerDef[], def: JobDef, skill: Skill): number => {
-  let total = 0;
-  for (const member of team) {
-    const quirk = def.tags.includes(member.quirk.tag) ? member.quirk.mod : 0;
-    total += Math.max(0, member.skills[skill] + quirk);
-  }
-  return total;
-};
-
-const isGreat = (team: readonly WorkerDef[], def: JobDef): boolean =>
-  SKILL_LIST.every((skill) => {
-    const need = def.needs[skill];
-    return need === undefined || teamSum(team, def, skill) >= need;
-  });
-
-/** Every team of exactly `size` from `pool`. */
-export const combos = <T>(pool: readonly T[], size: number): T[][] => {
-  if (size === 0) return [[]];
-  const out: T[][] = [];
-  pool.forEach((item, i) => {
-    for (const rest of combos(pool.slice(i + 1), size - 1)) out.push([item, ...rest]);
-  });
-  return out;
-};
-
-const greatBySize = (def: JobDef, size: number): boolean =>
-  combos(normalRoster, size).some((team) => isGreat(team, def));
-
-const pickTags = (rng: Rng): Tag[] => {
-  const tags = shuffled(rng, TAG_LIST);
-  return tags.slice(0, 1 + weightedIndex(rng, [3, 2]));
-};
-
-const inRange = (rng: Rng, low: number, high: number): number =>
-  low + randomInt(rng, high - low + 1);
-
-const clampPay = (pay: number, low: number, high: number): number =>
-  Math.min(high, Math.max(low, pay));
-
-const DURATIONS: readonly (1 | 2 | 3 | 4)[] = [1, 2, 3, 4];
-
-const soloJob = (rng: Rng, id: string): JobDef => {
-  const needs: Partial<Record<Skill, number>> = {};
-  const skills = shuffled(rng, SKILL_LIST);
-  let difficulty: number;
-  if (rng() < 0.6) {
-    const n = inRange(rng, 3, 6);
-    needs[must(skills[0])] = n;
-    difficulty = n - 2;
-  } else {
-    const a = inRange(rng, 2, 4);
-    const b = inRange(rng, 2, 4);
-    needs[must(skills[0])] = a;
-    needs[must(skills[1])] = b;
-    difficulty = a + b - 4;
-  }
-  const duration = must(DURATIONS[weightedIndex(rng, [30, 40, 25, 5])]);
-  const pay = clampPay(10 * (difficulty + 1) + (duration >= 3 ? 10 : 0), 20, 60);
-  return job(id, pickTags(rng), needs, duration, pay, 1);
-};
-
-const crewJob = (rng: Rng, id: string, teamMax: 2 | 3): JobDef => {
-  const needs: Partial<Record<Skill, number>> = {};
-  const skills = shuffled(rng, SKILL_LIST);
-  const [low, high, minPay, maxPay] = teamMax === 2 ? [6, 9, 50, 90] : [9, 13, 80, 120];
-  const two = rng() < 0.4;
-  const a = inRange(rng, low, high);
-  needs[must(skills[0])] = a;
-  let extra = 0;
+const randomNeeds = (rng: Rng, low: number, high: number, two: boolean): Partial<Record<Skill, number>> => {
+  const a = must(SKILL_LIST[randomInt(rng, 3)]);
+  const needs: Partial<Record<Skill, number>> = { [a]: inRange(rng, low, high) };
   if (two) {
-    const b = inRange(rng, low, high);
-    needs[must(skills[1])] = b;
-    extra = 10 + 10 * Math.floor((b - low) / 2);
+    const b = must(SKILL_LIST.filter((s) => s !== a)[randomInt(rng, 2)]);
+    needs[b] = inRange(rng, Math.max(1, low - 1), Math.max(1, high - 1));
   }
-  const duration = must(DURATIONS[weightedIndex(rng, [45, 40, 15])]);
-  const pay = clampPay(minPay + 10 * (a - low) + extra, minPay, maxPay);
-  return job(id, pickTags(rng), needs, duration, pay, teamMax);
+  return needs;
 };
 
-/** Deterministic realistic pool. Keeps drawing until each kind has its count. */
-export const realisticPool = (seed = 2026): JobDef[] => {
+/**
+ * A tiny random puzzle: 2-3 in the lobby, 1-3 walk-ins, 3-4 posts (sometimes
+ * one team post), only 4 tags so traits often matter, random statuses.
+ */
+export const randomSmallPuzzle = (seed: number): Puzzle => {
   const rng = mulberry32(seed);
-  const pool: JobDef[] = [];
-  const add = (count: number, make: (id: string) => JobDef, prefix: string): void => {
-    let made = 0;
-    let attempts = 0;
-    while (made < count) {
-      attempts++;
-      if (attempts > 10_000) throw new Error(`cannot build ${prefix} jobs`);
-      const def = make(`${prefix}${String(made + 1).padStart(2, '0')}`);
-      if (def.teamMax === 1) {
-        if (!greatBySize(def, 1)) continue;
-      } else {
-        if (greatBySize(def, 1)) continue;
-        let doable = false;
-        for (let size = 2; size <= def.teamMax; size++) doable ||= greatBySize(def, size);
-        if (!doable) continue;
-      }
-      pool.push(def);
-      made++;
-    }
-  };
-  add(45, (id) => soloJob(rng, id), 's');
-  add(18, (id) => crewJob(rng, id, 2), 'p');
-  add(12, (id) => crewJob(rng, id, 3), 't');
-  return pool;
+  const tags = TAG_LIST.slice(0, 4);
+  const statuses: WorkerStatus[] = ['normal', 'normal', 'burntOut', 'firedUp'];
+  const person = (id: string): ShiftWorker =>
+    applicant(
+      id,
+      [inRange(rng, 1, 5), inRange(rng, 1, 5), inRange(rng, 1, 5)],
+      must(tags[randomInt(rng, tags.length)]),
+      rng() < 0.5 ? 2 : -2,
+      must(statuses[randomInt(rng, statuses.length)])
+    );
+  const lobby = Array.from({ length: inRange(rng, 2, 3) }, (_, i) => person(`l${i}`));
+  const walkIns = Array.from({ length: inRange(rng, 1, 3) }, (_, i) => person(`w${i}`));
+  const count = inRange(rng, 3, 4);
+  const withTeam = rng() < 0.4;
+  const jobs: ShiftJob[] = [];
+  for (let j = 0; j < count; j++) {
+    const team = withTeam && j === 0;
+    const arrives = inRange(rng, 0, 5);
+    const opts: PostOptions = {
+      tags: [must(tags[randomInt(rng, tags.length)])],
+      team,
+      slots: team ? 3 : rng() < 0.4 ? 2 : 1,
+      duration: must(([1, 2, 3] as const)[weightedIndex(rng, [4, 3, 1])]),
+      pay: team ? 10 * inRange(rng, 8, 12) : 10 * inRange(rng, 2, 6),
+      arrives,
+      patience: inRange(rng, 1, 2),
+    };
+    jobs.push(post(`p${j}`, team ? randomNeeds(rng, 6, 10, rng() < 0.4) : randomNeeds(rng, 2, 6, rng() < 0.4), opts));
+  }
+  jobs.sort((a, b) => a.arrives - b.arrives);
+  return puzzleOf(lobby, walkIns, jobs);
 };
 
-export const FIXTURE_POOL: JobDef[] = realisticPool();
+/** Every subset of `items` of size `low..high`. */
+export const subsets = <T>(items: readonly T[], low: number, high: number): T[][] => {
+  const out: T[][] = [];
+  const build = (start: number, current: T[]): void => {
+    if (current.length >= low) out.push(current);
+    if (current.length === high) return;
+    for (let i = start; i < items.length; i++) build(i + 1, [...current, must(items[i])]);
+  };
+  build(0, []);
+  return out.filter((s) => s.length >= low);
+};
+
+/**
+ * Brute force on the public rules API only (applicantStates, canAssign,
+ * scoreShift): at every hour try every set of sends on the open posts with
+ * any legal group of free applicants, rejected ones included. Exponential;
+ * small puzzles only.
+ */
+export const bruteForceBest = (puzzle: Puzzle): number => {
+  let best = 0;
+  const rec = (hour: number, current: Assignment[]): void => {
+    if (hour >= 8) {
+      best = Math.max(best, scoreShift(puzzle, current).score);
+      return;
+    }
+    const free = applicantStates(puzzle, current, hour)
+      .filter((s) => s.where === 'lobby')
+      .map((s) => s.workerId);
+    const open = puzzle.jobs.filter(
+      (j) => hour >= j.arrives && hour < j.arrives + j.patience && !current.some((a) => a.jobId === j.id)
+    );
+    const place = (k: number, used: Set<string>, sends: Assignment[]): void => {
+      const job = open[k];
+      if (job === undefined) {
+        rec(hour + 1, [...current, ...sends]);
+        return;
+      }
+      place(k + 1, used, sends);
+      const avail = free.filter((id) => !used.has(id));
+      const groups = job.team ? subsets(avail, 3, 3) : subsets(avail, 1, job.slots);
+      for (const group of groups) {
+        const next: Assignment = { jobId: job.id, workerIds: group, hour };
+        if (!canAssign(puzzle, [...current, ...sends], next)) throw new Error('brute force built an illegal send');
+        place(k + 1, new Set([...used, ...group]), [...sends, next]);
+      }
+    };
+    place(0, new Set(), []);
+  };
+  rec(0, []);
+  return best;
+};
+
+/** A random legal play: at each hour, each open post randomly gets a random legal group or waits. */
+export const randomPlay = (puzzle: Puzzle, seed: number): Assignment[] => {
+  const rng = mulberry32(seed);
+  const plays: Assignment[] = [];
+  for (let hour = 0; hour < 8; hour++) {
+    const free = applicantStates(puzzle, plays, hour)
+      .filter((s) => s.where === 'lobby')
+      .map((s) => s.workerId);
+    for (const job of puzzle.jobs) {
+      if (hour < job.arrives || hour >= job.arrives + job.patience) continue;
+      if (plays.some((a) => a.jobId === job.id) || rng() < 0.3) continue;
+      const avail = free.filter((id) => !plays.some((a) => a.hour === hour && a.workerIds.includes(id)));
+      const groups = job.team ? subsets(avail, 3, 3) : subsets(avail, 1, job.slots);
+      const group = groups[randomInt(rng, groups.length)];
+      if (group === undefined) continue;
+      plays.push({ jobId: job.id, workerIds: group, hour });
+    }
+  }
+  return plays;
+};

@@ -3,25 +3,26 @@ import { teamKey } from '../../shared/engine';
 /*
  * REDIS KEY LAYOUT (every key in the app is built here)
  *
- * Per-day game data carries a schema version (v3 = hidden needs, free team
- * size), so no v1 (one worker) or v2 (teams capped at teamMax, puzzles
- * without why lines) data is ever read back or mixed into v3 counts.
+ * Per-day game data carries a schema version (v4 = "Now Hiring" recruiter
+ * theme: applicants, walk-ins, job posts), so no v1-v3 (odd-jobs) data is
+ * ever read back or mixed into v4 counts.
  *
- *   puzzle:v3:{day}            string  frozen Puzzle JSON. Written once with
+ *   puzzle:v4:{day}            string  frozen Puzzle JSON. Written once with
  *                                      set-if-not-exists, then always re-read.
- *   stats:v3:{day}             hash    players -> count, scoreSum -> sum of scores.
- *   picks:v3:{day}             hash    `${jobId}|${teamKey}` -> count, where
- *                                      teamKey is the team's sorted worker ids
- *                                      joined with "+" (e.g. "bruno+pip"), or
- *                                      `${jobId}|missed` for a missed job. Job
- *                                      ids are kebab-case and never contain "|".
- *   use:v3:{day}               hash    workerId -> number of jobs worked. Each
- *                                      team member counts once per job.
- *   played:v3:{day}:{userId}   hash    single field `data` -> JSON
+ *   stats:v4:{day}             hash    players -> count, scoreSum -> sum of scores.
+ *   picks:v4:{day}             hash    `${jobId}|${teamKey}` -> count, where
+ *                                      teamKey is the sorted applicant ids sent
+ *                                      joined with "+" (e.g. "a03+ada"), or
+ *                                      `${jobId}|missed` for a post nobody was
+ *                                      sent to. Post ids are kebab-case and
+ *                                      never contain "|".
+ *   use:v4:{day}               hash    applicantId -> number of sends. Each
+ *                                      applicant counts once per send.
+ *   played:v4:{day}:{userId}   hash    single field `data` -> JSON
  *                                      { result, assignments }. Written with
  *                                      hSetNX, so the first submission wins and
  *                                      doubles as the double-submit guard.
- *   shared:v3:{day}:{userId}   string  counter; 1 = share comment claimed/posted.
+ *   shared:v4:{day}:{userId}   string  counter; 1 = share comment claimed/posted.
  *
  * Unversioned (the same in every version):
  *
@@ -30,15 +31,15 @@ import { teamKey } from '../../shared/engine';
  *   lock:post:{day}            string  counter used as a short-lived lock while
  *                                      the day's post is being created (60 s TTL).
  *   user:{userId}              hash    streak, bestStreak, lastDay. A second
- *                                      play on the same day (v2 then v3) does
+ *                                      play on the same day (v3 then v4) does
  *                                      not move the streak.
  *
  * {day} is the UTC date string, {userId} is context.userId (t2_...).
- * Modifiers for day D come from D-1's v3 puzzle and v3 use counts only; with
- * no v3 puzzle for D-1 (the first v3 day) there are no modifiers.
+ * Modifiers for day D come from D-1's v4 puzzle and v4 use counts of its 3
+ * regulars only; with no v4 puzzle for D-1 (the first v4 day) there are none.
  */
 
-const V = 'v3';
+const V = 'v4';
 
 export const PLAYED_FIELD = 'data';
 export const MISSED = 'missed';
@@ -59,7 +60,7 @@ export const dayPostKey = (day: string): string => `day:post:${day}`;
 export const postLockKey = (day: string): string => `lock:post:${day}`;
 export const userKey = (userId: string): string => `user:${userId}`;
 
-/** The picks field for a job and the team sent to it ([] when missed). */
+/** The picks field for a post and the applicants sent to it ([] when missed). */
 export const pickField = (jobId: string, workerIds: string[]): string =>
   `${jobId}${PICK_SEPARATOR}${workerIds.length > 0 ? teamKey(workerIds) : MISSED}`;
 

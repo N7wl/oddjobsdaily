@@ -8,13 +8,14 @@ import type {
 
 export type StoredPlay = { result: ShiftResult; assignments: Assignment[] };
 
-/** A shift has at most 14 jobs, so 20 leaves room without allowing abuse. */
+/** A shift has at most 14 posts, so 20 leaves room without allowing abuse. */
 const MAX_ASSIGNMENTS = 20;
 /**
- * The largest team: any number of the shift's 5 workers can go on any job.
- * scoreShift checks that every member is a real, free worker of the shift.
+ * The most applicants one send can hold: 2 on a normal post, exactly 3 on the
+ * team post. scoreShift checks the exact count per post and that every
+ * applicant is a real applicant in the lobby at that hour.
  */
-const MAX_TEAM = 5;
+const MAX_TEAM = 3;
 /** Content ids are short kebab-case strings; anything longer is garbage. */
 const MAX_ID_LENGTH = 64;
 
@@ -35,7 +36,7 @@ const isStringArray = (value: unknown): value is string[] =>
 const isDistinct = (values: string[]): boolean =>
   new Set(values).size === values.length;
 
-/** 1 to 5 distinct worker ids. */
+/** 1 to 3 distinct applicant ids. */
 const isTeam = (value: unknown): value is string[] =>
   isStringArray(value) &&
   value.length >= 1 &&
@@ -50,6 +51,8 @@ export const isPuzzle = (value: unknown): value is Puzzle =>
   typeof value.perfectScore === 'number' &&
   Array.isArray(value.workers) &&
   value.workers.every(hasStringId) &&
+  Array.isArray(value.walkIns) &&
+  value.walkIns.every(hasStringId) &&
   Array.isArray(value.jobs) &&
   value.jobs.every(hasStringId);
 
@@ -65,7 +68,7 @@ const isAssignments = (value: unknown): value is Assignment[] =>
   value.length <= MAX_ASSIGNMENTS &&
   value.every(isAssignment);
 
-/** True when no job appears in two assignments. */
+/** True when no post appears in two assignments. */
 export const hasDistinctJobs = (assignments: Assignment[]): boolean =>
   isDistinct(assignments.map((a) => a.jobId));
 
@@ -77,13 +80,16 @@ export const cleanAssignments = (assignments: Assignment[]): Assignment[] =>
     hour,
   }));
 
-/** `workerIds` is the team, empty when the job was missed. */
+/** v4 shape: `workerIds` is who was sent (empty when missed), one outcome each. */
 const isJobResult = (value: unknown): value is JobResult =>
   isRecord(value) &&
   typeof value.jobId === 'string' &&
-  typeof value.rating === 'string' &&
   isStringArray(value.workerIds) &&
-  value.workerIds.length <= MAX_TEAM;
+  value.workerIds.length <= MAX_TEAM &&
+  Array.isArray(value.outcomes) &&
+  value.outcomes.every(isRecord) &&
+  Array.isArray(value.chemistry) &&
+  typeof value.earned === 'number';
 
 const isShiftResult = (value: unknown): value is ShiftResult =>
   isRecord(value) &&

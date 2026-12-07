@@ -1,29 +1,23 @@
-// No job repeats within REPEAT_GAP_DAYS days (dealt from per-kind shuffled
-// decks, replayed from DEAL_EPOCH). Checked over 60 days on the real content
-// and on the fixture pool, for the dealt hands and the generated puzzles.
+// Dealing: no normal post repeats within REPEAT_GAP_DAYS days and no team post
+// within TEAM_REPEAT_GAP_DAYS (separate decks, replayed from DEAL_EPOCH).
+// Checked over 60 days for the dealt hands and the generated puzzles.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { JOBS, WORKERS } from './content/index.ts';
-import { DEAL_EPOCH, REPEAT_GAP_DAYS, dealHand, generatePuzzleFrom } from './engine.ts';
-import { FIXTURE_POOL, NO_MODS, job } from './fixtures.test.ts';
-import type { JobDef } from './types.ts';
+import { CONTENT } from './content/index.ts';
+import { DEAL_EPOCH, REPEAT_GAP_DAYS, TEAM_REPEAT_GAP_DAYS, dealHand, generatePuzzle } from './engine.ts';
+import { NO_MODS, post } from './fixtures.test.ts';
 
 const DAYS = 60;
 const DAY_MS = 86_400_000;
 const dayFrom = (start: string, offset: number): string =>
   new Date(Date.parse(`${start}T00:00:00Z`) + offset * DAY_MS).toISOString().slice(0, 10);
 
-const handIds = (day: string, pool: JobDef[]): string[] => {
-  const hand = dealHand(day, pool);
-  return [...hand.solos, ...hand.crews].map((j) => j.id);
-};
-
-const assertNoRepeats = (label: string, idsByDay: string[][], days: string[]): void => {
+const assertNoRepeats = (label: string, idsByDay: string[][], days: string[], gap: number): void => {
   for (let d = 0; d < idsByDay.length; d++) {
     const today = idsByDay[d] ?? [];
-    assert.equal(new Set(today).size, today.length, `${label} ${days[d]}: a job is dealt twice`);
-    for (let k = 1; k <= REPEAT_GAP_DAYS && d + k < idsByDay.length; k++) {
+    assert.equal(new Set(today).size, today.length, `${label} ${days[d]}: dealt twice in a day`);
+    for (let k = 1; k <= gap && d + k < idsByDay.length; k++) {
       const later = new Set(idsByDay[d + k]);
       const again = today.filter((id) => later.has(id));
       assert.deepEqual(again, [], `${label}: ${again.join(', ')} on ${days[d]} and again on ${days[d + k]}`);
@@ -31,35 +25,59 @@ const assertNoRepeats = (label: string, idsByDay: string[][], days: string[]): v
   }
 };
 
-void test(`no job repeats within ${REPEAT_GAP_DAYS} days over ${DAYS} days of real puzzles`, () => {
+void test(`generated puzzles: no normal post repeats within ${REPEAT_GAP_DAYS} days, no team post within ${TEAM_REPEAT_GAP_DAYS}`, () => {
   const days = Array.from({ length: DAYS }, (_, i) => dayFrom('2026-12-07', i));
-  const ids = days.map((day) => generatePuzzleFrom(day, NO_MODS, WORKERS, JOBS).jobs.map((j) => j.id));
-  assertNoRepeats('real content', ids, days);
-  for (const list of ids) assert.ok(list.length >= 12 && list.length <= 14, `${list.length} jobs`);
+  const puzzles = days.map((day) => generatePuzzle(day, NO_MODS));
+  assertNoRepeats('normal', puzzles.map((p) => p.jobs.filter((j) => !j.team).map((j) => j.id)), days, REPEAT_GAP_DAYS);
+  assertNoRepeats('team', puzzles.map((p) => p.jobs.filter((j) => j.team).map((j) => j.id)), days, TEAM_REPEAT_GAP_DAYS);
 });
 
-void test(`dealt hands never repeat within ${REPEAT_GAP_DAYS} days (real content and fixture pool)`, () => {
+void test('dealt hands: 13 normal posts and 1 team post a day, no repeats within the gaps', () => {
   const days = Array.from({ length: DAYS }, (_, i) => dayFrom(DEAL_EPOCH, i));
-  assertNoRepeats('real hands', days.map((day) => handIds(day, JOBS)), days);
-  assertNoRepeats('fixture hands', days.map((day) => handIds(day, FIXTURE_POOL)), days);
+  const hands = days.map((day) => dealHand(day, CONTENT.posts, CONTENT.teamPosts));
+  for (const h of hands) {
+    assert.equal(h.posts.length, 13);
+    assert.equal(h.teamPosts.length, 1);
+    assert.ok(h.posts.every((p) => !p.team) && h.teamPosts.every((p) => p.team));
+  }
+  assertNoRepeats('normal hands', hands.map((h) => h.posts.map((p) => p.id)), days, REPEAT_GAP_DAYS);
+  assertNoRepeats('team hands', hands.map((h) => h.teamPosts.map((p) => p.id)), days, TEAM_REPEAT_GAP_DAYS);
+});
+
+void test('a pool of exactly 45 normal posts still never repeats within the gap', () => {
+  const pool = Array.from({ length: 45 }, (_, i) => post(`n${String(i).padStart(2, '0')}`, { muscle: 3 }));
+  const teams = Array.from({ length: 6 }, (_, i) => post(`t${i}`, { muscle: 9 }, { team: true }));
+  const days = Array.from({ length: DAYS }, (_, i) => dayFrom(DEAL_EPOCH, i));
+  const hands = days.map((day) => dealHand(day, pool, teams));
+  assertNoRepeats('45-pool', hands.map((h) => h.posts.map((p) => p.id)), days, REPEAT_GAP_DAYS);
+  assertNoRepeats('6 team posts', hands.map((h) => h.teamPosts.map((p) => p.id)), days, TEAM_REPEAT_GAP_DAYS);
 });
 
 void test('dealing is deterministic and ignores pool order', () => {
-  const day = '2026-12-20';
-  assert.deepEqual(handIds(day, JOBS), handIds(day, JOBS));
-  assert.deepEqual(handIds(day, [...JOBS].reverse()).sort(), handIds(day, JOBS).sort());
+  const ids = (day: string, reverse: boolean): string[] => {
+    const posts = reverse ? [...CONTENT.posts].reverse() : CONTENT.posts;
+    const h = dealHand(day, posts, CONTENT.teamPosts);
+    return [...h.posts, ...h.teamPosts].map((p) => p.id);
+  };
+  assert.deepEqual(ids('2026-12-20', false), ids('2026-12-20', false));
+  assert.deepEqual(ids('2026-12-20', true).sort(), ids('2026-12-20', false).sort());
 });
 
-void test('every job is dealt: the decks cycle through the whole pool', () => {
+void test('every post gets dealt: the decks cycle through the whole pool', () => {
   const seen = new Set<string>();
-  for (let i = 0; i < 12; i++) for (const id of handIds(dayFrom(DEAL_EPOCH, i), JOBS)) seen.add(id);
-  assert.equal(seen.size, JOBS.length);
+  for (let i = 0; i < 12; i++) {
+    const h = dealHand(dayFrom(DEAL_EPOCH, i), CONTENT.posts, CONTENT.teamPosts);
+    for (const p of [...h.posts, ...h.teamPosts]) seen.add(p.id);
+  }
+  assert.equal(seen.size, CONTENT.posts.length + CONTENT.teamPosts.length);
 });
 
-void test('a pool too small for the gap still deals a full shift', () => {
-  const tiny = Array.from({ length: 12 }, (_, i) => job(`tiny-${String(i)}`, ['food'], { muscle: 3 }, 1, 20));
+void test('a pool too small for the gap still deals a full hand', () => {
+  const tiny = Array.from({ length: 13 }, (_, i) => post(`tiny-${i}`, { muscle: 3 }));
+  const team = [post('only-team', { muscle: 9 }, { team: true })];
   for (let i = 0; i < 5; i++) {
-    const hand = dealHand(dayFrom(DEAL_EPOCH, i), tiny);
-    assert.equal(hand.solos.length + hand.crews.length, 12);
+    const h = dealHand(dayFrom(DEAL_EPOCH, i), tiny, team);
+    assert.equal(h.posts.length, 13);
+    assert.equal(h.teamPosts.length, 1);
   }
 });
