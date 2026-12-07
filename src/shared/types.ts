@@ -1,55 +1,104 @@
-// Shared contract between engine, content, server and client. See SPEC.md.
+// Shared contract between engine, content, server and client.
+// v4 = "Now Hiring" recruiter theme. See docs/RECRUITER_SPEC.md.
 // Owned by the orchestrator: do not edit without agreement.
+//
+// Code keeps the old names (worker = applicant, job = job post, quirk =
+// hidden trait) so the engine and server change as little as possible.
 
+/** Shown on screen as Code (muscle), Logic (brains), People (charm). See SKILL_LABELS. */
 export type Skill = 'muscle' | 'brains' | 'charm';
 
+/**
+ * Visible on every job post as a chip (TAG_LABELS). Hidden traits are tied
+ * to tags, so the chips are how a player guesses who will flop where.
+ */
 export type Tag =
-  | 'animals'
-  | 'water'
-  | 'heights'
-  | 'kids'
-  | 'tech'
-  | 'food'
-  | 'spooky'
-  | 'crowds';
+  | 'startup'
+  | 'legacy'
+  | 'meetings'
+  | 'office'
+  | 'remote'
+  | 'ai'
+  | 'oncall'
+  | 'clients';
 
-export type Rating = 'great' | 'ok' | 'messy' | 'disaster' | 'missed';
+export type Role = 'frontend' | 'backend' | 'data' | 'qa' | 'intern';
+
+/**
+ * great = shortfall 0, hired, 100% of pay.
+ * ok = shortfall 1, hired, 60% of pay.
+ * rejected = shortfall 2 or more, 0, the applicant comes back to the lobby.
+ * missed = slot never filled before the post expired.
+ */
+export type Rating = 'great' | 'ok' | 'rejected' | 'missed';
 
 export type WorkerStatus = 'normal' | 'burntOut' | 'firedUp';
 
+/**
+ * A hidden trait. Never shown during play until the applicant has been
+ * rejected and is back in the lobby (then `text` and the feedback line show).
+ * `mod` applies to every needed skill on posts carrying `tag`.
+ * `feedback` is the rejection line; it uses {worker} and reveals the trait.
+ */
+export type TraitDef = {
+  id: string;
+  text: string;
+  tag: Tag;
+  mod: 2 | -2;
+  feedback: string[];
+};
+
+/** A funny CV line. `traitId` set = the line hints at that trait; null = neutral. */
+export type CvLineDef = { id: string; text: string; traitId: string | null };
+
+/**
+ * One applicant for the day. Generated applicants are built from parts
+ * (name + skills + trait + CV line); regulars are fixed and come every day.
+ * `role` is what they call themselves (flavour only, e.g. "Self-taught frontend dev").
+ * `bio` is the CV line shown on their card.
+ * `quirk` is the hidden trait, copied from TraitDef; `feedback` is the one
+ * rejection line chosen for today.
+ */
 export type WorkerDef = {
   id: string;
   name: string;
   role: string;
   bio: string;
   skills: Record<Skill, number>;
-  quirk: { text: string; tag: Tag; mod: 2 | -2 };
+  quirk: { id: string; text: string; tag: Tag; mod: 2 | -2; feedback: string };
+  regular: boolean;
+};
+
+/** A regular: fixed person, fixed trait, a few CV lines to rotate through. */
+export type RegularDef = Omit<WorkerDef, 'bio' | 'quirk' | 'regular'> & {
+  traitId: string;
+  bios: string[];
 };
 
 /**
- * `teamMax` is the intended crew size (1, 2 or 3), used only to write and
- * validate needs and pay. It is not a limit: any number of free workers can
- * be sent to any job, and the player never sees it.
- * `needs` and `tags` are hidden during play; the title and blurb must make
- * them clear in plain words. They are revealed on the result screen.
- * `why` (at most 90 characters) is shown only on the result screen and
- * explains the needs in a dry, funny way.
- * `lines` may use `{worker}` (the team leader's name: the first id in the
- * assignment's `workerIds`) and `{team}` (every member's name, e.g.
- * "Big Bruno and Pip"). The `missed` line uses neither.
+ * A job post. `needs` and `tags` are VISIBLE during play.
+ * `slots`: how many people the post takes. Normal posts (team false) take
+ * 1 or 2, and each applicant sent is judged ALONE against `needs`, earning
+ * `pay` each when hired. The team post (team true) takes exactly 3, judged on
+ * their COMBINED skill against `needs`, all hired or all rejected together,
+ * earning `pay` once in total.
+ * `lines` (great and ok are hire lines, missed when nobody was sent) use
+ * {worker} (that applicant; on a team post the first one sent) and {team}
+ * (every name sent, "A, B and C"). Rejection lines come from the trait.
  */
 export type JobDef = {
   id: string;
   title: string;
   client: string;
   blurb: string;
-  why: string;
+  role: Role;
   tags: Tag[];
   needs: Partial<Record<Skill, number>>;
-  teamMax: 1 | 2 | 3;
-  duration: 1 | 2 | 3 | 4;
+  slots: 1 | 2 | 3;
+  team: boolean;
+  duration: 1 | 2 | 3;
   pay: number;
-  lines: Record<Rating, string>;
+  lines: { great: string; ok: string; missed: string };
 };
 
 export type ShiftWorker = WorkerDef & { status: WorkerStatus };
@@ -61,26 +110,51 @@ export type DayModifiers = {
   firedUpId: string | null;
 };
 
+/**
+ * Chemistry (only when CHEMISTRY_ENABLED): if one send to one post contains
+ * an applicant with trait `a` and one with trait `b` (either order), the
+ * post's earned changes by `bonus` (never below 0 for the post) and `line`
+ * shows on the result screen. `line` uses {a} and {b} (the two names).
+ */
+export type ChemistryRule = { id: string; a: string; b: string; bonus: number; line: string };
+
+export type ChemistryHit = { ruleId: string; workerIds: [string, string]; bonus: number; line: string };
+
+/**
+ * `workers`: the 5 applicants in the lobby at 9am (regulars first).
+ * `walkIns`: the queue. Each hire, when the interview ends at hour h, brings
+ * the next walk-in into the lobby, free from hour h (see RECRUITER_SPEC W1-W3).
+ */
 export type Puzzle = {
   day: string;
   shiftNumber: number;
   workers: ShiftWorker[];
+  walkIns: ShiftWorker[];
   jobs: ShiftJob[];
   perfectScore: number;
 };
 
 /**
- * A whole team (1 to 5 distinct free workers, any job) is sent in one go.
- * `workerIds[0]` is the team leader.
+ * One send to one post, at one hour. Normal post: 1..slots applicants.
+ * Team post: exactly 3. A post gets at most one send. `workerIds[0]` is the first picked.
  */
 export type Assignment = { jobId: string; workerIds: string[]; hour: number };
 
-/** `workerIds` is empty when the job was missed. */
+/** One applicant's interview result. `line` is filled (hire line or trait feedback). */
+export type Outcome = { workerId: string; rating: Exclude<Rating, 'missed'>; earned: number; line: string };
+
+/**
+ * One post's result. `outcomes` is empty when nobody was sent (then `line`
+ * is the missed line). `missedSlots` = slots never filled. `earned` is the
+ * post's total including chemistry (never below 0).
+ */
 export type JobResult = {
   jobId: string;
   workerIds: string[];
   hour: number | null;
-  rating: Rating;
+  outcomes: Outcome[];
+  missedSlots: number;
+  chemistry: ChemistryHit[];
   earned: number;
   line: string;
 };
@@ -92,10 +166,21 @@ export type ShiftResult = {
   jobs: JobResult[];
 };
 
+/** Where an applicant is at a given hour (engine applicantStates). */
+export type ApplicantState = {
+  workerId: string;
+  /** queued = not arrived yet; lobby = free to send; interview = busy; hired = gone for good. */
+  where: 'queued' | 'lobby' | 'interview' | 'hired';
+  /** True once the applicant has come back rejected: trait and feedback may be shown. */
+  traitKnown: boolean;
+  /** Hour the applicant is free again (interview) or arrived (lobby); null when queued or hired. */
+  freeAt: number | null;
+};
+
 /**
- * `picks[jobId][teamKey]` = count, where teamKey is the team's sorted worker
- * ids joined with "+" (e.g. "bruno+pip"), or 'missed'.
- * `workerUse[workerId]` counts each team member once per job.
+ * `picks[jobId][teamKey]` = count, where teamKey is the sorted worker ids
+ * joined with "+", or 'missed'. `workerUse[workerId]` counts each applicant
+ * once per send.
  */
 export type CommunityStats = {
   day: string;

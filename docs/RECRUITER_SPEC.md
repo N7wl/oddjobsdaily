@@ -1,0 +1,103 @@
+# Now Hiring: recruiter theme spec (v4)
+
+Replaces the odd-jobs theme of SPEC.md v3. Where this file and SPEC.md disagree, this file wins.
+Rollback: tag `pre-recruiter` (main before the switch). Branch: `recruiter-theme`.
+Contract files (orchestrator only): `src/shared/types.ts`, `src/shared/config.ts`, this file.
+
+## Pitch
+You are a recruiter at a small tech recruitment agency. Every player gets the same daily shift,
+9am-5pm in 8 one-hour turns. Applicants sit in your lobby; job posts arrive and expire. Send
+applicants to interviews. They are away for the interview, then you hear back: hired applicants
+leave for good and a new walk-in takes their seat; rejected applicants come back with a funny
+feedback line that reveals their hidden trait. Score = placement fees (match quality) against the
+perfect score. Same applicants and posts for everyone each day. The existing community stats
+(players, average score, "x% sent the same people") stay.
+
+## What is visible
+- Post: title, client (fictional company), blurb, role, tags (chips), needs (bars with numbers),
+  slots, interview length, pay, time left.
+- Applicant: name, role text, CV line, three skills (Code, Logic, People), status (regulars only).
+- Hidden: the trait (`quirk`). Revealed only after the applicant comes back rejected, or on the
+  result screen. The CV line often hints at it.
+
+## Rules
+R1. Hours 0-7 (0 = 9am). Shift ends after hour 7. A post can be sent to at hour h only when
+    arrives <= h < arrives + patience. One send per post.
+R2. Skills 1-5. Generated applicants' skills sum to 9. Effective skill = base + trait mod (if the
+    post has the trait's tag) + status mod (burntOut -1, firedUp +1). Never below 0.
+R3. Normal post (team false, slots 1 or 2): send 1..slots applicants; EACH is judged alone:
+    shortfall = sum over needed skills of max(0, need - effective). 0 great (hired, 100% pay),
+    1 ok (hired, 60%), 2+ rejected (0). Earned per applicant = round(pay * pct).
+R4. Team post (team true, slots 3, exactly one per shift): send exactly 3. Team skill = sum of
+    the three effective skills. Same shortfall scale, one rating for all three: all hired or all
+    rejected. Earned = round(pay * pct) once.
+R5. Interview: every applicant sent at hour h is busy hours h..h+duration-1 and the result is
+    known at hour h+duration (report card then). Results still running at 5pm show on the result screen.
+R6. Hired applicants leave for good. Rejected applicants are back in the lobby at h+duration,
+    free to send again, trait now known (`traitKnown`).
+W1. Lobby at 9am = `puzzle.workers` (3 regulars + 2 generated). `puzzle.walkIns` is a queue of 10.
+W2. Each hire, at the hour its interview ends (h+duration <= 7), brings the next queued walk-in
+    into the lobby, free from that hour. Several hires ending at the same hour pull walk-ins in
+    the order of `puzzle.jobs`, then `workerIds` order. Hires ending at 8 (5pm) bring nobody.
+W3. An empty queue brings nobody. Walk-ins never arrive any other way.
+C1. Chemistry (CHEMISTRY_ENABLED): for each ChemistryRule whose traits a and b are both in one
+    send, add `bonus` to that post's earned. A post's earned never goes below 0. Each applicant
+    pair counts at most once per rule. Applies on 2-slot posts and the team post only.
+S1. score = sum of post earned. perfectScore = exact best with full knowledge, walk-ins and
+    chemistry (when enabled) included. score can never exceed perfectScore. Stars 85/60/35%.
+S2. One counted attempt per player per day; first submission is final.
+
+## Daily generation (deterministic from the UTC day)
+- 12-14 posts, exactly 1 team post. Of the normal posts about 70% slots 1, 30% slots 2.
+- Arrivals over hours 0-6, at most 3 per hour, 2-3 at hour 0, none at hour 7. Patience 1-2.
+- No post repeats within 3 days (as the v3 deal).
+- Applicants: 3 regulars (always, in the 9am lobby, CV line rotates by day) + 12 generated
+  (2 in the lobby, 10 walk-ins). Generated = name (no repeat within a day) + skills (1-5, sum 9)
+  + trait (no repeat within a day where possible) + CV line (2 in 3: a line hinting that trait if
+  one exists; else neutral) + role text picked by their top skill. Ids are stable per day.
+- Quality gate as v3 (retry with salt+1): tune thresholds so a careful player can reach 3 stars
+  and greedy lands roughly 45-85% of perfect. Generation under 2 s on a laptop.
+- Status: community modifiers apply to the 3 regulars only (most used yesterday = burntOut,
+  least used = firedUp).
+
+## Content shapes and ranges (src/shared/content/)
+Files: names.ts (>= 40 first names, varied origins, no famous people), traits.ts (>= 15),
+cvLines.ts (>= 40; about 30 tied to traits, about 10 neutral), roles.ts (applicant role text
+by top skill, >= 4 each), regulars.ts (exactly 3), posts.ts (>= 45 normal posts),
+teamPosts.ts (>= 6), chemistry.ts (<= 6 rules), index.ts.
+- Normal post needs (judged alone): one skill at 3-6, or two skills at 2-4 each. Pay 20-60 in
+  steps of 10. Duration 1-2. Intern posts: needs 2-3, pay 20-30.
+- Team post needs (combined): one or two skills at 9-13. Pay 80-120. Duration 2-3.
+- Role shapes: frontend = Code + People; backend = Code + Logic; data = Logic (+ Code);
+  qa = Logic + People; intern = low, anything.
+- Every trait has 2+ feedback lines using {worker}. Traits split roughly half +2, half -2, and
+  cover all 8 tags.
+- Text limits: post title <= 34 chars, blurb <= 140, client <= 26, CV line <= 80, trait text
+  <= 40, feedback <= 110, chemistry line <= 110, hire/missed lines <= 110.
+- Humour: follow docs/humour-notes.md and the approved samples in docs/humour-samples.md.
+  Reddit-safe: no slurs, no sexual content, no real companies, products or people.
+
+## Engine API (src/shared/engine.ts, pure)
+dayString, shiftNumberFor, hourLabel, teamKey, teamLabel, computeModifiers, buildShareText (as v3,
+title uses GAME_NAME; one square per slot in arrival order: great 🟩, ok 🟨, rejected 🟥, missed ⬛;
+the team post is one square).
+generatePuzzle(day, mods): Puzzle
+generatePuzzleFrom(day, mods, content: ContentPack): Puzzle   (ContentPack exported from engine)
+allApplicants(puzzle): ShiftWorker[]                          (workers then walkIns)
+applicantStates(puzzle, assignments, hour): ApplicantState[] (state at the start of `hour`, after
+  returns at that hour and including sends made at that hour)
+canAssign(puzzle, current, next): boolean
+effectiveSkills(puzzle, workerIds, jobId): Record<Skill, number> (true combined skill, trait and
+  status included; for the result-screen reveal)
+visibleSkills(worker): Record<Skill, number>                 (base + status; what the player sees)
+resultsUpTo(puzzle, assignments, hour): JobResult[]         (posts whose interviews ended at or
+  before `hour`, plus posts that expired unsent before `hour`)
+scoreShift(puzzle, assignments): ShiftResult                (throws on illegal input)
+solvePerfect / greedyScore as needed by the gate.
+
+## Ownership (agents edit only their paths; no devvit commands)
+- B (engine + server + tests): src/shared/engine.ts, src/shared/*.test.ts, src/shared/rng.ts,
+  src/server/**. Phase B1 writes PLACEHOLDER content so the game runs; phase B2 = chemistry.
+- A (content): src/shared/content/** (replaces placeholders; must pass content tests).
+- C (client): src/client/** (all screens and UI text).
+- Orchestrator: types.ts, config.ts, SPEC.md, DECISIONS.md, README.md, docs/**, devvit.json.
