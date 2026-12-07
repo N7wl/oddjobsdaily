@@ -1,667 +1,428 @@
+// CONTENT VALIDATOR for v4 "Now Hiring" (docs/RECRUITER_SPEC.md, "Content
+// shapes and ranges"). The content agent's files must pass every test here.
+// Imports only the content files, ../types.ts and ../config.ts, so it runs
+// without the engine.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { JobDef, Rating, Skill, Tag, WorkerDef } from '../types.ts';
-import { JOBS, WORKERS } from './index.ts';
-import { CREW_JOBS } from './jobs-crew.ts';
+import { SKILL_LABELS, TAG_LABELS } from '../config.ts';
+import type { JobDef, Role, Skill, Tag } from '../types.ts';
+import { CHEMISTRY } from './chemistry.ts';
+import { CV_LINES } from './cvLines.ts';
+import { CONTENT } from './index.ts';
+import { NAMES } from './names.ts';
+import { POSTS } from './posts.ts';
+import { REGULARS } from './regulars.ts';
+import { ROLES } from './roles.ts';
+import { TEAM_POSTS } from './teamPosts.ts';
+import { TRAITS } from './traits.ts';
 
 const SKILLS: Skill[] = ['muscle', 'brains', 'charm'];
-const TAGS: Tag[] = ['animals', 'water', 'heights', 'kids', 'tech', 'food', 'spooky', 'crowds'];
-const RATINGS: Rating[] = ['great', 'ok', 'messy', 'disaster', 'missed'];
-const WORKED: Rating[] = ['great', 'ok', 'messy', 'disaster'];
-const SOLO_PAY_LEVELS = [20, 30, 40, 50, 60];
-const WORKER = '{worker}';
-const TEAM = '{team}';
+const TAGS: Tag[] = ['startup', 'legacy', 'meetings', 'office', 'remote', 'ai', 'oncall', 'clients'];
+const ROLE_LIST: Role[] = ['frontend', 'backend', 'data', 'qa', 'intern'];
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/** Ids the engine gives generated applicants (a01..a12): regulars must not look like them. */
+const GENERATED_ID = /^a\d\d$/;
 
-const TEAM_MAXES: (1 | 2 | 3)[] = [1, 2, 3];
-
-/** SPEC rule 5: [min, max] team-total need per skill, for team jobs. */
-const needRange = (teamMax: 2 | 3): [number, number] => (teamMax === 2 ? [6, 9] : [9, 13]);
-
-/** SPEC rule 5: [min, max] pay per teamMax. */
-const payRange = (teamMax: 1 | 2 | 3): [number, number] => {
-  if (teamMax === 1) return [20, 60];
-  return teamMax === 2 ? [50, 90] : [80, 120];
+const LIMITS = {
+  title: 34,
+  blurb: 140,
+  client: 26,
+  cvLine: 80,
+  traitText: 40,
+  feedback: 110,
+  chemistryLine: 110,
+  hireLine: 110,
+  name: 14,
+  roleText: 34,
 };
 
-const SOLO = JOBS.filter((j) => j.teamMax === 1);
-const TEAM_JOBS = JOBS.filter((j) => j.teamMax > 1);
-const NEW_IDS = new Set(CREW_JOBS.map((j) => j.id));
+/** Real companies, products and job sites. Word boundary, any case. */
+const DENYLIST = [
+  'Google', 'Alphabet', 'Meta', 'Facebook', 'Instagram', 'WhatsApp', 'Amazon', 'AWS', 'Apple',
+  'iPhone', 'Microsoft', 'Windows', 'Azure', 'OpenAI', 'ChatGPT', 'Anthropic', 'Claude', 'Gemini',
+  'Copilot', 'Netflix', 'Tesla', 'SpaceX', 'Twitter', 'LinkedIn', 'Indeed', 'Glassdoor', 'Workday',
+  'Reddit', 'Slack', 'Zoom', 'GitHub', 'GitLab', 'Jira', 'Atlassian', 'Salesforce', 'Oracle', 'IBM',
+  'Intel', 'Nvidia', 'AMD', 'Adobe', 'Uber', 'Airbnb', 'Spotify', 'Stripe', 'Shopify', 'TikTok',
+  'Snapchat', 'Samsung', 'Sony', 'Nintendo', 'PayPal', 'Dropbox', 'Figma', 'Notion', 'Discord',
+  'YouTube', 'Fiverr', 'Upwork', 'ZipRecruiter', 'Monster',
+];
+const DENY_RE = new RegExp(`\\b(${DENYLIST.join('|')})\\b`, 'i');
+/** Internal skill names must never reach the screen. */
+const SKILL_WORD_RE = /\b(muscles?|brains|charm)\b/i;
+const PLACEHOLDER_RE = /\{([a-z]+)\}/g;
 
-type Need = { skill: Skill; level: number };
+const placeholders = (text: string): string[] => [...text.matchAll(PLACEHOLDER_RE)].map((m) => m[1] ?? '');
 
-/** Needs in the order the keys were written, so "first key" ties are stable. */
-const needsOf = (job: JobDef): Need[] => {
-  const out: Need[] = [];
+const ALL_POSTS: JobDef[] = [...POSTS, ...TEAM_POSTS];
+
+const needsOf = (job: JobDef): [Skill, number][] => {
+  const out: [Skill, number][] = [];
   for (const key of Object.keys(job.needs)) {
     const skill = SKILLS.find((s) => s === key);
     assert.ok(skill, `${job.id}: unknown skill "${key}"`);
     const level = job.needs[skill];
     assert.ok(level !== undefined, `${job.id}: need ${skill} is undefined`);
-    out.push({ skill, level });
+    out.push([skill, level]);
   }
   return out;
 };
 
-const mainSkill = (job: JobDef): Skill => {
-  const needs = needsOf(job);
-  let best = needs[0];
-  assert.ok(best, `${job.id}: no needs`);
-  for (const need of needs) {
-    if (need.level > best.level) best = need;
+/** Every player-facing string, labelled for error messages. */
+const playerText = (): [string, string][] => {
+  const out: [string, string][] = [];
+  NAMES.forEach((n) => out.push([`name ${n}`, n]));
+  for (const t of TRAITS) {
+    out.push([`trait ${t.id} text`, t.text]);
+    t.feedback.forEach((f, i) => out.push([`trait ${t.id} feedback ${i}`, f]));
   }
-  return best.skill;
-};
-
-const difficulty = (job: JobDef): number =>
-  needsOf(job).reduce((sum, n) => sum + n.level, 0) + 2 * (job.duration - 1);
-
-/** Monotone pay rule per teamMax: [min, max] pay allowed for a difficulty. */
-const payBand = (teamMax: 1 | 2 | 3, diff: number): [number, number] => {
-  if (teamMax === 1) {
-    if (diff <= 4) return [20, 30];
-    if (diff <= 6) return [30, 40];
-    if (diff <= 8) return [40, 50];
-    return [50, 60];
+  CV_LINES.forEach((c) => out.push([`cv ${c.id}`, c.text]));
+  for (const skill of SKILLS) ROLES[skill].forEach((r, i) => out.push([`role ${skill} ${i}`, r]));
+  for (const r of REGULARS) {
+    out.push([`regular ${r.id} name`, r.name], [`regular ${r.id} role`, r.role]);
+    r.bios.forEach((b, i) => out.push([`regular ${r.id} bio ${i}`, b]));
   }
-  if (teamMax === 2) {
-    if (diff <= 7) return [50, 60];
-    if (diff <= 9) return [60, 70];
-    if (diff <= 12) return [70, 80];
-    if (diff <= 15) return [80, 90];
-    return [90, 90];
-  }
-  if (diff <= 12) return [80, 90];
-  if (diff <= 16) return [90, 110];
-  if (diff <= 22) return [100, 110];
-  return [110, 120];
-};
-
-/**
- * SPEC rule 8 at normal status, written here on purpose (the engine is being
- * rewritten in parallel): each member's effective skill is base + quirk mod
- * (if the job has the quirk tag), floored at 0; team skill is the sum.
- */
-const teamShortfall = (team: WorkerDef[], job: JobDef): number =>
-  needsOf(job).reduce((sum, n) => {
-    let total = 0;
-    for (const w of team) {
-      const mod = job.tags.includes(w.quirk.tag) ? w.quirk.mod : 0;
-      total += Math.max(0, w.skills[n.skill] + mod);
-    }
-    return sum + Math.max(0, n.level - total);
-  }, 0);
-
-const shortfall = (worker: WorkerDef, job: JobDef): number => teamShortfall([worker], job);
-
-/** Every set of exactly k distinct roster workers. */
-const teamsOfSize = (k: number): WorkerDef[][] => {
-  const out: WorkerDef[][] = [];
-  const pick = (from: number, current: WorkerDef[]): void => {
-    if (current.length === k) {
-      out.push(current);
-      return;
-    }
-    for (let i = from; i < WORKERS.length; i++) {
-      const w = WORKERS[i];
-      if (w) pick(i + 1, [...current, w]);
-    }
-  };
-  pick(0, []);
-  return out;
-};
-
-const PAIRS = teamsOfSize(2);
-const TEAMS_UP_TO: Record<1 | 2 | 3, WorkerDef[][]> = {
-  1: teamsOfSize(1),
-  2: [...teamsOfSize(1), ...PAIRS],
-  3: [...teamsOfSize(1), ...PAIRS, ...teamsOfSize(3)],
-};
-
-/** Great teams of size <= teamMax where every member is needed for great. */
-const minimalGreatTeams = (job: JobDef): WorkerDef[][] =>
-  TEAMS_UP_TO[job.teamMax].filter(
-    (team) =>
-      teamShortfall(team, job) === 0 &&
-      team.every((_, i) => teamShortfall(team.filter((__, j) => j !== i), job) > 0)
-  );
-
-const countOf = (text: string, piece: string): number => text.split(piece).length - 1;
-
-const shareOf = (jobs: JobDef[], pred: (j: JobDef) => boolean): number =>
-  jobs.filter(pred).length / jobs.length;
-
-// ---------------------------------------------------------------- workers
-
-void test('there are exactly 10 workers with unique ids and names', () => {
-  assert.equal(WORKERS.length, 10);
-  assert.equal(new Set(WORKERS.map((w) => w.id)).size, 10);
-  assert.equal(new Set(WORKERS.map((w) => w.name)).size, 10);
-});
-
-void test('worker text fields respect their limits', () => {
-  for (const w of WORKERS) {
-    assert.match(w.id, /^[a-z]+(-[a-z]+)*$/, `${w.id}: id format`);
-    assert.ok(w.id.length <= 12, `${w.id}: id too long`);
-    assert.ok(w.name.trim().length > 0 && w.name.length <= 14, `${w.id}: name length`);
-    assert.ok(w.role.trim().length > 0 && w.role.length <= 24, `${w.id}: role length`);
-    assert.ok(w.bio.trim().length > 0 && w.bio.length <= 90, `${w.id}: bio length ${w.bio.length}`);
-    assert.ok(
-      w.quirk.text.trim().length > 0 && w.quirk.text.length <= 60,
-      `${w.id}: quirk text length ${w.quirk.text.length}`
+  for (const p of ALL_POSTS) {
+    out.push(
+      [`post ${p.id} title`, p.title],
+      [`post ${p.id} client`, p.client],
+      [`post ${p.id} blurb`, p.blurb],
+      [`post ${p.id} great`, p.lines.great],
+      [`post ${p.id} ok`, p.lines.ok],
+      [`post ${p.id} missed`, p.lines.missed]
     );
-    assert.ok(!w.name.includes('{') && !w.name.includes('}'), `${w.id}: braces in name`);
+  }
+  CHEMISTRY.forEach((c) => out.push([`chemistry ${c.id}`, c.line]));
+  return out;
+};
+
+// ---------------------------------------------------------------------------
+// Pack
+// ---------------------------------------------------------------------------
+
+void test('CONTENT bundles the eight exports', () => {
+  assert.equal(CONTENT.names, NAMES);
+  assert.equal(CONTENT.traits, TRAITS);
+  assert.equal(CONTENT.cvLines, CV_LINES);
+  assert.equal(CONTENT.roles, ROLES);
+  assert.equal(CONTENT.regulars, REGULARS);
+  assert.equal(CONTENT.posts, POSTS);
+  assert.equal(CONTENT.teamPosts, TEAM_POSTS);
+  assert.equal(CONTENT.chemistry, CHEMISTRY);
+});
+
+// ---------------------------------------------------------------------------
+// Names, roles
+// ---------------------------------------------------------------------------
+
+void test('names: at least 40, unique, short, letters only, not a regular', () => {
+  assert.ok(NAMES.length >= 40, `${NAMES.length} names`);
+  assert.equal(new Set(NAMES).size, NAMES.length, 'a name repeats');
+  const regularNames = new Set(REGULARS.map((r) => r.name));
+  for (const name of NAMES) {
+    assert.ok(name.length >= 2 && name.length <= LIMITS.name, `name "${name}" length`);
+    assert.ok(/^[A-Z][A-Za-z'-]*$/.test(name), `name "${name}" should be one capitalised word`);
+    assert.ok(!regularNames.has(name), `name "${name}" belongs to a regular`);
   }
 });
 
-void test('worker skills are integers 1-5 summing to 9, with distinct builds', () => {
-  const triples = new Set<string>();
-  for (const w of WORKERS) {
-    assert.deepEqual(Object.keys(w.skills).sort(), [...SKILLS].sort(), `${w.id}: skill keys`);
+void test('roles: at least 4 role texts per top skill, unique, within limits', () => {
+  for (const skill of SKILLS) {
+    const list = ROLES[skill];
+    assert.ok(list.length >= 4, `${skill}: ${list.length} role texts`);
+    assert.equal(new Set(list).size, list.length, `${skill}: a role text repeats`);
+    for (const r of list) assert.ok(r.length > 0 && r.length <= LIMITS.roleText, `role "${r}" length`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Traits, CV lines
+// ---------------------------------------------------------------------------
+
+void test('traits: at least 15, unique kebab ids, all 8 tags, about half +2 and half -2', () => {
+  assert.ok(TRAITS.length >= 15, `${TRAITS.length} traits`);
+  const ids = TRAITS.map((t) => t.id);
+  assert.equal(new Set(ids).size, ids.length, 'a trait id repeats');
+  for (const t of TRAITS) {
+    assert.ok(KEBAB.test(t.id), `trait id "${t.id}" is not kebab-case`);
+    assert.ok(TAGS.includes(t.tag), `${t.id}: unknown tag ${t.tag}`);
+    assert.ok(t.mod === 2 || t.mod === -2, `${t.id}: mod ${t.mod}`);
+    assert.ok(t.text.length > 0 && t.text.length <= LIMITS.traitText, `${t.id}: text length ${t.text.length}`);
+  }
+  for (const tag of TAGS) assert.ok(TRAITS.some((t) => t.tag === tag), `no trait for tag ${tag}`);
+  const plus = TRAITS.filter((t) => t.mod === 2).length;
+  const minus = TRAITS.length - plus;
+  assert.ok(Math.abs(plus - minus) <= 3, `${plus} traits +2 against ${minus} -2`);
+});
+
+void test('every trait has 2+ feedback lines that use {worker} and nothing else', () => {
+  for (const t of TRAITS) {
+    assert.ok(t.feedback.length >= 2, `${t.id}: ${t.feedback.length} feedback lines`);
+    assert.equal(new Set(t.feedback).size, t.feedback.length, `${t.id}: a feedback line repeats`);
+    for (const line of t.feedback) {
+      assert.ok(line.includes('{worker}'), `${t.id}: feedback without {worker}: "${line}"`);
+      assert.deepEqual(
+        placeholders(line).filter((p) => p !== 'worker'),
+        [],
+        `${t.id}: feedback may only use {worker}: "${line}"`
+      );
+      assert.ok(line.length <= LIMITS.feedback, `${t.id}: feedback length ${line.length}`);
+    }
+  }
+});
+
+void test('CV lines: at least 40, about 30 hinting at a trait and about 10 neutral, ids and traits valid', () => {
+  assert.ok(CV_LINES.length >= 40, `${CV_LINES.length} CV lines`);
+  const ids = CV_LINES.map((c) => c.id);
+  assert.equal(new Set(ids).size, ids.length, 'a CV line id repeats');
+  assert.equal(new Set(CV_LINES.map((c) => c.text)).size, CV_LINES.length, 'a CV line text repeats');
+  const traitIds = new Set(TRAITS.map((t) => t.id));
+  for (const c of CV_LINES) {
+    assert.ok(KEBAB.test(c.id), `CV id "${c.id}" is not kebab-case`);
+    assert.ok(c.text.length > 0 && c.text.length <= LIMITS.cvLine, `${c.id}: length ${c.text.length}`);
+    assert.deepEqual(placeholders(c.text), [], `${c.id}: CV lines use no placeholders`);
+    if (c.traitId !== null) assert.ok(traitIds.has(c.traitId), `${c.id}: unknown trait "${c.traitId}"`);
+  }
+  const hinted = CV_LINES.filter((c) => c.traitId !== null).length;
+  const neutral = CV_LINES.length - hinted;
+  assert.ok(hinted >= 25, `only ${hinted} CV lines hint at a trait`);
+  assert.ok(neutral >= 8, `only ${neutral} neutral CV lines`);
+  for (const t of TRAITS) {
+    assert.ok(CV_LINES.some((c) => c.traitId === t.id), `trait ${t.id} has no hinting CV line`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Regulars
+// ---------------------------------------------------------------------------
+
+void test('regulars: exactly 3, unique ids and names, skills 1-5 summing to 9, real traits, 3+ CV lines', () => {
+  assert.equal(REGULARS.length, 3);
+  assert.equal(new Set(REGULARS.map((r) => r.id)).size, 3, 'a regular id repeats');
+  assert.equal(new Set(REGULARS.map((r) => r.name)).size, 3, 'a regular name repeats');
+  assert.equal(new Set(REGULARS.map((r) => r.traitId)).size, 3, 'two regulars share a trait');
+  const traitIds = new Set(TRAITS.map((t) => t.id));
+  for (const r of REGULARS) {
+    assert.ok(KEBAB.test(r.id) && !GENERATED_ID.test(r.id), `regular id "${r.id}"`);
+    assert.ok(r.name.length > 0 && r.name.length <= LIMITS.name, `${r.id}: name length`);
+    assert.ok(r.role.length > 0 && r.role.length <= LIMITS.roleText, `${r.id}: role length`);
     let sum = 0;
     for (const skill of SKILLS) {
-      const value = w.skills[skill];
-      assert.ok(Number.isInteger(value) && value >= 1 && value <= 5, `${w.id}: ${skill}=${value}`);
-      sum += value;
+      const v = r.skills[skill];
+      assert.ok(Number.isInteger(v) && v >= 1 && v <= 5, `${r.id}: ${skill} ${v}`);
+      sum += v;
     }
-    assert.equal(sum, 9, `${w.id}: skills sum`);
-    triples.add(SKILLS.map((s) => w.skills[s]).join('/'));
+    assert.equal(sum, 9, `${r.id}: skills sum to ${sum}`);
+    assert.ok(traitIds.has(r.traitId), `${r.id}: unknown trait "${r.traitId}"`);
+    assert.ok(r.bios.length >= 3, `${r.id}: ${r.bios.length} CV lines`);
+    assert.equal(new Set(r.bios).size, r.bios.length, `${r.id}: a CV line repeats`);
+    for (const b of r.bios) assert.ok(b.length > 0 && b.length <= LIMITS.cvLine, `${r.id}: CV line length`);
   }
-  assert.equal(triples.size, WORKERS.length, 'two workers share a skill triple');
+  const tops = REGULARS.map((r) => SKILLS.reduce((a, b) => (r.skills[b] > r.skills[a] ? b : a)));
+  assert.equal(new Set(tops).size, 3, 'the 3 regulars should each lead a different skill');
 });
 
-void test('each skill is the top skill (ties count) for at least 3 workers', () => {
-  for (const skill of SKILLS) {
-    const tops = WORKERS.filter(
-      (w) => w.skills[skill] === Math.max(...SKILLS.map((s) => w.skills[s]))
-    );
-    assert.ok(tops.length >= 3, `${skill} is top for only ${tops.length}`);
+// ---------------------------------------------------------------------------
+// Posts
+// ---------------------------------------------------------------------------
+
+void test('post ids are unique kebab-case across normal and team posts; titles unique', () => {
+  const ids = ALL_POSTS.map((p) => p.id);
+  assert.equal(new Set(ids).size, ids.length, 'a post id repeats');
+  for (const id of ids) assert.ok(KEBAB.test(id), `post id "${id}" is not kebab-case`);
+  const titles = ALL_POSTS.map((p) => p.title.toLowerCase());
+  assert.equal(new Set(titles).size, titles.length, 'a post title repeats');
+});
+
+void test('post counts: >= 45 normal posts (>= 5 per role), >= 6 team posts', () => {
+  assert.ok(POSTS.length >= 45, `${POSTS.length} normal posts`);
+  for (const role of ROLE_LIST) {
+    const n = POSTS.filter((p) => p.role === role).length;
+    assert.ok(n >= 5, `${role}: ${n} normal posts`);
+  }
+  assert.ok(TEAM_POSTS.length >= 6, `${TEAM_POSTS.length} team posts`);
+});
+
+void test('post text fields respect their limits', () => {
+  for (const p of ALL_POSTS) {
+    assert.ok(p.title.length > 0 && p.title.length <= LIMITS.title, `${p.id}: title length ${p.title.length}`);
+    assert.ok(p.client.length > 0 && p.client.length <= LIMITS.client, `${p.id}: client length ${p.client.length}`);
+    assert.ok(p.blurb.length > 0 && p.blurb.length <= LIMITS.blurb, `${p.id}: blurb length ${p.blurb.length}`);
+    for (const key of ['great', 'ok', 'missed'] as const) {
+      const line = p.lines[key];
+      assert.ok(line.length > 0 && line.length <= LIMITS.hireLine, `${p.id}: ${key} line length ${line.length}`);
+    }
   }
 });
 
-void test('quirks cover all 8 tags, none more than twice, with a balanced +2/-2 mix', () => {
+void test('tags: 1 or 2 distinct known tags per post; every tag used on 4+ normal posts', () => {
+  for (const p of ALL_POSTS) {
+    assert.ok(p.tags.length >= 1 && p.tags.length <= 2, `${p.id}: ${p.tags.length} tags`);
+    assert.equal(new Set(p.tags).size, p.tags.length, `${p.id}: a tag repeats`);
+    for (const tag of p.tags) assert.ok(TAGS.includes(tag), `${p.id}: unknown tag ${tag}`);
+  }
   for (const tag of TAGS) {
-    const n = WORKERS.filter((w) => w.quirk.tag === tag).length;
-    assert.ok(n >= 1 && n <= 2, `quirk tag ${tag} used ${n} times`);
+    const n = POSTS.filter((p) => p.tags.includes(tag)).length;
+    assert.ok(n >= 4, `tag ${tag} is on only ${n} normal posts`);
   }
-  for (const w of WORKERS) {
-    assert.ok(TAGS.includes(w.quirk.tag), `${w.id}: unknown quirk tag`);
-    assert.ok(w.quirk.mod === 2 || w.quirk.mod === -2, `${w.id}: quirk mod`);
-  }
-  const plus = WORKERS.filter((w) => w.quirk.mod === 2).length;
-  assert.ok(plus >= 4 && plus <= 6, `${plus} workers have +2`);
 });
 
-void test('quirk text makes the direction obvious', () => {
-  const good = /\b(loves|great)\b/i;
-  const bad = /\b(scared|afraid|hopeless|terrified)\b/i;
-  for (const w of WORKERS) {
-    if (w.quirk.mod === 2) {
-      assert.match(w.quirk.text, good, `${w.id}: +2 quirk needs a positive cue`);
-      assert.doesNotMatch(w.quirk.text, bad, `${w.id}: +2 quirk has a negative cue`);
-    } else {
-      assert.match(w.quirk.text, bad, `${w.id}: -2 quirk needs a negative cue`);
-      assert.doesNotMatch(w.quirk.text, good, `${w.id}: -2 quirk has a positive cue`);
+void test('normal posts: team false, slots 1-2 (about 30% slots 2), duration 1-2, pay 20-60 in tens', () => {
+  for (const p of POSTS) {
+    assert.equal(p.team, false, `${p.id}: team`);
+    assert.ok(p.slots === 1 || p.slots === 2, `${p.id}: slots ${p.slots}`);
+    assert.ok(p.duration === 1 || p.duration === 2, `${p.id}: duration ${p.duration}`);
+    assert.ok(p.pay >= 20 && p.pay <= 60 && p.pay % 10 === 0, `${p.id}: pay ${p.pay}`);
+    assert.ok(ROLE_LIST.includes(p.role), `${p.id}: role ${p.role}`);
+  }
+  const doubles = POSTS.filter((p) => p.slots === 2).length / POSTS.length;
+  assert.ok(doubles >= 0.2 && doubles <= 0.4, `${(doubles * 100).toFixed(0)}% of normal posts take 2`);
+});
+
+void test('normal post needs: one skill at 3-6, or two skills at 2-4 each; intern needs 2-3 and pay 20-30', () => {
+  for (const p of POSTS) {
+    const needs = needsOf(p);
+    assert.ok(needs.length === 1 || needs.length === 2, `${p.id}: ${needs.length} needs`);
+    for (const [skill, level] of needs) {
+      assert.ok(Number.isInteger(level), `${p.id}: ${skill} ${level}`);
+      if (needs.length === 1) assert.ok(level >= 3 && level <= 6, `${p.id}: ${skill} ${level}`);
+      else assert.ok(level >= 2 && level <= 4, `${p.id}: ${skill} ${level}`);
+      if (p.role === 'intern') assert.ok(level >= 2 && level <= 3, `${p.id}: intern ${skill} ${level}`);
     }
+    if (p.role === 'intern') assert.ok(p.pay <= 30, `${p.id}: intern pay ${p.pay}`);
   }
 });
 
-// ------------------------------------------------------------------- jobs
-
-void test('job ids are unique kebab-case', () => {
-  assert.equal(new Set(JOBS.map((j) => j.id)).size, JOBS.length, 'duplicate job id');
-  for (const job of JOBS) assert.match(job.id, KEBAB, `${job.id}: id format`);
-});
-
-void test('teamMax is 1, 2 or 3 on every job', () => {
-  for (const job of JOBS) {
-    assert.ok([1, 2, 3].includes(job.teamMax), `${job.id}: teamMax ${String(job.teamMax)}`);
-  }
-});
-
-void test('job counts: about 45 solo, about 30 team (18 x2, 12 x3), about 15 new', () => {
-  const t2 = JOBS.filter((j) => j.teamMax === 2).length;
-  const t3 = JOBS.filter((j) => j.teamMax === 3).length;
-  assert.ok(SOLO.length >= 42 && SOLO.length <= 48, `${SOLO.length} solo jobs`);
-  assert.ok(TEAM_JOBS.length >= 27 && TEAM_JOBS.length <= 33, `${TEAM_JOBS.length} team jobs`);
-  assert.ok(t2 >= 15 && t2 <= 21, `${t2} teamMax 2 jobs`);
-  assert.ok(t3 >= 10 && t3 <= 14, `${t3} teamMax 3 jobs`);
-  // jobs-crew.ts holds the new v2 jobs; converted v1 jobs stay in their skill files.
-  assert.ok(CREW_JOBS.length >= 13 && CREW_JOBS.length <= 17, `${CREW_JOBS.length} new jobs`);
-  for (const job of CREW_JOBS) {
-    assert.ok(job.teamMax > 1, `${job.id}: new crew job must be a team job`);
-    assert.ok(JOBS.includes(job), `${job.id}: not wired into JOBS`);
-  }
-  const converted = TEAM_JOBS.filter((j) => !NEW_IDS.has(j.id)).length;
-  assert.ok(converted >= 13 && converted <= 17, `${converted} converted jobs`);
-});
-
-void test('job text fields respect their limits', () => {
-  for (const job of JOBS) {
-    assert.ok(job.title.trim().length > 0 && job.title.length <= 40, `${job.id}: title ${job.title.length}`);
-    assert.ok(job.client.trim().length > 0 && job.client.length <= 28, `${job.id}: client ${job.client.length}`);
-    assert.ok(job.blurb.trim().length > 0 && job.blurb.length <= 110, `${job.id}: blurb ${job.blurb.length}`);
-    for (const text of [job.title, job.client, job.blurb]) {
-      assert.ok(!text.includes('{'), `${job.id}: placeholder outside lines`);
-      assert.equal(text, text.trim(), `${job.id}: stray whitespace`);
-    }
-  }
-});
-
-void test('titles are unique and no client appears more than twice', () => {
-  assert.equal(new Set(JOBS.map((j) => j.title.toLowerCase())).size, JOBS.length, 'duplicate title');
-  const clients = new Map<string, number>();
-  for (const job of JOBS) clients.set(job.client, (clients.get(job.client) ?? 0) + 1);
-  for (const [client, n] of clients) assert.ok(n <= 2, `client "${client}" used ${n} times`);
-});
-
-void test('solo needs are one skill at 3-6 or two skills at 2-4 each', () => {
-  for (const job of SOLO) {
-    const needs = needsOf(job);
-    assert.ok(needs.length === 1 || needs.length === 2, `${job.id}: ${needs.length} needs`);
-    for (const need of needs) {
-      assert.ok(Number.isInteger(need.level), `${job.id}: ${need.skill} not an integer`);
-      if (needs.length === 1) {
-        assert.ok(need.level >= 3 && need.level <= 6, `${job.id}: single need ${need.level}`);
-      } else {
-        assert.ok(need.level >= 2 && need.level <= 4, `${job.id}: double need ${need.level}`);
-      }
-    }
-  }
-});
-
-void test('team needs are one or two skills, each at 6-9 (teamMax 2) or 9-13 (teamMax 3)', () => {
-  for (const job of TEAM_JOBS) {
-    if (job.teamMax === 1) continue;
-    const needs = needsOf(job);
-    assert.ok(needs.length === 1 || needs.length === 2, `${job.id}: ${needs.length} needs`);
-    const [min, max] = needRange(job.teamMax);
-    for (const need of needs) {
-      assert.ok(Number.isInteger(need.level), `${job.id}: ${need.skill} not an integer`);
-      assert.ok(need.level >= min && need.level <= max, `${job.id}: ${need.skill} ${need.level} outside ${min}-${max}`);
-    }
-  }
-});
-
-void test('tags are 1 or 2 distinct known tags', () => {
-  for (const job of JOBS) {
-    assert.ok(job.tags.length === 1 || job.tags.length === 2, `${job.id}: ${job.tags.length} tags`);
-    assert.equal(new Set(job.tags).size, job.tags.length, `${job.id}: repeated tag`);
-    for (const tag of job.tags) assert.ok(TAGS.includes(tag), `${job.id}: unknown tag ${tag}`);
-  }
-});
-
-void test('duration is 1-4 and pay sits in its teamMax range, in steps of 10', () => {
-  for (const job of JOBS) {
-    assert.ok([1, 2, 3, 4].includes(job.duration), `${job.id}: duration ${job.duration}`);
-    const [min, max] = payRange(job.teamMax);
-    assert.ok(job.pay % 10 === 0, `${job.id}: pay ${job.pay} not a step of 10`);
-    assert.ok(job.pay >= min && job.pay <= max, `${job.id}: teamMax ${job.teamMax} pays ${job.pay}, wants ${min}-${max}`);
-  }
-  for (const job of SOLO) assert.ok(SOLO_PAY_LEVELS.includes(job.pay), `${job.id}: pay ${job.pay}`);
-});
-
-void test('pay rises with difficulty within each teamMax', () => {
-  for (const teamMax of TEAM_MAXES) {
-    const group = JOBS.filter((j) => j.teamMax === teamMax);
-    for (const job of group) {
-      const diff = difficulty(job);
-      const [min, max] = payBand(teamMax, diff);
-      assert.ok(job.pay >= min && job.pay <= max, `${job.id}: difficulty ${diff} wants ${min}-${max}, pays ${job.pay}`);
-    }
-    // The band rule itself is monotone.
-    for (let d = 3; d < 30; d++) {
-      const a = payBand(teamMax, d);
-      const b = payBand(teamMax, d + 1);
-      assert.ok(b[0] >= a[0] && b[1] >= a[1], `teamMax ${teamMax} band drops at ${d}`);
-    }
-    // And so is the content: average pay never drops as difficulty rises.
-    const avgPay = new Map<number, number>();
-    for (const d of new Set(group.map(difficulty))) {
-      const same = group.filter((j) => difficulty(j) === d);
-      avgPay.set(d, same.reduce((sum, j) => sum + j.pay, 0) / same.length);
-    }
-    const ordered = [...avgPay.entries()].sort((a, b) => a[0] - b[0]);
-    for (let i = 1; i < ordered.length; i++) {
-      const prev = ordered[i - 1];
-      const cur = ordered[i];
-      assert.ok(prev && cur);
-      assert.ok(cur[1] >= prev[1], `teamMax ${teamMax}: average pay drops from difficulty ${prev[0]} to ${cur[0]}`);
-    }
-  }
-});
-
-void test('solo durations and pay levels are well spread', () => {
-  const d1 = shareOf(SOLO, (j) => j.duration === 1);
-  const d2 = shareOf(SOLO, (j) => j.duration === 2);
-  const d3 = shareOf(SOLO, (j) => j.duration === 3);
-  assert.ok(d1 >= 0.3 && d1 <= 0.5, `solo duration 1 share ${d1}`);
-  assert.ok(d2 >= 0.3 && d2 <= 0.5, `solo duration 2 share ${d2}`);
-  assert.ok(d3 >= 0.12 && d3 <= 0.28, `solo duration 3 share ${d3}`);
-  for (const pay of SOLO_PAY_LEVELS) {
-    const n = SOLO.filter((j) => j.pay === pay).length;
-    assert.ok(n >= 4, `solo pay ${pay} used only ${n} times`);
-  }
-});
-
-void test('team jobs mostly last 1-2 hours; 4 hours is rare everywhere', () => {
-  const short = shareOf(TEAM_JOBS, (j) => j.duration <= 2);
-  assert.ok(short >= 0.8, `only ${(short * 100).toFixed(0)}% of team jobs last 1-2 hours`);
-  const d1 = TEAM_JOBS.filter((j) => j.duration === 1).length;
-  const d2 = TEAM_JOBS.filter((j) => j.duration === 2).length;
-  assert.ok(d1 >= 6 && d2 >= 6, `team durations 1h=${d1}, 2h=${d2}`);
-  const d4 = JOBS.filter((j) => j.duration === 4).length;
-  assert.ok(d4 <= 3, `${d4} jobs last 4 hours`);
-});
-
-void test('outcome lines: five ratings, length limits, placeholder rules', () => {
-  for (const job of JOBS) {
-    assert.deepEqual(Object.keys(job.lines).sort(), [...RATINGS].sort(), `${job.id}: line keys`);
-    for (const rating of RATINGS) {
-      const line = job.lines[rating];
-      assert.ok(line.trim().length > 0, `${job.id}.${rating}: empty`);
-      assert.equal(line, line.trim(), `${job.id}.${rating}: stray whitespace`);
-      // Measured with placeholders in place. {team} can be three names, so it gets more room.
-      assert.ok(line.length <= 120, `${job.id}.${rating}: ${line.length} chars`);
-      if (line.includes(TEAM)) assert.ok(line.length <= 105, `${job.id}.${rating}: ${line.length} chars with {team}`);
-      const filled = line.split(WORKER).join('Grandma Doris').split(TEAM).join('Grandma Doris, Dazzling Dave and Big Bruno');
-      assert.ok(!filled.includes('{') && !filled.includes('}'), `${job.id}.${rating}: malformed placeholder`);
-      const mentions = countOf(line, WORKER) + countOf(line, TEAM);
-      if (rating === 'missed') {
-        assert.equal(mentions, 0, `${job.id}.missed must not mention the worker or team`);
-      } else {
-        assert.ok(mentions >= 1, `${job.id}.${rating}: needs ${WORKER} or ${TEAM}`);
-      }
-    }
-    const distinct = new Set(RATINGS.map((r) => job.lines[r]));
-    assert.equal(distinct.size, RATINGS.length, `${job.id}: repeated line`);
-  }
-});
-
-void test('team job lines mostly name the whole team', () => {
-  for (const job of TEAM_JOBS) {
-    const withTeam = WORKED.filter((r) => job.lines[r].includes(TEAM)).length;
-    assert.ok(withTeam >= 3, `${job.id}: only ${withTeam} of 4 worked lines use ${TEAM}`);
-  }
-});
-
-void test('no banned content', () => {
-  const banned =
-    /\b(reddit|subreddit|upvote|karma|beer|wine|pub|whisky|whiskey|cider|drunk|vodka|gin|cigarette|church|vicar|priest|chapel|god|jesus|election|damn|hell|crap|bloody|superheroe?s?)\b/i;
-  const texts: string[] = [];
-  for (const w of WORKERS) texts.push(w.name, w.role, w.bio, w.quirk.text);
-  for (const job of JOBS) {
-    texts.push(job.title, job.client, job.blurb, job.why, ...RATINGS.map((r) => job.lines[r]));
-  }
-  for (const text of texts) {
-    assert.doesNotMatch(text, banned);
-    // Plain typeable characters only, so every font and share text renders them.
-    assert.match(text, /^[\x20-\x7E]+$/, `non-ASCII character in: ${text}`);
-  }
-});
-
-// ------------------------------------------------------- v3 hidden needs
-// SPEC rule 14: during play a job shows only its title, client and blurb, so
-// title + blurb must carry every need and tag in plain words. The cue lists
-// below are the plain words the content actually uses. A cue must point at
-// one thing only: the negative tests check that no job carries a cue for a
-// skill it does not need or a tag it does not have (no red herrings).
-
-// brains is shown to players as Intelligence, so both names count.
-const SKILL_WORDS =
-  /\b(muscle|muscles|muscly|brains?|brainy|intelligence|intelligent|charm|charms|charming)\b/i;
-
-const SKILL_CUES: Record<Skill, string[]> = {
-  muscle: [
-    'lift', 'carry', 'carried', 'heavy', 'haul', 'hauls',
-    'push', 'pull', 'dig', 'weighs', 'tow', 'sweaty', 'holds it down',
-  ],
-  brains: [
-    'work out', 'work it out', 'fix', 'fault', 'rewire', 'wiring', 'count',
-    'counted', 'sort', 'sums', 'puzzle', 'riddles', 'decode', 'shorthand', 'plan', 'measure',
-    'solve', 'settings', 'reprogram', 'check', 'sources', 'quiz', 'long division', 'rewrite',
-    'score', 'rank', 'survey', 'know everything',
-  ],
-  charm: [
-    'talk', 'chatting', 'calm', 'coax', 'kind words', 'gentle word', 'reason with',
-    'reassuring', 'entertain', 'entertained', 'perform', 'speech', 'smile', 'smiling',
-    'kindly', 'apology', 'apologise', 'patter', 'sell', 'cheerful', 'friendly', 'lovely',
-    'win him round', 'persuasive', 'mediate', 'storytime', 'compere',
-  ],
+/** Skills each role may need: frontend Code+People, backend Code+Logic, data Logic (+Code), qa Logic+People. */
+const ROLE_SHAPES: Record<Exclude<Role, 'intern'>, { allowed: Skill[]; required: Skill[] }> = {
+  frontend: { allowed: ['muscle', 'charm'], required: [] },
+  backend: { allowed: ['muscle', 'brains'], required: [] },
+  data: { allowed: ['brains', 'muscle'], required: ['brains'] },
+  qa: { allowed: ['brains', 'charm'], required: [] },
 };
 
-const TAG_CUES: Record<Tag, string[]> = {
-  animals: [
-    'cow', 'cat', 'fish', 'koi', 'parrot', 'hedgehog', 'hedgehogs', 'geese', 'goose',
-    'donkey', 'hamster', 'sheep', 'pig', 'pets',
-  ],
-  water: ['water', 'lake', 'swim', 'river', 'pool', 'sea', 'tide', 'pond', 'diving'],
-  heights: [
-    'roof', 'high', 'climb', 'climbed', 'tower', 'tree', 'oak', 'lighthouse',
-    'floors up',
-  ],
-  kids: [
-    'children', 'child', 'toddlers', 'boy', 'class', 'school', 'homework', 'under-eights',
-    'year-olds',
-  ],
-  tech: [
-    'computer', 'cable', 'electronics', 'printer', 'internet', 'smart', 'electric', 'wiring',
-    'rewire', 'tablet', 'video call', 'robot', 'speakers',
-  ],
-  food: [
-    'pumpkin', 'soup', 'cheeses', 'trifle', 'gingerbread', 'shortbread', 'souffle', 'food',
-    'turnips', 'leek', 'pie', 'recipe', 'cakes', 'tea',
-  ],
-  spooky: [
-    'haunted', 'haunts', 'hauntings', 'ghost', 'ghosts', 'creepy', 'eerie', 'eerily',
-    'skeleton', 'exorcism', 'spooky',
-  ],
-  crowds: ['crowd', 'crowds', 'crowded', 'queue', 'packed', 'public'],
-};
-
-/**
- * Crew jobs never state a team size; they show it by scale (an enormous
- * thing, a whole crowd, every last one). No job may use these phrases.
- */
-const TEAM_SIZE_PHRASES = [
-  'bring a friend', 'it takes two', 'takes a crew', 'a crew', 'two of you', 'all of you',
-  'between you', 'together', 'one of you', 'double act', 'split up', 'bring a team',
-  'judging panel', 'a pair', 'three of you', 'team of',
-];
-
-/** Scale words: every crew job carries at least one. */
-const SCALE_CUES = [
-  'enormous', 'giant', 'huge', 'whole', 'every', 'every last', 'the lot', 'a mile',
-  'hundred', 'hundreds', 'thousand', 'forty', 'fifty', 'sixty', 'ninety', 'thirty',
-  'eleven', 'very heavy',
-];
-
-const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** Whole-word, case-insensitive match of any cue (phrases allow any spacing). */
-const cueRe = (cues: string[]): RegExp =>
-  new RegExp(`\\b(?:${cues.map((c) => escapeRe(c).replace(/ /g, '\\s+')).join('|')})\\b`, 'i');
-
-const scenario = (job: JobDef): string => `${job.title}. ${job.blurb}`;
-
-void test('every job has a unique why line of at most 90 plain characters', () => {
-  const seen = new Set<string>();
-  for (const job of JOBS) {
-    assert.ok(job.why.trim().length > 0, `${job.id}: empty why`);
-    assert.equal(job.why, job.why.trim(), `${job.id}: stray whitespace in why`);
-    assert.ok(job.why.length <= 90, `${job.id}: why is ${job.why.length} chars`);
-    assert.match(job.why, /^[\x20-\x7E]+$/, `${job.id}: non-ASCII why`);
-    assert.ok(!job.why.includes('{') && !job.why.includes('}'), `${job.id}: placeholder in why`);
-    // No skill points: the reveal bars show the numbers.
-    assert.doesNotMatch(job.why, /\d/, `${job.id}: digit in why`);
-    assert.ok(!seen.has(job.why.toLowerCase()), `${job.id}: why repeats another job's`);
-    seen.add(job.why.toLowerCase());
+void test('role need shapes hold on normal and team posts', () => {
+  for (const p of ALL_POSTS) {
+    if (p.role === 'intern') {
+      assert.ok(!p.team, `${p.id}: the team post cannot be an intern post`);
+      continue;
+    }
+    const shape = ROLE_SHAPES[p.role];
+    const skills = needsOf(p).map(([s]) => s);
+    for (const s of skills) assert.ok(shape.allowed.includes(s), `${p.id} (${p.role}) needs ${s}`);
+    for (const s of shape.required) assert.ok(skills.includes(s), `${p.id} (${p.role}) must need ${s}`);
   }
 });
 
-void test('no title, blurb or why names a skill', () => {
-  for (const job of JOBS) {
-    for (const text of [job.title, job.blurb, job.why]) {
-      assert.doesNotMatch(text, SKILL_WORDS, `${job.id}: names a skill in "${text}"`);
+void test('each role mixes single-skill and two-skill posts', () => {
+  for (const role of ROLE_LIST) {
+    const list = POSTS.filter((p) => p.role === role);
+    assert.ok(list.some((p) => needsOf(p).length === 1), `${role}: no single-skill post`);
+    assert.ok(list.some((p) => needsOf(p).length === 2), `${role}: no two-skill post`);
+  }
+});
+
+void test('team posts: team true, slots 3, one or two skills at 9-13, pay 80-120 in tens, duration 2-3', () => {
+  for (const p of TEAM_POSTS) {
+    assert.equal(p.team, true, `${p.id}: team`);
+    assert.equal(p.slots, 3, `${p.id}: slots`);
+    assert.ok(p.duration === 2 || p.duration === 3, `${p.id}: duration ${p.duration}`);
+    assert.ok(p.pay >= 80 && p.pay <= 120 && p.pay % 10 === 0, `${p.id}: pay ${p.pay}`);
+    const needs = needsOf(p);
+    assert.ok(needs.length === 1 || needs.length === 2, `${p.id}: ${needs.length} needs`);
+    for (const [skill, level] of needs) {
+      assert.ok(Number.isInteger(level) && level >= 9 && level <= 13, `${p.id}: ${skill} ${level}`);
     }
   }
 });
 
-void test('no title or blurb contains a digit (needs are hidden)', () => {
-  for (const job of JOBS) {
-    assert.doesNotMatch(job.title, /\d/, `${job.id}: digit in title`);
-    assert.doesNotMatch(job.blurb, /\d/, `${job.id}: digit in blurb`);
+void test('every normal post can be done great by some possible applicant (skill 5, trait +2)', () => {
+  // A generated applicant has skills 1-5 summing to 9; a +2 trait on a tag
+  // the post carries lifts every needed skill.
+  for (const p of POSTS) {
+    const needs = needsOf(p);
+    const plus = TRAITS.some((t) => t.mod === 2 && p.tags.includes(t.tag)) ? 2 : 0;
+    const base = needs.reduce((sum, [, level]) => sum + Math.max(1, level - plus), 0);
+    const ok = needs.every(([, level]) => level - plus <= 5) && base <= 9 - (3 - needs.length);
+    assert.ok(ok, `${p.id}: no applicant could ever do it great`);
   }
 });
 
-void test('every needed skill is cued in the title or blurb, and no other skill is', () => {
-  for (const job of JOBS) {
-    const text = scenario(job);
-    for (const skill of SKILLS) {
-      const hit = cueRe(SKILL_CUES[skill]).exec(text);
-      if (job.needs[skill] !== undefined) {
-        assert.ok(hit, `${job.id}: needs ${skill} but has no ${skill} cue: "${text}"`);
-      } else {
-        assert.equal(hit, null, `${job.id}: "${hit?.[0] ?? ''}" cues ${skill}, which it does not need`);
-      }
+// ---------------------------------------------------------------------------
+// Lines and placeholders
+// ---------------------------------------------------------------------------
+
+void test('hire lines use only {worker} and {team}; missed lines use neither', () => {
+  for (const p of ALL_POSTS) {
+    for (const key of ['great', 'ok'] as const) {
+      const bad = placeholders(p.lines[key]).filter((x) => x !== 'worker' && x !== 'team');
+      assert.deepEqual(bad, [], `${p.id}: ${key} line uses ${bad.join(', ')}`);
     }
+    assert.deepEqual(placeholders(p.lines.missed), [], `${p.id}: missed line uses a placeholder`);
   }
 });
 
-void test('every tag is cued in the title or blurb, and no other tag is', () => {
-  for (const job of JOBS) {
-    const text = scenario(job);
-    for (const tag of TAGS) {
-      const hit = cueRe(TAG_CUES[tag]).exec(text);
-      if (job.tags.includes(tag)) {
-        assert.ok(hit, `${job.id}: tagged ${tag} but has no ${tag} cue: "${text}"`);
-      } else {
-        assert.equal(hit, null, `${job.id}: "${hit?.[0] ?? ''}" cues ${tag}, which it is not tagged`);
-      }
-    }
+void test('no stray placeholders in titles, blurbs, clients, names, roles or trait text', () => {
+  for (const p of ALL_POSTS) {
+    for (const text of [p.title, p.blurb, p.client]) assert.deepEqual(placeholders(text), [], `${p.id}: "${text}"`);
+  }
+  for (const t of TRAITS) assert.deepEqual(placeholders(t.text), [], `${t.id}: trait text`);
+  for (const r of REGULARS) {
+    for (const text of [r.name, r.role, ...r.bios]) assert.deepEqual(placeholders(text), [], `${r.id}: "${text}"`);
   }
 });
 
-void test('no job states a team size', () => {
-  const sized = cueRe(TEAM_SIZE_PHRASES);
-  for (const job of JOBS) {
-    const hit = sized.exec(scenario(job));
-    assert.equal(hit, null, `${job.id}: states a team size with "${hit?.[0] ?? ''}"`);
+// ---------------------------------------------------------------------------
+// Chemistry
+// ---------------------------------------------------------------------------
+
+void test('chemistry: at most 6 rules, unique ids, two different real traits, {a} and {b}, bonus sane', () => {
+  assert.ok(CHEMISTRY.length <= 6, `${CHEMISTRY.length} chemistry rules`);
+  assert.equal(new Set(CHEMISTRY.map((c) => c.id)).size, CHEMISTRY.length, 'a chemistry id repeats');
+  const traitIds = new Set(TRAITS.map((t) => t.id));
+  const pairs = new Set<string>();
+  for (const c of CHEMISTRY) {
+    assert.ok(KEBAB.test(c.id), `chemistry id "${c.id}"`);
+    assert.ok(traitIds.has(c.a), `${c.id}: unknown trait "${c.a}"`);
+    assert.ok(traitIds.has(c.b), `${c.id}: unknown trait "${c.b}"`);
+    assert.notEqual(c.a, c.b, `${c.id}: a and b are the same trait`);
+    const pair = [c.a, c.b].sort().join('+');
+    assert.ok(!pairs.has(pair), `${c.id}: trait pair used twice`);
+    pairs.add(pair);
+    assert.ok(Number.isInteger(c.bonus) && c.bonus !== 0 && Math.abs(c.bonus) <= 40, `${c.id}: bonus ${c.bonus}`);
+    assert.ok(c.line.length > 0 && c.line.length <= LIMITS.chemistryLine, `${c.id}: line length`);
+    const used = placeholders(c.line);
+    assert.ok(used.includes('a') && used.includes('b'), `${c.id}: line must use {a} and {b}`);
+    assert.deepEqual(used.filter((x) => x !== 'a' && x !== 'b'), [], `${c.id}: line uses other placeholders`);
   }
 });
 
-void test('crew jobs show their size by scale', () => {
-  const scale = cueRe(SCALE_CUES);
-  for (const job of JOBS) {
-    if (job.teamMax > 1) assert.ok(scale.test(scenario(job)), `${job.id}: crew job with no scale cue`);
+// ---------------------------------------------------------------------------
+// Safety and wording
+// ---------------------------------------------------------------------------
+
+void test('no real company, product or job-site names anywhere (word boundary, any case)', () => {
+  for (const [where, text] of playerText()) {
+    const hit = DENY_RE.exec(text);
+    assert.equal(hit, null, `${where}: "${hit?.[0] ?? ''}" in "${text}"`);
   }
 });
 
-void test('each cue is used by at least one job (no padding the lists)', () => {
-  const lists = [...Object.values(SKILL_CUES), ...Object.values(TAG_CUES)];
-  for (const cues of lists) {
-    for (const cue of cues) {
-      assert.ok(JOBS.some((j) => cueRe([cue]).test(scenario(j))), `cue "${cue}" is unused`);
-    }
+void test('no internal skill words ("muscle", "brains", "charm") in player-facing text', () => {
+  for (const [where, text] of playerText()) {
+    const hit = SKILL_WORD_RE.exec(text);
+    assert.equal(hit, null, `${where}: "${hit?.[0] ?? ''}" in "${text}"`);
   }
 });
 
-// ---------------------------------------------------------------- balance
-// The v1 spread tests below now apply to solo (teamMax 1) jobs only: team
-// needs live on a different scale. Team jobs get their own spread tests.
-
-void test('each skill is the main need in 28%-39% of solo jobs', () => {
-  for (const skill of SKILLS) {
-    const s = shareOf(SOLO, (j) => mainSkill(j) === skill);
-    assert.ok(s >= 0.28 && s <= 0.39, `${skill} solo main share ${s.toFixed(3)}`);
+void test('no emoji or control characters in player-facing text', () => {
+  for (const [where, text] of playerText()) {
+    assert.ok(!/[\p{Extended_Pictographic}\p{Cc}]/u.test(text), `${where}: emoji or control character`);
+    assert.equal(text, text.trim(), `${where}: leading or trailing space`);
   }
 });
 
-void test('35%-45% of solo jobs need two skills', () => {
-  const s = shareOf(SOLO, (j) => needsOf(j).length === 2);
-  assert.ok(s >= 0.35 && s <= 0.45, `solo two-skill share ${s.toFixed(3)}`);
-});
-
-void test('solo single-skill levels spread over 3-6, with 4-6 level-6 jobs', () => {
-  const singles = SOLO.filter((j) => needsOf(j).length === 1);
-  const at = (level: number): number => singles.filter((j) => needsOf(j)[0]?.level === level).length;
-  for (const level of [3, 4, 5]) assert.ok(at(level) >= 6, `only ${at(level)} solo jobs at level ${level}`);
-  assert.ok(at(6) >= 4 && at(6) <= 6, `${at(6)} level-6 solo jobs`);
-});
-
-void test('team jobs mix the main skill and need one or two skills', () => {
-  for (const skill of SKILLS) {
-    const s = shareOf(TEAM_JOBS, (j) => mainSkill(j) === skill);
-    assert.ok(s >= 0.25 && s <= 0.42, `${skill} team main share ${s.toFixed(3)}`);
-  }
-  const two = shareOf(TEAM_JOBS, (j) => needsOf(j).length === 2);
-  assert.ok(two >= 0.3 && two <= 0.6, `team two-skill share ${two.toFixed(3)}`);
-});
-
-void test('each tag appears on at least 8 jobs, and on at least 2 team jobs', () => {
-  for (const tag of TAGS) {
-    const n = JOBS.filter((j) => j.tags.includes(tag)).length;
-    assert.ok(n >= 8, `tag ${tag} on only ${n} jobs`);
-    const t = TEAM_JOBS.filter((j) => j.tags.includes(tag)).length;
-    assert.ok(t >= 2, `tag ${tag} on only ${t} team jobs`);
-  }
-});
-
-void test('every solo job can be done great by someone, and passably by at least 3', () => {
-  for (const job of SOLO) {
-    const falls = WORKERS.map((w) => shortfall(w, job));
-    assert.ok(falls.some((f) => f === 0), `${job.id}: nobody can score great`);
-    assert.ok(falls.filter((f) => f <= 2).length >= 3, `${job.id}: fewer than 3 workers within 2`);
-    assert.ok(falls.some((f) => f >= 1), `${job.id}: everyone scores great, no decision`);
-  }
-});
-
-// Scaled from v1 (8 and 5 out of 60 jobs) to the 45 or so solo jobs.
-void test('every worker is the right solo pick somewhere and the wrong one somewhere', () => {
-  for (const w of WORKERS) {
-    const great = SOLO.filter((j) => shortfall(w, j) === 0).length;
-    const bad = SOLO.filter((j) => shortfall(w, j) >= 3).length;
-    assert.ok(great >= 6, `${w.id}: great on only ${great} solo jobs`);
-    assert.ok(bad >= 4, `${w.id}: disaster on only ${bad} solo jobs`);
-  }
-});
-
-void test('teams are necessary: no single worker does a team job great', () => {
-  for (const job of TEAM_JOBS) {
-    for (const w of WORKERS) {
-      assert.ok(shortfall(w, job) > 0, `${job.id}: ${w.id} alone rates great`);
-    }
-  }
-});
-
-void test('teams are possible: every team job has at least 2 great teams of size <= teamMax', () => {
-  for (const job of TEAM_JOBS) {
-    const great = minimalGreatTeams(job);
-    assert.ok(great.length >= 1, `${job.id}: no team can score great`);
-    assert.ok(great.length >= 2, `${job.id}: only one team scores great`);
-  }
-});
-
-void test('several full-size teams can do each team job at least ok', () => {
-  for (const job of TEAM_JOBS) {
-    const full = TEAMS_UP_TO[job.teamMax].filter((t) => t.length === job.teamMax);
-    const ok = full.filter((t) => teamShortfall(t, job) <= 1).length;
-    assert.ok(ok >= 3, `${job.id}: only ${ok} teams of ${job.teamMax} rate ok or better`);
-    assert.ok(ok < full.length, `${job.id}: every team rates ok, no decision`);
-  }
-});
-
-void test('teamMax 3 jobs: pairs that rate great are rare (at most 15% of pairs)', () => {
-  for (const job of TEAM_JOBS.filter((j) => j.teamMax === 3)) {
-    const greatPairs = PAIRS.filter((p) => teamShortfall(p, job) === 0).length;
-    assert.ok(greatPairs / PAIRS.length <= 0.15, `${job.id}: ${greatPairs} of ${PAIRS.length} pairs rate great`);
-  }
-});
-
-void test('every worker belongs to a lean great team on at least 8 team jobs', () => {
-  for (const w of WORKERS) {
-    const n = TEAM_JOBS.filter((j) => minimalGreatTeams(j).some((t) => t.includes(w))).length;
-    assert.ok(n >= 8, `${w.id}: in a lean great team on only ${n} team jobs`);
-  }
+void test('config labels exist for every skill and tag used', () => {
+  for (const skill of SKILLS) assert.ok(SKILL_LABELS[skill].length > 0);
+  for (const tag of TAGS) assert.ok(TAG_LABELS[tag].length > 0);
 });

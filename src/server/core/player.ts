@@ -96,13 +96,15 @@ export const getPlayerState = async (
 };
 
 /**
- * Re-scores on the server. scoreShift is the legality check (1 or more
- * distinct, known and free members, inside the job's window) and throws on any
- * illegal team; that message goes back to the player as a 400.
+ * Re-scores on the server. scoreShift is the legality check (post open at
+ * that hour and sent to once; 1..slots applicants on a normal post, exactly 3
+ * on the team post; every applicant arrived, not hired and not in an
+ * interview) and throws on any illegal send; that message goes back to the
+ * player as a 400.
  */
 const score = (puzzle: Puzzle, assignments: Assignment[]): ShiftResult => {
   if (!hasDistinctJobs(assignments)) {
-    throw new HttpError(400, 'A job can only take one team');
+    throw new HttpError(400, 'A post can only be sent to once');
   }
   try {
     return scoreShift(puzzle, assignments);

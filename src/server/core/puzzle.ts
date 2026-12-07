@@ -4,7 +4,7 @@ import type { DayModifiers, Puzzle } from '../../shared/types';
 import { previousDay } from './day';
 import { isPuzzle, parseJson } from './guards';
 import { puzzleKey } from './keys';
-import { loadWorkerUse } from './stats';
+import { loadWorkerUse, regularIdsOf } from './stats';
 
 const NO_MODIFIERS: DayModifiers = { burntOutId: null, firedUpId: null };
 
@@ -13,13 +13,17 @@ const readPuzzle = async (day: string): Promise<Puzzle | null> => {
   return isPuzzle(parsed) ? parsed : null;
 };
 
-/** Modifiers for `day`, taken from the previous day's frozen puzzle and usage. */
+/**
+ * Modifiers for `day`, from the previous day's frozen puzzle and usage. Only
+ * the 3 regulars can be burnt out or fired up (generated applicants change
+ * every day).
+ */
 const modifiersFor = async (day: string): Promise<DayModifiers> => {
   const prevDay = previousDay(day);
   const prev = await readPuzzle(prevDay);
   if (!prev) return NO_MODIFIERS;
-  const workerIds = prev.workers.map((w) => w.id);
-  return computeModifiers(workerIds, await loadWorkerUse(prevDay, workerIds));
+  const regularIds = regularIdsOf(prev);
+  return computeModifiers(regularIds, await loadWorkerUse(prevDay, regularIds));
 };
 
 /**
