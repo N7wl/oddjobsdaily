@@ -1,7 +1,7 @@
 import { teamLabel } from '../../shared/engine';
 import type { Assignment, Puzzle, ShiftJob, ShiftWorker } from '../../shared/types';
 import { backLabel, money } from '../lib/format';
-import type { SlipState } from '../lib/mapLayout';
+import { landmarkFor, type SlipState } from '../lib/mapLayout';
 import { BottomSheet } from './BottomSheet';
 import { CoachMark } from './CoachMarks';
 import { WorkerPick } from './WorkerPick';
@@ -15,7 +15,7 @@ type JobSheetProps = {
   closingHour: number;
   /** The team out on this job, if one was sent. */
   assignment: Assignment | null;
-  /** The team being built; [0] leads. */
+  /** The team being built, in tap order (order does not matter to the outcome). */
   draftWorkerIds: string[];
   /** First free hour per worker id. */
   freeAt: Record<string, number>;
@@ -63,7 +63,9 @@ export const JobSheet = ({
   const header = (
     <>
       <h2 className="m-0 text-[16px] leading-[20px] font-bold">{job.title}</h2>
-      <p className="m-0 mt-[2px] text-[13px] leading-[17px] text-ink-soft">for {job.client}</p>
+      <p className="m-0 mt-[2px] text-[13px] leading-[17px] text-ink-soft">
+        for {job.client} · at {landmarkFor(job).spoken}
+      </p>
     </>
   );
 
@@ -91,13 +93,12 @@ export const JobSheet = ({
             >
               {puzzle.workers.map((w) => {
                 const until = freeAt[w.id] ?? 0;
-                const index = draftWorkerIds.indexOf(w.id);
                 return (
                   <WorkerPick
                     key={w.id}
                     worker={w}
                     awayUntil={until > hour ? until : null}
-                    draftIndex={index >= 0 ? index : null}
+                    picked={draftWorkerIds.includes(w.id)}
                     onTap={() => onToggleWorker(w.id)}
                   />
                 );
@@ -109,7 +110,7 @@ export const JobSheet = ({
             <div className="relative mt-3 flex items-center gap-2">
               <p className="m-0 min-w-0 flex-1 text-[13px] leading-[17px]" aria-live="polite">
                 {draft.length === 0
-                  ? 'Tap the workers you want to send. The first one leads.'
+                  ? 'Tap the workers you want to send.'
                   : `Sending ${teamLabel(draft.map((w) => w.name))}.`}
               </p>
               <button

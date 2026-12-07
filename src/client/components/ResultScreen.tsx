@@ -1,4 +1,4 @@
-import { showToast } from '@devvit/web/client';
+import { navigateTo, showToast } from '@devvit/web/client';
 import { useEffect, useState } from 'react';
 import { teamKey, teamLabel, teamSkills } from '../../shared/engine';
 import type {
@@ -7,9 +7,9 @@ import type {
   Puzzle,
   Skill,
 } from '../../shared/types';
-import type { ResultView } from '../hooks/useShift';
+import type { Archive, ResultView } from '../hooks/useShift';
 import { postShare } from '../lib/api';
-import { hourLabel, money, percentOf } from '../lib/format';
+import { MIN_PLAYERS_FOR_PICKS, hourLabel, money, percentOf, shortDay } from '../lib/format';
 import { NeedBars } from './NeedBars';
 import { RatingStamp } from './RatingStamp';
 import { Stars } from './Stars';
@@ -18,6 +18,8 @@ import { WorkerPortrait } from './WorkerPortrait';
 type ResultScreenProps = {
   puzzle: Puzzle;
   view: ResultView;
+  /** Set on an old day's post: no streak, and a way to today's post. */
+  archive: Archive | null;
   /** Refetches community stats; resolves false when it failed. */
   onRefresh: () => Promise<boolean>;
 };
@@ -28,7 +30,8 @@ const pickLine = (
   community: CommunityStats | null,
   job: JobResult
 ): string | null => {
-  if (!community || community.players < 1) return null;
+  // Below a handful of players a percentage says more about chance than the crowd.
+  if (!community || community.players < MIN_PLAYERS_FOR_PICKS) return null;
   const missed = job.workerIds.length === 0;
   const key = missed ? 'missed' : teamKey(job.workerIds);
   const count = community.picks[job.jobId]?.[key] ?? 0;
@@ -139,6 +142,7 @@ const ResultRow = ({ puzzle, jr, first, picked }: ResultRowProps) => {
 export const ResultScreen = ({
   puzzle,
   view,
+  archive,
   onRefresh,
 }: ResultScreenProps) => {
   const { result, player, community, local } = view;
@@ -186,7 +190,9 @@ export const ResultScreen = ({
       <main className="mx-auto flex w-full max-w-[560px] flex-col gap-3 px-3 py-4">
         <section className="paper rounded-[4px] px-4 pt-4 pb-3 text-center">
           <p className="label m-0 text-ink-soft">
-            Odd Jobs Daily · Shift #{puzzle.shiftNumber} · Timesheet
+            {archive !== null
+              ? `Archive shift #${puzzle.shiftNumber} · ${shortDay(puzzle.day)} · Timesheet`
+              : `Odd Jobs Daily · Shift #${puzzle.shiftNumber} · Timesheet`}
           </p>
           <div className="mt-2">
             <Stars count={result.stars} size={44} />
@@ -200,6 +206,48 @@ export const ResultScreen = ({
           <p className="m-0 text-[13px] leading-[18px] text-ink-soft">
             {pct}% of a perfect shift
           </p>
+          {(!local || archive !== null) && (
+            <div className="score-actions mt-3 pt-3">
+              {archive === null && player !== null && (
+                <p className="m-0 shrink-0 text-left">
+                  <span className="block font-sign text-[17px] leading-[21px] font-bold">
+                    {player.streak}-day streak
+                  </span>
+                  <span className="label block text-ink-soft">Best: {player.bestStreak}</span>
+                </p>
+              )}
+              {archive !== null && archive.todayPostUrl !== null && (
+                <button
+                  type="button"
+                  className="btn-quiet flex-1"
+                  onClick={() => {
+                    if (archive.todayPostUrl !== null) navigateTo(archive.todayPostUrl);
+                  }}
+                >
+                  Today&apos;s shift
+                </button>
+              )}
+              {!local && (
+                <button
+                  type="button"
+                  className="btn-primary flex-1"
+                  disabled={share !== 'idle'}
+                  onClick={() => void shareResult()}
+                >
+                  {share === 'pending'
+                    ? 'Posting...'
+                    : share === 'done'
+                      ? 'Shared'
+                      : 'Share to comments'}
+                </button>
+              )}
+            </div>
+          )}
+          {archive !== null && archive.todayPostUrl === null && (
+            <p className="m-0 mt-2 text-[12px] leading-[17px] text-ink-soft">
+              Today&apos;s shift is posted just after midnight UTC.
+            </p>
+          )}
           {local && (
             <p className="memo m-0 mt-3 px-3 py-2 text-left text-[12px] leading-[17px]">
               Scored on this device only. Log in to save your shift, keep a
@@ -227,17 +275,6 @@ export const ResultScreen = ({
             ))}
           </ul>
         </section>
-
-        {player !== null && (
-          <section className="paper flex items-baseline justify-between gap-3 rounded-[4px] px-4 py-3">
-            <p className="m-0 font-sign text-[18px] leading-[22px] font-bold">
-              {player.streak}-day streak
-            </p>
-            <p className="label m-0 text-ink-soft">
-              Best streak: {player.bestStreak}
-            </p>
-          </section>
-        )}
 
         {!local && (
           <section className="paper rounded-[4px] px-4 py-3" aria-live="polite">
@@ -272,19 +309,7 @@ export const ResultScreen = ({
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
-                className="btn-primary flex-1"
-                disabled={share !== 'idle'}
-                onClick={() => void shareResult()}
-              >
-                {share === 'pending'
-                  ? 'Posting...'
-                  : share === 'done'
-                    ? 'Shared'
-                    : 'Share to comments'}
-              </button>
-              <button
-                type="button"
-                className="btn-quiet"
+                className="btn-quiet flex-1"
                 disabled={refreshing}
                 onClick={() => void refresh()}
               >

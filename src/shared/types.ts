@@ -118,6 +118,10 @@ export type ShiftResponse = {
   puzzle: Puzzle;
   player: PlayerState;
   community: CommunityStats | null;
+  /** Today (UTC, YYYY-MM-DD). A puzzle for any other day is an archive shift. */
+  today: string;
+  /** Link to today's post, only on an archive shift and once today's post exists. */
+  todayPostUrl: string | null;
 };
 
 export type SubmitRequest = { day: string; assignments: Assignment[] };

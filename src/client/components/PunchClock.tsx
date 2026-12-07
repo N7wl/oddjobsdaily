@@ -65,10 +65,14 @@ export const ClockFace = ({ hour, size, sweeping }: ClockFaceProps) => {
   );
 };
 
-type PunchClockProps = { hour: number };
+type PunchClockProps = {
+  hour: number;
+  /** An old day's post: says "Archive shift" where the hour count goes. */
+  archive: boolean;
+};
 
 /** The slim header's clock: face, time card and which hour of the shift. */
-export const PunchClock = ({ hour }: PunchClockProps) => (
+export const PunchClock = ({ hour, archive }: PunchClockProps) => (
   <div className="flex min-w-0 items-center gap-[6px]">
     <ClockFace hour={hour} size={34} sweeping={false} />
     <div className="min-w-0">
@@ -78,7 +82,9 @@ export const PunchClock = ({ hour }: PunchClockProps) => (
       >
         {clockLabel(hour)}
       </p>
-      <p className="label m-0 mt-[1px] whitespace-nowrap">Hour {hour + 1} of 8</p>
+      <p className="label m-0 mt-[1px] whitespace-nowrap">
+        {archive ? 'Archive shift' : `Hour ${hour + 1} of 8`}
+      </p>
     </div>
   </div>
 );

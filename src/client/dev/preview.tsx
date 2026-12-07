@@ -73,24 +73,25 @@ const click = (selector: string, delay: number, lowest = false) =>
   }, delay);
 
 /** The play screen at `hour`, with moves made up to hour `upTo`. */
-const play = (hour: number, upTo = hour - 1) => {
+const play = (hour: number, upTo = hour - 1, archive = false) => {
   const assignments = playUpTo(upTo);
   return (
     <PlayScreen
       puzzle={puzzle}
       saved={{ hour, assignments }}
       submitting={false}
+      archive={archive}
       onFinish={() => undefined}
     />
   );
 };
 
-const community = (): CommunityStats => {
+const community = (players = 132): CommunityStats => {
   const picks: CommunityStats['picks'] = {};
   for (const job of puzzle.jobs) picks[job.id] = { missed: 12 };
   return {
     day: DAY,
-    players: 132,
+    players,
     avgScore: 512,
     picks,
     workerUse: Object.fromEntries(puzzle.workers.map((w, i) => [w.id, 40 + i * 23])),
@@ -100,6 +101,10 @@ const community = (): CommunityStats => {
     },
   };
 };
+
+/** The first hour after 9am with a new job and someone free (for the open ticket). */
+const firstBusyHour = (): number =>
+  [1, 2, 3, 4].find((h) => puzzle.jobs.some((j) => j.arrives === h)) ?? 1;
 
 /** The hour with the most strings and stamps on the map. */
 const busiest = (): number =>
@@ -124,7 +129,7 @@ const view = () => {
       click('.slip[data-state="open"]', 150);
       click('.pick[data-away="false"]', 450);
       click('.pick[data-away="false"][aria-pressed="false"]', 600);
-      return play(2);
+      return play(firstBusyHour());
     case 'sheetlow':
       // A slip low on the map: the map slides up to keep it in view.
       click('.slip[data-state="open"]', 150, true);
@@ -147,7 +152,11 @@ const view = () => {
     case 'worker':
       click('.badge', 150);
       return play(3);
-    case 'result': {
+    case 'archive':
+      return play(2, 1, true);
+    case 'result':
+    case 'resultfew':
+    case 'resultarchive': {
       const result = scoreShift(puzzle, playUpTo(7));
       return (
         <ResultScreen
@@ -161,9 +170,14 @@ const view = () => {
               result,
               assignments: null,
             },
-            community: community(),
+            community: community(scene === 'resultfew' ? 3 : 132),
             local: false,
           }}
+          archive={
+            scene === 'resultarchive'
+              ? { todayPostUrl: 'https://reddit.com/r/oddjobsdaily/comments/abc' }
+              : null
+          }
           onRefresh={() => Promise.resolve(true)}
         />
       );
