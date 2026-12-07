@@ -48,6 +48,7 @@ void test('the fitter covers the fixed-size boxes the layout relies on', () => {
     '.pace-label',
     '.report-money',
     '.need-count',
+    '.skill-label',
   ]) {
     assert.ok(FIT_SELECTOR.split(',').includes(cls), cls);
   }

@@ -1,5 +1,5 @@
 import type { ShiftJob, ShiftWorker } from '../../shared/types';
-import { SKILL_LABEL, STATUS_RIBBON, backLabel, signed, skillsToday } from '../lib/format';
+import { SKILL_LABEL, SKILL_SLOT_LABEL, STATUS_RIBBON, backLabel, signed, skillsToday } from '../lib/format';
 import { BottomSheet } from './BottomSheet';
 import { WorkerPortrait } from './WorkerPortrait';
 
@@ -60,7 +60,7 @@ export const WorkerSheet = ({
         <ul className="m-0 flex list-none flex-col gap-[6px] p-0" aria-label="Skills today">
           {skillsToday(worker).map((s) => (
             <li key={s.skill} className="flex items-center gap-2" aria-label={`${SKILL_LABEL[s.skill]} ${s.value}`}>
-              <span className="label w-[70px] shrink-0">{SKILL_LABEL[s.skill]}</span>
+              <span className="label skill-label w-[70px] shrink-0">{SKILL_SLOT_LABEL[s.skill]}</span>
               <span className="flex gap-[3px]" aria-hidden="true">
                 {DOTS.map((d) => (
                   <span key={d} className="skill-dot" data-on={d <= s.value} />

@@ -4,13 +4,24 @@ export const SKILLS: Skill[] = ['muscle', 'brains', 'charm'];
 
 export const SKILL_LABEL: Record<Skill, string> = {
   muscle: 'MUSCLE',
-  brains: 'BRAINS',
+  brains: 'INTELLIGENCE',
+  charm: 'CHARM',
+};
+
+/**
+ * The label in the fixed-width skill slots (result need bars, worker card).
+ * INTELLIGENCE does not fit there without the bundled fonts, even fitted
+ * (it breaks mid-word), so those slots say INT. Spoken labels keep SKILL_LABEL.
+ */
+export const SKILL_SLOT_LABEL: Record<Skill, string> = {
+  muscle: 'MUSCLE',
+  brains: 'INT',
   charm: 'CHARM',
 };
 
 export const SKILL_SHORT: Record<Skill, string> = {
   muscle: 'MUS',
-  brains: 'BRN',
+  brains: 'INT',
   charm: 'CHM',
 };
 
@@ -65,7 +76,7 @@ export const signed = (n: number): string => (n > 0 ? `+${n}` : `${n}`);
 export type Need = { skill: Skill; need: number };
 
 /**
- * The job's needed skills, in MUSCLE, BRAINS, CHARM order. Result screen
+ * The job's needed skills, in MUSCLE, INTELLIGENCE, CHARM order. Result screen
  * only: needs stay hidden during play (rule 14).
  */
 export const needList = (needs: Partial<Record<Skill, number>>): Need[] =>

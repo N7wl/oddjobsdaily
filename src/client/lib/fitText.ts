@@ -11,8 +11,8 @@ export const MIN_FIT = 0.72;
 /**
  * Every one-line or line-clamped text in a box whose size does not follow
  * its text: map slips, stamps, ribbons and quirk tags, worker names, the
- * header clock, hour, EARNED and pace label, report card money, need counts
- * and the sign on the splash.
+ * header clock, hour, EARNED and pace label, report card money, need counts,
+ * skill labels and the sign on the splash.
  */
 export const FIT_SELECTOR = [
   '.slip-pay',
@@ -29,6 +29,7 @@ export const FIT_SELECTOR = [
   '.pace-label',
   '.report-money',
   '.need-count',
+  '.skill-label',
   '.rate-chip',
   '.sign-title',
   '.sign-banner',

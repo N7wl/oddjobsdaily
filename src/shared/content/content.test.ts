@@ -408,7 +408,9 @@ void test('no banned content', () => {
 // one thing only: the negative tests check that no job carries a cue for a
 // skill it does not need or a tag it does not have (no red herrings).
 
-const SKILL_WORDS = /\b(muscle|muscles|muscly|brains?|brainy|charm|charms|charming)\b/i;
+// brains is shown to players as Intelligence, so both names count.
+const SKILL_WORDS =
+  /\b(muscle|muscles|muscly|brains?|brainy|intelligence|intelligent|charm|charms|charming)\b/i;
 
 const SKILL_CUES: Record<Skill, string[]> = {
   muscle: [

@@ -8,7 +8,9 @@ You run a small odd-jobs agency. Every player gets the same daily shift, 9am to 
 
 RULES
 1. Hours are indexes 0-7 (0 = 9am, 7 = 4pm). The shift ends after hour 7.
-2. Skills are muscle, brains, charm. Worker base skills are 1-5 and sum to 9.
+2. Skills are muscle, brains, charm. Players read them as Muscle, Intelligence and Charm: brains
+   is shown as Intelligence (INT in the fixed-width skill slots: need bars, worker card, worker
+   picker), while code, types, keys and data keep brains. Worker base skills are 1-5 and sum to 9.
 3. Each worker has one quirk: a tag and a modifier of +2 or -2, applied to every needed skill on jobs that carry that tag.
 4. Status modifier on all skills: burntOut -1, firedUp +1, normal 0.
 5. A job has an intended crew size teamMax 1, 2 or 3. It is used only to write and validate needs and pay; it is not a limit and the player never sees it. A job has 1-2 tags and a duration of 1-4 hours. Needs and pay depend on teamMax (pay in steps of 10):
@@ -95,7 +97,7 @@ AGENT A - ENGINE. Owns src/shared/engine.ts, src/shared/*.test.ts.
 Free team size (rule 7) in canAssign, scoreShift, greedy and solver. New stars (rule 9). Keep the solver exact (brute-force check on small cases) and a full day's generation under 2 seconds. Fixtures gain why. Rerun the 60-day balance report.
 
 AGENT B - CONTENT. Owns src/shared/content/**.
-Review every job against rule 14 and rewrite any title or blurb that fails. Write the why line for every job. Tests: why present and at most 90 characters, no title or blurb contains muscle, brains or charm.
+Review every job against rule 14 and rewrite any title or blurb that fails. Write the why line for every job. Tests: why present and at most 90 characters, no title or blurb contains muscle, brains, intelligence or charm.
 
 AGENT D - CLIENT. Owns src/client/**.
 Rules 14-17 in the UI. Team building stays: tap a job, tap any free workers, press Send. Tips: read the job, pick who you think fits, press Send, press Next hour.

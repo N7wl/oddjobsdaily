@@ -24,7 +24,7 @@ a crowd of guests inside. You read it, work out what it really takes, and send w
 fits, from one worker to all five. Everyone on the team is away for the job's duration and
 then comes back. Jobs that wait too long are missed.
 
-Each worker has muscle, brains and charm, plus one quirk tied to something a job might
+Each worker has muscle, intelligence and charm, plus one quirk tied to something a job might
 involve, like water, heights or animals. A team adds up its members' skills. The closer the
 team matches the job's hidden needs, the better the rating: great pays 100%, OK 60%, messy
 30%, disaster 0%. You find out when the team comes back and the ticket gets stamped. A missed

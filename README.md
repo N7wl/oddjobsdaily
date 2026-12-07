@@ -13,9 +13,9 @@ gets the same shift, and there is no luck, so there is a perfect score to chase.
 - The shift is 8 one-hour turns. The first turn starts at 9am, the last starts at 4pm, and
   the shift ends at 5pm.
 - Each day has 12 to 14 jobs and 5 workers. The workers are picked from a roster of 10.
-- Workers have three skills: muscle, brains and charm. Each worker also has one quirk that
-  adds or removes 2 skill points on jobs with a matching tag (for example animals, water or
-  heights).
+- Workers have three skills: muscle, intelligence and charm (`brains` in code and data; INT
+  where space is short). Each worker also has one quirk that adds or removes 2 skill points
+  on jobs with a matching tag (for example animals, water or heights).
 - A job needs one or two skills at a hidden level, which is a team total for bigger jobs. It
   also has a duration of 1 to 4 hours, a pay amount, and a patience window. A job that is not
   assigned inside its window is missed.

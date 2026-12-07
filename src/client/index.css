@@ -750,6 +750,11 @@
     white-space: nowrap;
   }
 
+  /* MUSCLE, INTELLIGENCE, CHARM in a fixed-width slot: one line, fitted */
+  .skill-label {
+    white-space: nowrap;
+  }
+
   .need-count[data-met='true'] {
     color: var(--color-great);
   }

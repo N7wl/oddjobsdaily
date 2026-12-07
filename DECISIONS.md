@@ -650,3 +650,5 @@ Branch `fonts`, merged into `main` with `--no-ff`. Client only.
   `&fonts=fallback`. Preview scenes added: `splash`, `loading`, `loaderror`.
 - The untracked sound files in `docs/sound-takes/` and `src/client/assets/` are still left
   out.
+
+- **Brains reads as Intelligence (2026-12-08).** On screen only: the key, types and data stay `brains`. The full word did not fit the 60px need-bar slot (it broke mid-word with `&fonts=fallback`) or the 70px worker-card slot (with `&fonts=wide`), even after fitting, so those slots and the worker picker say INT; screen-reader labels say INTELLIGENCE.
