@@ -34,8 +34,7 @@ Choices made without asking, newest last.
 - **Jobs running past 5pm.** A job only has to be assigned inside its window. A long job
   started late still pays in full.
 - **No clamping.** Effective skill can go below 1 or above 5 after quirk and status.
-- **Greedy player (quality gate).** Each hour, each waiting job in puzzle order takes the free
-  worker with the lowest shortfall (first in the worker list on ties), even if the result is poor.
+- **Greedy player (quality gate).** v1 only, replaced in v2 (see below).
 - **"Closest" puzzle.** When no try passes the gate, keep the try with the smallest total
   distance outside the allowed ranges.
 - **Share text stars.** Shown as filled and empty stars out of three, e.g. `★★☆`.
@@ -76,3 +75,84 @@ Choices made without asking, newest last.
 - **"Next hour" asks for a second tap** only when a job about to expire could still be taken by
   a free worker.
 - **Template leftovers removed:** counter routes and hook, example form, snoo image, footer links.
+
+## v2: teams (2026-12-07)
+
+v1 is tagged `v1-solo`. Work was done on branch `teams`, then merged into `main` with `--no-ff`,
+so every commit on `main`'s first-parent line builds. The devvit CLI's edits to `devvit.json`
+and `package.json` (dev subreddit, formatting) were checked for secrets (none) and committed
+on their own first.
+
+### Rules
+
+- **Team needs are per skill.** A teamMax 2 job needs 6-9 in each needed skill, a teamMax 3
+  job 9-13. Reading "6-9" as a total split over two skills would let one worker do most
+  crew jobs alone.
+- **A worker never lowers a team.** Each member's effective skill counts as at least 0 in
+  the team sum, so adding a weak worker cannot shrink a need bar.
+- **Leader** is `workerIds[0]`, the first worker tapped. `{worker}` is the leader's name;
+  `{team}` lists every member in that order ("A", "A and B", "A, B and C"). `JobResult`
+  keeps the submitted order. In a missed line both placeholders become "Nobody".
+- **Greedy player.** Each hour, each waiting job in arrival order takes the free team (size
+  1..teamMax) with the lowest shortfall; ties go to the smaller team, then roster order. So
+  the smallest great team wins when one exists. It never sends a team that would earn 0:
+  the job waits instead (the user's call: a real player would not send it).
+- **Per-shift mix.** ceil(n/2) jobs are teamMax 1, the rest are crew jobs, topped up from
+  the other kind if the pool runs short. Generation needs at least 12 jobs in the pool.
+- **Generation constants.** 12, 13 or 14 jobs with equal chance; 2 or 3 arrive at 9am; later
+  arrivals use three slots per hour for hours 1-6; patience is 1 (25%) or 2 (75%).
+  `MAX_GENERATION_TRIES` is 60. Raw candidates pass the gate only about 15% of the time,
+  because the greedy player is strong (median about 85% of perfect). Each try costs well
+  under 1 ms.
+- **`teamSkills` / `previewRating`** count a repeated id once and do not check teamMax or
+  availability (that is `canAssign`'s job). `teamLabel([])` is `''`.
+- **Solver.** Exact. For each job it keeps only minimal paying teams: no member can be
+  dropped without lowering the pay. Workers whose pay tables are symmetric under swapping
+  are merged. It uses a per-state bound (pay so far plus each reachable job's best pay), so
+  the memo stores only exact values. It matched a brute-force solver on 470 random small
+  cases.
+
+### Content
+
+- Crew jobs: 15 converted (they keep their ids and stay in their skill files) and 15 new ones
+  in `jobs-crew.ts` (`CREW_JOBS`). The pool is 75 jobs: 45 solo, 18 teamMax 2, 12 teamMax 3.
+- Three converted titles changed: "Tug of War, Three Short", "Quiz Night Ringers",
+  "Charity Abseil Encouragers".
+- Difficulty for pay bands is the sum of needs plus 2 x (duration - 1).
+- No job lasts 4 hours yet. Crew jobs are mostly 1-2 hours.
+- No single worker (normal status) rates great on a crew job. On teamMax 3 jobs at most 15% of
+  pairs may rate great. Every crew job has at least 2 smallest great teams.
+- The v1 spread tests (main skill, two-skill share, levels) now apply to solo jobs only.
+  The "right pick / wrong pick somewhere" thresholds are scaled to 6 and 4.
+- Lines using `{team}` are capped at 105 characters, measured with the placeholder in place.
+  A rendered line can reach about 140 characters with three long names; lines wrap.
+
+### Server
+
+- **Every per-day Redis key is versioned** (`puzzle:v2:`, `stats:v2:`, `picks:v2:`, `use:v2:`,
+  `played:v2:`, `shared:v2:`), not just the puzzle. Otherwise a v1 play stored today with
+  `workerId` would fail the new guards and mix into v2 stats. Post mappings, the post lock
+  and `user:` streaks stay unversioned. A player who played v1 today keeps a correct streak,
+  because the streak never moves twice in a day.
+- The first v2 day has no community modifiers (there is no v2 puzzle for the day before).
+- Picks fields are `${jobId}|${teamKey}` or `${jobId}|missed`, split on the first "|".
+  Picks for jobs outside the puzzle and zero counts are dropped.
+- A submission that sends the same job twice gets 400 "A job can only take one team" before
+  scoring. Only jobId, workerIds and hour are stored. Ids longer than 64 characters are
+  rejected.
+
+### Client
+
+- `JobBoard.tsx` is a display-only component with every input passed as props, so a town map
+  view can replace it later. `TeamPanel.tsx` is the crew sheet and replaces the preview
+  strip while a job is selected.
+- At teamMax a new worker tap does nothing; badges and the panel hint say "Crew full".
+- With no job selected, tapping a badge shows that worker's details. Undo is by tapping the
+  sent ticket only, and only in the hour it was sent.
+- "Next hour" asks for a second tap only if an expiring job could still get a team from free
+  workers that earns more than 0.
+- The predicted stamp reads "no crew yet" for an empty team instead of DISASTER.
+- Need bars scale to the need, capped at 100%; the number shows any overshoot ("11/9").
+- localStorage keys (progress and coach marks) moved to the `ojd:v2:` prefix, so v1 progress
+  is dropped and returning players see the new tips once.
+- The burnout teaser says "on N jobs today", because use counts each member once per job.
