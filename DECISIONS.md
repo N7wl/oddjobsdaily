@@ -54,3 +54,25 @@ Choices made without asking, newest last.
 - **No commits by agents.** Agents edit only their own paths; the orchestrator commits and pushes.
 - **Fonts.** System font stacks only, so nothing is fetched from the network and no font
   packages are added.
+
+## Decisions made by the agents during the build
+
+- **Worker order** in a puzzle follows roster order, so the tray is stable from day to day.
+- **Stars** are compared in whole numbers (`score*10 >= perfect*9` and so on) to avoid rounding
+  errors at the 90/70/40% lines.
+- **A stored play is a Redis hash field written with `hSetNX`.** Only the request that wins the
+  write counts towards stats and streak, which makes the first submission final.
+- **Post creation lock** (`lock:post:{day}`) stops the menu item, install trigger and daily job
+  from making two posts for one day.
+- **Share comment.** Posted with `runAs: 'USER'` and the `SUBMIT_COMMENT` user-action
+  permission. Per the Devvit docs, until the app is approved this posts from the app account for
+  everyone except the app owner; in that case the comment is prefixed with `u/<name>'s shift:`.
+  The comment is top-level on the post, as the spec says.
+- **Content text is plain ASCII** and the tag floor is 8 jobs per tag (spec minimum is 5).
+- **Outcome line length** is measured with the `{worker}` placeholder in place, so a rendered
+  line can run a few characters over 120 with a long name. Lines wrap in the result card.
+- **Logged-out players** who finish a shift see a locally scored result; it is not saved, so a
+  reload puts them back at the last hour.
+- **"Next hour" asks for a second tap** only when a job about to expire could still be taken by
+  a free worker.
+- **Template leftovers removed:** counter routes and hook, example form, snoo image, footer links.

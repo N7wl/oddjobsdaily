@@ -1,27 +1,155 @@
-## Devvit React Starter
+# Odd Jobs Daily
 
-A starter to build web applications on Reddit's developer platform
+A daily puzzle game for Reddit, built on Devvit Web.
 
-- [Devvit](https://developers.reddit.com/): A way to build and deploy immersive games on Reddit
-- [Vite](https://vite.dev/): For compiling the webView
-- [React](https://react.dev/): For UI
-- [Hono](https://hono.dev/): For backend logic
-- [Tailwind](https://tailwindcss.com/): For styles
-- [TypeScript](https://www.typescriptlang.org/): For type safety
+You run a small odd-jobs agency. Each day brings one shift, from 9am to 5pm. Strange jobs
+arrive during the shift and you decide which worker to send to each one. Everyone gets the
+same shift, and there is no luck, so there is a perfect score to chase.
 
-## Getting Started
+## How to play
 
-> Make sure you have Node 22 downloaded on your machine before running!
+- The shift is 8 one-hour turns. The first turn starts at 9am, the last starts at 4pm, and
+  the shift ends at 5pm.
+- Each day has 10 jobs and 5 workers. The workers are picked from a roster of 10.
+- Workers have three skills: muscle, brains and charm. Each worker also has one quirk that
+  adds or removes 2 skill points on jobs with a matching tag (for example animals, water or
+  heights).
+- A job needs one or two skills at a given level. It also has a duration of 1 to 3 hours, a
+  pay amount, and a patience window. A job that is not assigned inside its window is missed.
+- Tap a job to select it. Each free worker then shows the rating they would get. Tap a
+  worker to send them. You can undo an assignment until you advance the clock.
+- A worker is away for the job's duration and then comes back. A worker can do one job at a
+  time, and a job takes one worker.
+- Press "Next hour" to advance. You see the jobs that have arrived and a dimmed preview of
+  the jobs arriving next hour. On the last hour the button reads "End shift" and submits.
 
-1. Run `npm create devvit@latest --template=react`
-2. Go through the installation wizard. You will need to create a Reddit account and connect it to Reddit developers
-3. Copy the command on the success page into your terminal
+### Ratings and pay
 
-## Commands
+The rating depends on how far the worker falls short of the job's needs, added up over the
+needed skills.
 
-- `npm run dev`: Starts a development server where you can develop your application live on Reddit.
-- `npm run build`: Builds your client and server projects
-- `npm run deploy`: Uploads a new version of your app
-- `npm run launch`: Publishes your app for review
-- `npm run login`: Logs your CLI into Reddit
-- `npm run type-check`: Type checks, lints, and prettifies your app
+| Shortfall | Rating   | Pay earned |
+| --------- | -------- | ---------- |
+| 0         | Great    | 100%       |
+| 1         | OK       | 60%        |
+| 2         | Messy    | 30%        |
+| 3 or more | Disaster | 0%         |
+| Not sent  | Missed   | 0          |
+
+Your score is the total pay earned.
+
+### Stars
+
+Stars compare your score with the day's perfect score.
+
+| Score              | Stars |
+| ------------------ | ----- |
+| 90% of perfect or more | 3 |
+| 70% of perfect or more | 2 |
+| 40% of perfect or more | 1 |
+| Below 40%          | 0     |
+
+### One attempt per day
+
+Each player gets one counted attempt per day. The first submission is final. The server
+scores the shift again itself, so the stored result does not depend on the client.
+
+After the shift you get a result card: stars, score against perfect, an outcome line for
+each job, how many players sent the same worker, your streak, a teaser for tomorrow, and a
+button that posts a spoiler-free summary as a comment on the post.
+
+## How daily content works
+
+- The day is the UTC date. The puzzle is generated from a seed based on that date, so the
+  same date always gives the same puzzle and every player gets the same one.
+- The generator picks 5 workers and 10 jobs, then sets arrival hours and patience for each
+  job. Two jobs arrive at 9am. No job arrives in the last hour.
+- An exact solver works out the best possible score with full knowledge of the day. That is the
+  perfect score shown on the result card.
+- A quality gate checks each generated day. The perfect score must be at least 75% of the
+  total pay on offer. A simple greedy player, who always sends the best free worker, must
+  score between 50% and 92% of perfect. If a day fails, the generator tries again with a new
+  seed, up to 40 tries, and keeps the closest one if none pass.
+- The server generates each day's puzzle once and stores it in Redis. After that it is
+  frozen for that day.
+
+## The community modifier
+
+Each day is shaped by how everyone played the day before.
+
+- The server counts how often each of yesterday's 5 workers was used across all submitted
+  shifts.
+- The most used worker is **burnt out** today: minus 1 on every skill.
+- The least used worker is **fired up** today: plus 1 on every skill.
+- Both workers are always part of today's team of 5.
+- Ties go to the worker whose id comes first alphabetically.
+- If nobody submitted a shift yesterday, or all workers were used equally, there are no
+  modifiers today.
+
+The result card shows who is heading for burnt out tomorrow, based on the counts so far.
+
+## Tech
+
+- [Devvit Web](https://developers.reddit.com/) for the Reddit app, posts, Redis and scheduling
+- React 19 and Tailwind CSS 4 for the client
+- Hono for the server routes
+- Vite for the build
+- Redis (through Devvit) for puzzles, results, streaks and community counts
+- TypeScript throughout
+- Node's built-in test runner for unit tests
+
+The game rules live in one pure module, `src/shared/engine.ts`, with no Devvit imports. The
+client uses it to preview ratings and check moves. The server uses the same code to generate
+the puzzle and score submissions.
+
+## Project layout
+
+| Path           | Contents                                                           |
+| -------------- | ------------------------------------------------------------------ |
+| `src/client`   | React client. `splash.html` is the inline feed view, `game.html` is the full game. |
+| `src/server`   | Hono server: API routes, menu item, install trigger, scheduled job. |
+| `src/shared`   | Types, the engine, the seeded random generator, workers and jobs, unit tests. |
+| `SPEC.md`      | The rules, types and API. This is the source of truth.             |
+| `DECISIONS.md` | Choices made during the build, with reasons.                       |
+| `docs/`        | Submission text, submission checklist and video script.            |
+
+## How to run
+
+Requirements: Node 24 or newer, and a Reddit account with a test subreddit.
+
+```sh
+npm install
+npm run login     # devvit login
+npm run dev       # devvit playtest, runs the app live on your test subreddit
+```
+
+Checks:
+
+```sh
+npm run test:types   # TypeScript type check
+npm run lint         # ESLint
+npm run test:unit    # unit tests with the Node test runner
+npm run build        # Vite build
+```
+
+Release:
+
+```sh
+npm run deploy    # type check, lint, then devvit upload
+npm run launch    # deploy, then devvit publish
+```
+
+The app name in `devvit.json` is `oddjobsdaily`. If Reddit assigns a different name on
+upload, update `devvit.json` to match.
+
+### Creating the daily post
+
+A day's post is created in three ways:
+
+- A moderator picks the subreddit menu item "Post today's shift".
+- The app creates today's post when it is installed on a subreddit.
+- A scheduled job runs daily at 00:05 UTC and creates the day's post if it is missing.
+
+## License
+
+BSD-3-Clause. See `LICENSE`.

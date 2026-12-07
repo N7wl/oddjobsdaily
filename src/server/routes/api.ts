@@ -1,93 +1,85 @@
-import { Hono } from 'hono';
-import { context, redis, reddit } from '@devvit/web/server';
+import { Hono, type Context } from 'hono';
 import type {
-  DecrementResponse,
-  IncrementResponse,
-  InitResponse,
-} from '../../shared/api';
-
-type ErrorResponse = {
-  status: 'error';
-  message: string;
-};
+  ApiError,
+  CommunityStats,
+  ShareResponse,
+  ShiftResponse,
+  SubmitResponse,
+} from '../../shared/types';
+import { dayForRequest } from '../core/day';
+import { HttpError } from '../core/errors';
+import { isSubmitRequest } from '../core/guards';
+import { getPlayerState, getViewer, submitShift } from '../core/player';
+import { getOrCreatePuzzle } from '../core/puzzle';
+import { shareShift } from '../core/share';
+import { getCommunity } from '../core/stats';
 
 export const api = new Hono();
 
-api.get('/init', async (c) => {
-  const { postId } = context;
-
-  if (!postId) {
-    console.error('API Init Error: postId not found in devvit context');
-    return c.json<ErrorResponse>(
-      {
-        status: 'error',
-        message: 'postId is required but missing from context',
-      },
-      400
+const fail = (c: Context, where: string, error: unknown) => {
+  console.error(`${where} failed:`, error);
+  if (error instanceof HttpError) {
+    return c.json<ApiError>(
+      { status: 'error', message: error.message },
+      error.status
     );
   }
+  return c.json<ApiError>(
+    { status: 'error', message: 'Something went wrong. Try again.' },
+    500
+  );
+};
 
+api.get('/shift', async (c) => {
   try {
-    const [count, username] = await Promise.all([
-      redis.get('count'),
-      reddit.getCurrentUsername(),
-    ]);
-
-    return c.json<InitResponse>({
-      type: 'init',
-      postId: postId,
-      count: count ? parseInt(count) : 0,
-      username: username ?? 'anonymous',
-    });
+    const [day, viewer] = await Promise.all([dayForRequest(), getViewer()]);
+    const puzzle = await getOrCreatePuzzle(day);
+    const player = await getPlayerState(viewer, day);
+    const community = player.result ? await getCommunity(puzzle) : null;
+    return c.json<ShiftResponse>({ puzzle, player, community });
   } catch (error) {
-    console.error(`API Init Error for post ${postId}:`, error);
-    let errorMessage = 'Unknown error during initialization';
-    if (error instanceof Error) {
-      errorMessage = `Initialization failed: ${error.message}`;
-    }
-    return c.json<ErrorResponse>(
-      { status: 'error', message: errorMessage },
-      400
-    );
+    return fail(c, 'GET /api/shift', error);
   }
 });
 
-api.post('/increment', async (c) => {
-  const { postId } = context;
-  if (!postId) {
-    return c.json<ErrorResponse>(
-      {
-        status: 'error',
-        message: 'postId is required',
-      },
-      400
+api.post('/submit', async (c) => {
+  try {
+    const body: unknown = await c.req.json().catch(() => undefined);
+    if (!isSubmitRequest(body)) throw new HttpError(400, 'Invalid shift data');
+    const [day, viewer] = await Promise.all([dayForRequest(), getViewer()]);
+    if (!viewer.userId) throw new HttpError(401, 'Log in to clock in');
+    if (body.day !== day) throw new HttpError(400, 'That shift has ended');
+    const puzzle = await getOrCreatePuzzle(day);
+    return c.json<SubmitResponse>(
+      await submitShift(viewer, puzzle, body.assignments)
     );
+  } catch (error) {
+    return fail(c, 'POST /api/submit', error);
   }
-
-  const count = await redis.incrBy('count', 1);
-  return c.json<IncrementResponse>({
-    count,
-    postId,
-    type: 'increment',
-  });
 });
 
-api.post('/decrement', async (c) => {
-  const { postId } = context;
-  if (!postId) {
-    return c.json<ErrorResponse>(
-      {
-        status: 'error',
-        message: 'postId is required',
-      },
-      400
+api.get('/community', async (c) => {
+  try {
+    const puzzle = await getOrCreatePuzzle(await dayForRequest());
+    return c.json<CommunityStats>(await getCommunity(puzzle));
+  } catch (error) {
+    return fail(c, 'GET /api/community', error);
+  }
+});
+
+api.post('/share', async (c) => {
+  try {
+    const [day, viewer] = await Promise.all([dayForRequest(), getViewer()]);
+    const puzzle = await getOrCreatePuzzle(day);
+    const response = await shareShift(viewer, puzzle);
+    return c.json<ShareResponse>(response, response.ok ? 200 : 400);
+  } catch (error) {
+    console.error('POST /api/share failed:', error);
+    const message =
+      error instanceof HttpError ? error.message : 'Could not post your shift';
+    return c.json<ShareResponse>(
+      { ok: false, message },
+      error instanceof HttpError ? error.status : 500
     );
   }
-
-  const count = await redis.incrBy('count', -1);
-  return c.json<DecrementResponse>({
-    count,
-    postId,
-    type: 'decrement',
-  });
 });

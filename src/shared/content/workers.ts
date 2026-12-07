@@ -1,0 +1,86 @@
+import type { WorkerDef } from '../types.ts';
+
+// Ten ordinary people. Skills are 1-5 and always sum to 9 (SPEC rule 2).
+// Quirks: +2 or -2 on every needed skill of jobs carrying the tag (rule 3).
+export const WORKERS: WorkerDef[] = [
+  {
+    id: 'bruno',
+    name: 'Big Bruno',
+    role: 'Retired wrestler',
+    bio: 'Once pinned a man called The Avalanche. Now mostly pins up shelves, a bit too hard.',
+    skills: { muscle: 5, brains: 1, charm: 3 },
+    quirk: { text: 'Scared of the dark and all things spooky.', tag: 'spooky', mod: -2 },
+  },
+  {
+    id: 'kai',
+    name: 'Kai',
+    role: 'Teen lifeguard',
+    bio: 'Has rescued four swimmers, nine inflatables and one very grateful sandwich.',
+    skills: { muscle: 4, brains: 2, charm: 3 },
+    quirk: { text: 'Half teenager, half otter. Great in water.', tag: 'water', mod: 2 },
+  },
+  {
+    id: 'gus',
+    name: 'Gus',
+    role: 'Furniture remover',
+    bio: 'Can carry a sofa alone, provided the sofa stays on the ground floor.',
+    skills: { muscle: 5, brains: 2, charm: 2 },
+    quirk: { text: 'Gets dizzy on a thick rug. Hopeless at heights.', tag: 'heights', mod: -2 },
+  },
+  {
+    id: 'nadia',
+    name: 'Nadia',
+    role: 'Night-shift baker',
+    bio: 'Awake since 3am and fine about it. Smells faintly, permanently, of cinnamon.',
+    skills: { muscle: 3, brains: 3, charm: 3 },
+    quirk: { text: 'Loves food jobs. Can hear a souffle thinking.', tag: 'food', mod: 2 },
+  },
+  {
+    id: 'pip',
+    name: 'Pip',
+    role: 'Intern',
+    bio: 'Here on work experience. Has mastered the kettle, the copier and all our passwords.',
+    skills: { muscle: 1, brains: 5, charm: 3 },
+    quirk: { text: 'Great with tech. Fixes it, then explains it.', tag: 'tech', mod: 2 },
+  },
+  {
+    id: 'finch',
+    name: 'Mr. Finch',
+    role: 'Retired maths teacher',
+    bio: "Forty years at the blackboard. Still marks other people's shopping lists.",
+    skills: { muscle: 2, brains: 5, charm: 2 },
+    quirk: { text: 'Taught for forty years. Still scared of kids.', tag: 'kids', mod: -2 },
+  },
+  {
+    id: 'winnie',
+    name: 'Winnie',
+    role: 'Mobile librarian',
+    bio: 'Drives the library van. Knows what everyone is reading and has never once said.',
+    skills: { muscle: 1, brains: 4, charm: 4 },
+    quirk: { text: 'Hopeless in crowds. Four people is a mob.', tag: 'crowds', mod: -2 },
+  },
+  {
+    id: 'doris',
+    name: 'Grandma Doris',
+    role: 'Retired dinner lady',
+    bio: 'Fed three generations of the town and remembers exactly who left their peas.',
+    skills: { muscle: 2, brains: 3, charm: 4 },
+    quirk: { text: 'Great with kids. Every child is a grandchild.', tag: 'kids', mod: 2 },
+  },
+  {
+    id: 'dave',
+    name: 'Dazzling Dave',
+    role: 'Wedding DJ and magician',
+    bio: 'Does weddings, birthdays and one magic trick. The trick is quite good.',
+    skills: { muscle: 2, brains: 2, charm: 5 },
+    quirk: { text: 'Hopeless with animals. Even goldfish turn away.', tag: 'animals', mod: -2 },
+  },
+  {
+    id: 'tilly',
+    name: 'Tilly',
+    role: 'Window cleaner',
+    bio: 'Has seen into every upstairs room in town and is extremely discreet about it.',
+    skills: { muscle: 4, brains: 4, charm: 1 },
+    quirk: { text: 'Loves heights. Happiest on a roof, any roof.', tag: 'heights', mod: 2 },
+  },
+];

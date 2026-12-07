@@ -1,5 +1,8 @@
-import type { JobDef, WorkerDef } from '../types.ts';
+import type { JobDef } from '../types.ts';
+import { BRAINS_JOBS } from './jobs-brains.ts';
+import { CHARM_JOBS } from './jobs-charm.ts';
+import { MUSCLE_JOBS } from './jobs-muscle.ts';
 
-export const WORKERS: WorkerDef[] = [];
+export { WORKERS } from './workers.ts';
 
-export const JOBS: JobDef[] = [];
+export const JOBS: JobDef[] = [...MUSCLE_JOBS, ...BRAINS_JOBS, ...CHARM_JOBS];

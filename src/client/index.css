@@ -1,1 +1,737 @@
 @import 'tailwindcss';
+
+/* Odd Jobs Daily - small-town office palette.
+   Paper, cork, ink, and ONE accent (municipal teal) for actions/selection.
+   Rating colours are functional and always paired with a text label. */
+@theme {
+  --color-cork: #b98b5a;
+  --color-cork-deep: #7d5630;
+  --color-paper: #fbf3df;
+  --color-paper-dim: #efe3c6;
+  --color-laminate: #fffdf6;
+  --color-ink: #2a211a;
+  --color-ink-soft: #5a4a3b;
+  --color-rule: #cdbb93;
+  --color-accent: #0e6661;
+  --color-accent-deep: #094743;
+  --color-accent-wash: #d3ebe6;
+  --color-wood: #33271f;
+  --color-brass: #d3a93a;
+  --color-great: #1d6b35;
+  --color-ok: #7a5a00;
+  --color-messy: #a5460c;
+  --color-disaster: #a11d18;
+  --color-missed: #57504a;
+
+  --font-type:
+    'American Typewriter', 'Courier Prime', ui-monospace, 'SFMono-Regular',
+    Menlo, Consolas, 'Courier New', monospace;
+  --font-sign:
+    Rockwell, 'Rockwell Nova', 'Roboto Slab', 'Bookman Old Style', Georgia,
+    'Times New Roman', serif;
+  --font-label:
+    'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, system-ui,
+    sans-serif;
+}
+
+:root {
+  color-scheme: only light;
+  --cork-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .12 0 0 0 0 .04 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-cork);
+    color: var(--color-ink);
+    font-family: var(--font-type);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  .on-dark :focus-visible,
+  .on-dark:focus-visible {
+    outline-color: var(--color-paper);
+  }
+}
+
+@layer components {
+  /* ---------- surfaces ---------- */
+
+  .screen {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .cork {
+    background-color: var(--color-cork);
+    background-image:
+      radial-gradient(
+        ellipse at 50% 0%,
+        rgb(255 236 200 / 0.28),
+        transparent 60%
+      ),
+      radial-gradient(
+        ellipse at 50% 100%,
+        rgb(60 36 14 / 0.3),
+        transparent 65%
+      ),
+      var(--cork-noise);
+  }
+
+  .paper {
+    background-color: var(--color-paper);
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0 19px,
+      rgb(42 33 26 / 0.06) 19px 20px
+    );
+    box-shadow:
+      0 2px 3px rgb(42 33 26 / 0.35),
+      0 8px 14px -6px rgb(42 33 26 / 0.45);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tag-chip.quirk-chip {
+    width: 100%;
+    font-size: 9px;
+    letter-spacing: 0;
+    padding: 1px 0;
+    text-align: center;
+  }
+
+  .label {
+    font-family: var(--font-label);
+    font-size: 10px;
+    line-height: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* ---------- punch clock header ---------- */
+
+  .clock-housing {
+    background: linear-gradient(#41332a, var(--color-wood));
+    color: var(--color-paper);
+    border-bottom: 3px solid var(--color-brass);
+    box-shadow: 0 3px 6px rgb(42 33 26 / 0.45);
+  }
+
+  .clock-card {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    border-radius: 3px;
+    box-shadow: inset 0 2px 3px rgb(42 33 26 / 0.4);
+  }
+
+  .clock-hand {
+    transform-box: view-box;
+    transform-origin: 50% 50%;
+  }
+
+  .help-btn {
+    border: 2px solid var(--color-paper);
+    border-radius: 999px;
+    color: var(--color-paper);
+    font-family: var(--font-sign);
+    font-weight: 700;
+  }
+
+  /* ---------- job tickets ---------- */
+
+  .ticket {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 44px;
+    padding: 13px 8px 7px;
+    border: 0;
+    border-radius: 3px;
+    text-align: left;
+    color: var(--color-ink);
+    background-color: var(--color-paper);
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0 17px,
+      rgb(42 33 26 / 0.055) 17px 18px
+    );
+    box-shadow:
+      0 2px 3px rgb(42 33 26 / 0.35),
+      0 7px 10px -5px rgb(42 33 26 / 0.5);
+  }
+
+  .ticket::before {
+    content: '';
+    position: absolute;
+    top: -5px;
+    left: 50%;
+    width: 13px;
+    height: 13px;
+    margin-left: -6.5px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 35% 30%,
+      #f8e39a,
+      var(--color-brass) 55%,
+      #7c5d12
+    );
+    box-shadow: 0 2px 2px rgb(0 0 0 / 0.45);
+  }
+
+  .tilt-0 {
+    rotate: -1.5deg;
+  }
+  .tilt-1 {
+    rotate: 0.9deg;
+  }
+  .tilt-2 {
+    rotate: -0.6deg;
+  }
+  .tilt-3 {
+    rotate: 1.6deg;
+  }
+  .tilt-4 {
+    rotate: 0.3deg;
+  }
+
+  .ticket[aria-pressed='true'] {
+    rotate: 0deg;
+    translate: 0 -2px;
+    background-color: var(--color-laminate);
+    outline: 3px solid var(--color-accent);
+    outline-offset: 1px;
+    box-shadow:
+      0 4px 6px rgb(42 33 26 / 0.35),
+      0 14px 18px -8px rgb(42 33 26 / 0.6);
+  }
+
+  .ticket[data-sent='true'] {
+    background-color: var(--color-accent-wash);
+  }
+
+  .ticket:focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  .tag-chip {
+    font-family: var(--font-label);
+    font-size: 10px;
+    line-height: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 1px 4px;
+    border: 1px solid var(--color-ink-soft);
+    border-radius: 2px;
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+
+  .tag-chip[data-hit='good'] {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: #fff;
+  }
+
+  .tag-chip[data-hit='bad'] {
+    background: var(--color-ink);
+    border-color: var(--color-ink);
+    color: var(--color-paper);
+  }
+
+  .ticket-rule {
+    border-top: 1px dashed var(--color-ink-soft);
+    margin-top: auto;
+    padding-top: 4px;
+  }
+
+  /* ---------- stamps and rating chips ---------- */
+
+  .rate-great {
+    --rate: var(--color-great);
+  }
+  .rate-ok {
+    --rate: var(--color-ok);
+  }
+  .rate-messy {
+    --rate: var(--color-messy);
+  }
+  .rate-disaster {
+    --rate: var(--color-disaster);
+  }
+  .rate-missed {
+    --rate: var(--color-missed);
+  }
+
+  .rate-chip {
+    display: inline-block;
+    max-width: 100%;
+    padding: 1px 3px;
+    border-radius: 2px;
+    background: var(--rate);
+    color: #fff;
+    font-family: var(--font-label);
+    font-size: 10px;
+    line-height: 12px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .stamp {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 1px 6px;
+    border: 2px solid currentColor;
+    border-radius: 4px;
+    color: var(--rate, var(--color-accent-deep));
+    font-family: var(--font-sign);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    rotate: -5deg;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.5);
+  }
+
+  /* ---------- preview strip ---------- */
+
+  .preview-band {
+    background: rgb(251 243 223 / 0.6);
+    border-top: 1px dashed rgb(42 33 26 / 0.55);
+  }
+
+  .preview-slip {
+    flex: none;
+    padding: 3px 7px;
+    border: 1px dashed var(--color-ink-soft);
+    border-radius: 3px;
+    background: rgb(251 243 223 / 0.75);
+    color: var(--color-ink);
+    font-size: 11px;
+    line-height: 14px;
+    white-space: nowrap;
+  }
+
+  /* ---------- worker badges ---------- */
+
+  .tray {
+    background: linear-gradient(var(--color-cork-deep), #6a4827);
+    border-top: 2px solid var(--color-wood);
+    box-shadow: inset 0 3px 5px rgb(0 0 0 / 0.3);
+  }
+
+  .badge {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 11px 2px 4px;
+    border: 1.5px solid var(--color-rule);
+    border-radius: 8px;
+    color: var(--color-ink);
+    background: linear-gradient(160deg, var(--color-laminate), #f3ecd6);
+    box-shadow: 0 2px 4px rgb(0 0 0 / 0.4);
+    overflow: hidden;
+  }
+
+  /* lanyard slot */
+  .badge::before {
+    content: '';
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    width: 18px;
+    height: 4px;
+    margin-left: -9px;
+    border-radius: 2px;
+    background: var(--color-cork-deep);
+    box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.5);
+  }
+
+  /* laminate sheen */
+  .badge::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      115deg,
+      transparent 38%,
+      rgb(255 255 255 / 0.45) 47%,
+      transparent 56%
+    );
+    pointer-events: none;
+  }
+
+  .badge[data-away='true'] {
+    background: var(--color-paper-dim);
+    box-shadow: none;
+  }
+
+  .badge[data-away='true'] .portrait {
+    filter: grayscale(1);
+    opacity: 0.6;
+  }
+
+  .badge[data-pick='true'] {
+    border-color: var(--color-accent);
+    box-shadow:
+      0 0 0 2px var(--color-accent),
+      0 3px 6px rgb(0 0 0 / 0.45);
+  }
+
+  .badge[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 2px var(--color-accent);
+    background: var(--color-accent-wash);
+  }
+
+  .badge:focus-visible {
+    outline: 3px solid var(--color-paper);
+    outline-offset: 1px;
+  }
+
+  .status-flag {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    text-align: center;
+    font-family: var(--font-label);
+    font-size: 9px;
+    line-height: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--color-paper);
+    background: var(--color-ink);
+  }
+
+  .status-flag[data-kind='firedUp'] {
+    background: var(--color-accent);
+    color: #fff;
+  }
+
+  /* ---------- buttons ---------- */
+
+  .btn-primary {
+    min-height: 48px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--color-accent);
+    color: #fff;
+    font-family: var(--font-sign);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    box-shadow:
+      0 4px 0 var(--color-accent-deep),
+      0 6px 8px rgb(42 33 26 / 0.4);
+  }
+
+  .btn-primary:active:not(:disabled) {
+    translate: 0 3px;
+    box-shadow: 0 1px 0 var(--color-accent-deep);
+  }
+
+  .btn-primary:disabled {
+    background: var(--color-ink-soft);
+    box-shadow: 0 4px 0 var(--color-ink);
+  }
+
+  .btn-primary[data-armed='true'] {
+    border: 2px dashed var(--color-paper);
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-size: 15px;
+    box-shadow:
+      0 4px 0 #000,
+      0 6px 8px rgb(42 33 26 / 0.4);
+  }
+
+  .btn-quiet {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 2px solid var(--color-accent);
+    border-radius: 6px;
+    background: var(--color-laminate);
+    color: var(--color-accent-deep);
+    font-family: var(--font-sign);
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .btn-quiet:disabled {
+    border-color: var(--color-ink-soft);
+    color: var(--color-ink-soft);
+  }
+
+  /* ---------- coach marks ---------- */
+
+  .coach {
+    position: absolute;
+    z-index: 20;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 4px 2px 12px;
+    border-radius: 8px;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-size: 13px;
+    line-height: 16px;
+    box-shadow: 0 6px 14px rgb(0 0 0 / 0.5);
+  }
+
+  .coach::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    margin-left: -8px;
+    border: 8px solid transparent;
+  }
+
+  .coach[data-arrow='up']::after {
+    bottom: 100%;
+    border-bottom-color: var(--color-ink);
+  }
+
+  .coach[data-arrow='down']::after {
+    top: 100%;
+    border-top-color: var(--color-ink);
+  }
+
+  .coach-ok {
+    flex: none;
+    min-width: 64px;
+    min-height: 44px;
+    margin-left: auto;
+    border: 0;
+    background: transparent;
+    color: var(--color-paper);
+    font-family: var(--font-sign);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* ---------- splash sign ---------- */
+
+  .sign {
+    position: relative;
+    padding: clamp(8px, 2.5vh, 18px) clamp(18px, 6vw, 40px);
+    border-radius: 10px;
+    text-align: center;
+    color: var(--color-ink);
+    background:
+      linear-gradient(
+        100deg,
+        rgb(255 255 255 / 0.35),
+        transparent 30% 70%,
+        rgb(42 33 26 / 0.08)
+      ),
+      var(--color-paper);
+    border: 4px solid var(--color-accent);
+    box-shadow:
+      inset 0 0 0 3px var(--color-paper),
+      inset 0 0 0 5px var(--color-accent),
+      0 3px 0 var(--color-accent-deep),
+      0 12px 18px -6px rgb(42 33 26 / 0.6);
+  }
+
+  .sign-screws {
+    position: absolute;
+    inset: 9px;
+    pointer-events: none;
+    background:
+      radial-gradient(
+          circle,
+          #6a4d0d 0 1px,
+          var(--color-brass) 1.5px 3px,
+          transparent 3.5px
+        )
+        top left / 8px 8px no-repeat,
+      radial-gradient(
+          circle,
+          #6a4d0d 0 1px,
+          var(--color-brass) 1.5px 3px,
+          transparent 3.5px
+        )
+        top right / 8px 8px no-repeat,
+      radial-gradient(
+          circle,
+          #6a4d0d 0 1px,
+          var(--color-brass) 1.5px 3px,
+          transparent 3.5px
+        )
+        bottom left / 8px 8px no-repeat,
+      radial-gradient(
+          circle,
+          #6a4d0d 0 1px,
+          var(--color-brass) 1.5px 3px,
+          transparent 3.5px
+        )
+        bottom right / 8px 8px no-repeat;
+  }
+
+  .sign-title {
+    margin: 0;
+    font-family: var(--font-sign);
+    font-weight: 900;
+    font-size: clamp(30px, min(12vw, 15vh), 68px);
+    line-height: 1;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    text-shadow: 2px 2px 0 rgb(42 33 26 / 0.18);
+  }
+
+  .sign-banner {
+    display: inline-block;
+    margin-top: clamp(3px, 1vh, 8px);
+    padding: 2px 14px 3px;
+    border-radius: 3px;
+    background: var(--color-accent);
+    color: #fff;
+    font-family: var(--font-sign);
+    font-weight: 700;
+    font-size: clamp(13px, min(4.4vw, 5.5vh), 22px);
+    letter-spacing: 0.42em;
+    text-indent: 0.42em;
+  }
+
+  /* ---------- result sheet ---------- */
+
+  .sheet-row {
+    border-top: 1px dashed var(--color-ink-soft);
+  }
+
+  .memo {
+    background: var(--color-accent-wash);
+    border-left: 5px solid var(--color-accent);
+  }
+}
+
+/* ---------- motion (only when the player allows it) ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes pin-in {
+    from {
+      opacity: 0;
+      translate: 0 -14px;
+      scale: 1.06;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+      scale: 1;
+    }
+  }
+
+  @keyframes thunk {
+    0% {
+      opacity: 0;
+      scale: 2.4;
+    }
+    60% {
+      opacity: 1;
+      scale: 0.92;
+    }
+    100% {
+      scale: 1;
+    }
+  }
+
+  @keyframes tick {
+    0% {
+      rotate: -30deg;
+    }
+    55% {
+      rotate: 5deg;
+    }
+    100% {
+      rotate: 0deg;
+    }
+  }
+
+  @keyframes sweep {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  @keyframes bob {
+    50% {
+      translate: 0 -3px;
+    }
+  }
+
+  .anim-pin-in {
+    animation: pin-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  }
+
+  .anim-thunk {
+    animation: thunk 240ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
+  }
+
+  .anim-tick {
+    animation: tick 420ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+
+  .anim-sweep {
+    animation: sweep 2.4s steps(12) infinite;
+  }
+
+  .anim-bob {
+    animation: bob 1.6s ease-in-out infinite;
+  }
+
+  .ticket,
+  .badge,
+  .btn-primary {
+    transition:
+      translate 120ms ease,
+      rotate 120ms ease,
+      box-shadow 120ms ease,
+      background-color 120ms ease;
+  }
+}
