@@ -1,7 +1,9 @@
 import type {
   Assignment,
+  ChemistryHit,
   CommunityStats,
   JobResult,
+  Outcome,
   PlayerState,
   Puzzle,
   Rating,
@@ -12,7 +14,7 @@ import type {
   ShiftWorker,
   SubmitRequest,
   SubmitResponse,
-} from '../../shared/types';
+} from '../../shared/types.ts';
 
 export type ApiResult<T> =
   { ok: true; data: T } | { ok: false; status: number; message: string };
@@ -28,24 +30,23 @@ const isStr = (v: unknown): v is string => typeof v === 'string';
 const isArrayOf = <T>(v: unknown, guard: Guard<T>): v is T[] =>
   Array.isArray(v) && v.every(guard);
 
-const RATINGS: string[] = ['great', 'ok', 'messy', 'disaster', 'missed'];
+const RATINGS: string[] = ['great', 'ok', 'rejected', 'missed'];
 const isRating = (v: unknown): v is Rating => isStr(v) && RATINGS.includes(v);
 
 const isStrArray = (v: unknown): v is string[] => isArrayOf(v, isStr);
 
-// teamMax is the intended crew size only; the client never uses it as a limit.
-const TEAM_MAX: unknown[] = [1, 2, 3];
+const SLOTS: unknown[] = [1, 2, 3];
 
-/** A team is 1 to 5 workers (rule 7); a shift has five workers. */
-const MAX_TEAM = 5;
+/** The most people one send can hold: the team post's three. */
+const MAX_SEND = 3;
 
-const isTeam = (v: unknown, min: number): v is string[] =>
-  isStrArray(v) && v.length >= min && v.length <= MAX_TEAM;
+const isSend = (v: unknown, min: number): v is string[] =>
+  isStrArray(v) && v.length >= min && v.length <= MAX_SEND;
 
 export const isAssignment = (v: unknown): v is Assignment =>
   isRec(v) &&
   isStr(v.jobId) &&
-  isTeam(v.workerIds, 1) &&
+  isSend(v.workerIds, 1) &&
   isNum(v.hour) &&
   Number.isInteger(v.hour);
 
@@ -54,15 +55,19 @@ const isWorker = (v: unknown): v is ShiftWorker =>
   isStr(v.id) &&
   isStr(v.name) &&
   isStr(v.role) &&
+  isStr(v.bio) &&
   isStr(v.status) &&
+  typeof v.regular === 'boolean' &&
   isRec(v.skills) &&
   isNum(v.skills.muscle) &&
   isNum(v.skills.brains) &&
   isNum(v.skills.charm) &&
   isRec(v.quirk) &&
+  isStr(v.quirk.id) &&
   isStr(v.quirk.text) &&
   isStr(v.quirk.tag) &&
-  isNum(v.quirk.mod);
+  isNum(v.quirk.mod) &&
+  isStr(v.quirk.feedback);
 
 const isJob = (v: unknown): v is ShiftJob =>
   isRec(v) &&
@@ -70,13 +75,18 @@ const isJob = (v: unknown): v is ShiftJob =>
   isStr(v.title) &&
   isStr(v.client) &&
   isStr(v.blurb) &&
-  isStr(v.why) &&
+  isStr(v.role) &&
   isStrArray(v.tags) &&
   isRec(v.needs) &&
   Object.values(v.needs).every(isNum) &&
-  TEAM_MAX.includes(v.teamMax) &&
+  SLOTS.includes(v.slots) &&
+  typeof v.team === 'boolean' &&
   isNum(v.duration) &&
   isNum(v.pay) &&
+  isRec(v.lines) &&
+  isStr(v.lines.great) &&
+  isStr(v.lines.ok) &&
+  isStr(v.lines.missed) &&
   isNum(v.arrives) &&
   isNum(v.patience);
 
@@ -86,14 +96,33 @@ const isPuzzle = (v: unknown): v is Puzzle =>
   isNum(v.shiftNumber) &&
   isNum(v.perfectScore) &&
   isArrayOf(v.workers, isWorker) &&
+  isArrayOf(v.walkIns, isWorker) &&
   isArrayOf(v.jobs, isJob);
+
+const isOutcome = (v: unknown): v is Outcome =>
+  isRec(v) &&
+  isStr(v.workerId) &&
+  isRating(v.rating) &&
+  v.rating !== 'missed' &&
+  isNum(v.earned) &&
+  isStr(v.line);
+
+const isChemistryHit = (v: unknown): v is ChemistryHit =>
+  isRec(v) &&
+  isStr(v.ruleId) &&
+  isStrArray(v.workerIds) &&
+  v.workerIds.length === 2 &&
+  isNum(v.bonus) &&
+  isStr(v.line);
 
 const isJobResult = (v: unknown): v is JobResult =>
   isRec(v) &&
   isStr(v.jobId) &&
-  isTeam(v.workerIds, 0) &&
+  isSend(v.workerIds, 0) &&
   (v.hour === null || isNum(v.hour)) &&
-  isRating(v.rating) &&
+  isArrayOf(v.outcomes, isOutcome) &&
+  isNum(v.missedSlots) &&
+  isArrayOf(v.chemistry, isChemistryHit) &&
   isNum(v.earned) &&
   isStr(v.line);
 
@@ -154,7 +183,7 @@ const request = async <T>(
     return {
       ok: false,
       status: 0,
-      message: 'Could not reach the office. Check your connection.',
+      message: 'Could not reach the agency. Check your connection.',
     };
   }
   let body: unknown;
@@ -167,14 +196,14 @@ const request = async <T>(
     const message =
       isRec(body) && isStr(body.message) && body.message !== ''
         ? body.message
-        : `The office did not answer (error ${res.status}).`;
+        : `The agency did not answer (error ${res.status}).`;
     return { ok: false, status: res.status, message };
   }
   if (!guard(body)) {
     return {
       ok: false,
       status: res.status,
-      message: 'The office sent back paperwork we could not read.',
+      message: 'The agency sent back paperwork we could not read.',
     };
   }
   return { ok: true, data: body };

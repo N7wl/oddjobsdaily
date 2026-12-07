@@ -1,11 +1,11 @@
 // Pure helpers for the feedback layer: report cards after "Next hour", the
-// money counter and the pace meter. Nothing here may reveal anything about
-// a job that is still open or a team that is still out (rules 14 and 15).
-import type { Rating } from '../../shared/types';
-import type { ReturnedJob } from './shiftState';
+// money counter and the pace meter. Everything is built from results the
+// engine has already released (resultsUpTo), so nothing here can reveal
+// anything about an open post or an interview that is still running.
+import { maxPayOf } from '../../shared/engine.ts';
+import type { JobResult, Outcome, Rating, ShiftJob } from '../../shared/types.ts';
 
-// Kept here rather than imported from format.ts, so the unit test can load
-// this module on its own under Node.
+// Kept here rather than imported from format.ts, so this module stays small.
 const money = (n: number): string => `$${n}`;
 
 /** Words in a piece of text, for timing how long it takes to read. */
@@ -31,65 +31,217 @@ export const reportCardMs = (title: string, line: string): number =>
     )
   );
 
-/** The colour a result flashes: one per rating, disaster and missed share red. */
-export type Tone = 'great' | 'ok' | 'messy' | 'bad';
+/** The colour a result flashes: rejected and missed share red. */
+export type Tone = 'great' | 'ok' | 'bad';
 
 export const toneFor = (rating: Rating): Tone =>
-  rating === 'great' || rating === 'ok' || rating === 'messy' ? rating : 'bad';
+  rating === 'great' || rating === 'ok' ? rating : 'bad';
+
+export const hired = (rating: Rating): boolean => rating === 'great' || rating === 'ok';
+
+/** A finished post: heard back from, or closed with nobody sent. */
+export type Report = {
+  job: ShiftJob;
+  result: JobResult;
+  /** Hour it was heard back from, or closed. */
+  at: number;
+};
+
+/** The hour a result became known: interview end, or the post's closing hour. */
+export const reportHour = (job: ShiftJob, result: JobResult): number =>
+  result.hour === null ? job.arrives + job.patience : result.hour + job.duration;
+
+/** Engine results paired with their posts, in the order given (puzzle order). */
+export const reportsOf = (jobs: readonly ShiftJob[], results: readonly JobResult[]): Report[] =>
+  results.flatMap((result) => {
+    const job = jobs.find((j) => j.id === result.jobId);
+    return job ? [{ job, result, at: reportHour(job, result) }] : [];
+  });
 
 /**
- * Report cards for the hour that just started: every team that came back
- * at `hour` and every job that left with no team at `hour`. Teams come
- * first, then missed jobs, each in arrival order.
+ * One report card. `earned` and `possible` are what the card adds to the
+ * header's total and to the pace meter when it comes up; over a post's
+ * cards they add up to the post's earned (chemistry included) and to the
+ * most the post could pay.
  */
-export const cardsFor = (reports: ReturnedJob[], hour: number): ReturnedJob[] =>
-  reports
-    .filter((r) => r.backAt === hour)
-    .sort((a, b) => {
-      const missedA = a.result.workerIds.length === 0 ? 1 : 0;
-      const missedB = b.result.workerIds.length === 0 ? 1 : 0;
-      return missedA - missedB || a.job.arrives - b.job.arrives || (a.job.id < b.job.id ? -1 : 1);
-    });
+export type ReportCard = {
+  key: string;
+  job: ShiftJob;
+  result: JobResult;
+  at: number;
+  rating: Rating;
+  earned: number;
+  possible: number;
+  /** The amount on the card and the full fee it is measured against. */
+  shown: number;
+  fee: number;
+  /** The outcome line (hire line, trait feedback or the missed line). */
+  line: string;
+  /** Ids of the applicants this card is about (three on a team card). */
+  workerIds: string[];
+  /** Ids whose hidden trait this card reveals (rejected applicants). */
+  revealedIds: string[];
+  /** Last card of its post: chemistry lines and empty openings go here. */
+  lastOfPost: boolean;
+  /** Ids of walk-ins who take a seat because of this card's hires. */
+  walkInIds: string[];
+} & (
+  | { kind: 'applicant'; outcome: Outcome }
+  | { kind: 'team' }
+  | { kind: 'missed' }
+);
 
-/** Money earned against the full pay of every job that is over. */
+const cardsOfReport = ({ job, result, at }: Report): ReportCard[] => {
+  const possible = maxPayOf(job);
+  if (result.outcomes.length === 0) {
+    return [
+      {
+        kind: 'missed',
+        key: `${job.id}:missed`,
+        job,
+        result,
+        at,
+        rating: 'missed',
+        earned: result.earned,
+        possible,
+        shown: 0,
+        fee: possible,
+        line: result.line,
+        workerIds: [],
+        revealedIds: [],
+        lastOfPost: true,
+        walkInIds: [],
+      },
+    ];
+  }
+  if (job.team) {
+    // One result for all three: the post's earned, never three amounts.
+    const rating = result.outcomes[0]?.rating ?? 'rejected';
+    const shown = result.earned;
+    return [
+      {
+        kind: 'team',
+        key: `${job.id}:team`,
+        job,
+        result,
+        at,
+        rating,
+        earned: result.earned,
+        possible,
+        shown,
+        fee: job.pay,
+        line: result.line,
+        workerIds: result.outcomes.map((o) => o.workerId),
+        revealedIds: hired(rating) ? [] : result.outcomes.map((o) => o.workerId),
+        lastOfPost: true,
+        walkInIds: [],
+      },
+    ];
+  }
+  const lastIndex = result.outcomes.length - 1;
+  const before = result.outcomes.slice(0, lastIndex).reduce((sum, o) => sum + o.earned, 0);
+  return result.outcomes.map((outcome, i): ReportCard => {
+    const last = i === lastIndex;
+    return {
+      kind: 'applicant',
+      key: `${job.id}:${outcome.workerId}`,
+      job,
+      result,
+      at,
+      outcome,
+      rating: outcome.rating,
+      // The last card settles the post: chemistry and unfilled openings.
+      earned: last ? result.earned - before : outcome.earned,
+      possible: last ? possible - job.pay * lastIndex : job.pay,
+      shown: outcome.earned,
+      fee: job.pay,
+      line: outcome.line,
+      workerIds: [outcome.workerId],
+      revealedIds: hired(outcome.rating) ? [] : [outcome.workerId],
+      lastOfPost: last,
+      walkInIds: [],
+    };
+  });
+};
+
+/** How many people a card hired (each hire may bring a walk-in). */
+const hiresOn = (card: ReportCard): number => (hired(card.rating) ? card.workerIds.length : 0);
+
+/**
+ * Report cards for the hour that just started: everything heard back at
+ * `hour` (one card per applicant on a normal post, one for the team post),
+ * then every post that closed at `hour` with nobody sent. Posts keep the
+ * order given (puzzle order). `arrivalIds` are the walk-ins who took a seat
+ * this hour, in queue order; they are handed to the hire cards in turn.
+ */
+export const cardsFor = (
+  reports: readonly Report[],
+  hour: number,
+  arrivalIds: readonly string[]
+): ReportCard[] => {
+  const fresh = reports.filter((r) => r.at === hour);
+  const sent = fresh.filter((r) => r.result.outcomes.length > 0);
+  const missed = fresh.filter((r) => r.result.outcomes.length === 0);
+  const cards = [...sent, ...missed].flatMap(cardsOfReport);
+  const queue = [...arrivalIds];
+  const withWalkIns = cards.map((card) => ({ ...card, walkInIds: queue.splice(0, hiresOn(card)) }));
+  // Anyone left over (should not happen) still gets a mention, on the last hire card.
+  if (queue.length > 0) {
+    for (let i = withWalkIns.length - 1; i >= 0; i--) {
+      const card = withWalkIns[i];
+      if (card !== undefined && hiresOn(card) > 0) {
+        card.walkInIds = [...card.walkInIds, ...queue];
+        break;
+      }
+    }
+  }
+  return withWalkIns;
+};
+
+/** Money earned against the most every finished post could pay. */
 export type Pace = { earned: number; possible: number };
 
 /**
- * Pace over finished jobs only (teams back, jobs that left with no team).
- * Jobs still open and teams still out add nothing, so the meter never
- * hints at what they pay or how they will go.
+ * Pace over finished posts only (heard back, or closed with nobody sent).
+ * Open posts and running interviews add nothing, so the meter never hints
+ * at how they will go.
  */
-export const paceOf = (reports: ReturnedJob[]): Pace =>
+export const paceOf = (reports: readonly Report[]): Pace =>
   reports.reduce(
-    (acc, r) => ({ earned: acc.earned + r.result.earned, possible: acc.possible + r.job.pay }),
+    (acc, r) => ({ earned: acc.earned + r.result.earned, possible: acc.possible + maxPayOf(r.job) }),
     { earned: 0, possible: 0 }
   );
 
 /** What the cards after `index` hold back until each one is shown. */
-export const withheld = (cards: ReturnedJob[], index: number): Pace =>
-  paceOf(cards.slice(index + 1));
+export const withheld = (cards: readonly ReportCard[], index: number): Pace =>
+  cards
+    .slice(index + 1)
+    .reduce((acc, c) => ({ earned: acc.earned + c.earned, possible: acc.possible + c.possible }), {
+      earned: 0,
+      possible: 0,
+    });
 
 export const minusPace = (a: Pace, b: Pace): Pace => ({
   earned: a.earned - b.earned,
   possible: a.possible - b.possible,
 });
 
-/** Share of the bar to fill, 0 to 1. Empty until a job is over. */
+/** Share of the bar to fill, 0 to 1. Empty until a post is finished. */
 export const paceFraction = (p: Pace): number =>
   p.possible > 0 ? Math.max(0, Math.min(1, p.earned / p.possible)) : 0;
 
 /**
- * Whole percent of the pay earned, rounded down so 100% means all of it.
+ * Whole percent of the fees earned, rounded down so 100% means all of it.
  * Integer maths, so 29 of 100 is 29 and not 28.999...
  */
 export const pacePercent = (p: Pace): number =>
   p.possible > 0 ? Math.max(0, Math.min(100, Math.floor((p.earned * 100) / p.possible))) : 0;
 
-const NOTHING_OVER = 'No jobs over yet';
+const NOTHING_OVER = 'No results yet';
 
-/** "37% of the pay so far", or a plain note before any job is over. */
+/** "37% of the fees so far", or a plain note before any post is finished. */
 export const paceLabel = (p: Pace): string =>
-  p.possible > 0 ? `${pacePercent(p)}% of the pay so far` : NOTHING_OVER;
+  p.possible > 0 ? `${pacePercent(p)}% of the fees so far` : NOTHING_OVER;
 
 /** The meter's value text: the exact amounts, then the percent on show. */
 export const paceValueText = (p: Pace): string =>
@@ -97,22 +249,22 @@ export const paceValueText = (p: Pace): string =>
     ? `${money(p.earned)} of ${money(p.possible)} so far, ${pacePercent(p)}%`
     : NOTHING_OVER;
 
-/** "+$30" for a report's pay, "+$0" for nothing. */
-export const plusMoney = (n: number): string => `+${money(n)}`;
+/** "+$30" for a report's pay, "+$0" for nothing, "-$10" for a loss. */
+export const plusMoney = (n: number): string => (n < 0 ? `-${money(-n)}` : `+${money(n)}`);
 
-/** A report card's money: what was earned, and the job's full pay beside it. */
+/** A report card's money: what was earned, and the full fee beside it. */
 export type CardMoney = { earned: string; of: string | null };
 
 /**
- * "+$27" and "of $90". A great result earns the full pay, so it shows just
- * "+$90"; missed and disaster show "+$0" and "of $90".
+ * "+$24" and "of $40". A great result earns the full fee, so it shows just
+ * "+$40"; missed and rejected show "+$0" and "of $40".
  */
-export const cardMoney = (earned: number, pay: number, rating: Rating): CardMoney => ({
+export const cardMoney = (earned: number, fee: number, rating: Rating): CardMoney => ({
   earned: plusMoney(earned),
-  of: rating === 'great' ? null : `of ${money(pay)}`,
+  of: rating === 'great' ? null : `of ${money(fee)}`,
 });
 
-/** The card's money as one line: "+$27 of $90" or "+$90". */
+/** The card's money as one line: "+$24 of $40" or "+$40". */
 export const cardMoneyText = (m: CardMoney): string => (m.of === null ? m.earned : `${m.earned} ${m.of}`);
 
 /** Ease-out cubic, for the count-up. */

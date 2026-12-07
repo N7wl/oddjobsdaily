@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Rating, ShiftJob } from '../../shared/types';
+import { resultsUpTo } from '../../shared/engine.ts';
+import type { Assignment } from '../../shared/types.ts';
 import {
   REPORT_CARD_MAX_MS,
   REPORT_CARD_MIN_MS,
@@ -9,6 +10,7 @@ import {
   cardMoneyText,
   cardsFor,
   countValue,
+  hired,
   minusPace,
   paceFraction,
   paceLabel,
@@ -17,144 +19,161 @@ import {
   paceValueText,
   plusMoney,
   reportCardMs,
+  reportsOf,
   toneFor,
   withheld,
   wordCount,
 } from './feedback.ts';
-import type { ReturnedJob } from './shiftState.ts';
+import { NINE_AM, testPuzzle } from './testShift.ts';
 
-const job = (id: string, arrives: number, pay: number): ShiftJob => ({
-  id,
-  title: `Job ${id}`,
-  client: 'Client',
-  blurb: 'Blurb',
-  why: 'Why',
-  tags: ['food'],
-  needs: { muscle: 3 },
-  teamMax: 1,
-  duration: 1,
-  pay,
-  lines: { great: 'g', ok: 'o', messy: 'm', disaster: 'd', missed: 'x' },
-  arrives,
-  patience: 2,
+const puzzle = testPuzzle();
+const reportsAt = (moves: Assignment[], hour: number) =>
+  reportsOf(puzzle.jobs, resultsUpTo(puzzle, moves, hour));
+
+void test('a report card stays up 1.5 s plus 250 ms a word, within 3.5 s to 8 s', () => {
+  assert.equal(wordCount('  two   words '), 2);
+  assert.equal(reportCardMs('Short', 'Line.'), REPORT_CARD_MIN_MS);
+  assert.equal(reportCardMs('A five word job title', 'And a line of seven more words.'), 1500 + 250 * 12);
+  const long = Array.from({ length: 60 }, () => 'word').join(' ');
+  assert.equal(reportCardMs('Title', long), REPORT_CARD_MAX_MS);
 });
 
-const PCT: Record<Rating, number> = { great: 1, ok: 0.6, messy: 0.3, disaster: 0, missed: 0 };
-
-const report = (id: string, arrives: number, pay: number, rating: Rating, backAt: number): ReturnedJob => ({
-  job: job(id, arrives, pay),
-  result: {
-    jobId: id,
-    workerIds: rating === 'missed' ? [] : ['pip'],
-    hour: rating === 'missed' ? null : arrives,
-    rating,
-    earned: Math.round(pay * PCT[rating]),
-    line: `${id} line`,
-  },
-  backAt,
-});
-
-void test('toneFor gives each rating its flash, disaster and missed share red', () => {
+void test('tones: hired great, hired just, and red for rejected or missed', () => {
   assert.equal(toneFor('great'), 'great');
   assert.equal(toneFor('ok'), 'ok');
-  assert.equal(toneFor('messy'), 'messy');
-  assert.equal(toneFor('disaster'), 'bad');
+  assert.equal(toneFor('rejected'), 'bad');
   assert.equal(toneFor('missed'), 'bad');
+  assert.equal(hired('great'), true);
+  assert.equal(hired('ok'), true);
+  assert.equal(hired('rejected'), false);
+  assert.equal(hired('missed'), false);
 });
 
-void test('cardsFor keeps only the newest hour, teams before missed jobs, in arrival order', () => {
-  const reports = [
-    report('late', 3, 40, 'great', 4),
-    report('gone', 1, 50, 'missed', 4),
-    report('early', 2, 30, 'ok', 4),
-    report('old', 1, 60, 'great', 3),
-  ];
+void test('nothing is reported while interviews run', () => {
+  assert.deepEqual(reportsAt(NINE_AM, 0), []);
+  assert.deepEqual(cardsFor(reportsAt(NINE_AM, 0), 0, []), []);
+});
+
+void test('one card per applicant on a normal post, with walk-ins on the hire cards', () => {
+  const cards = cardsFor(reportsAt(NINE_AM, 1), 1, ['q1', 'q2']);
   assert.deepEqual(
-    cardsFor(reports, 4).map((r) => r.job.id),
-    ['early', 'late', 'gone']
+    cards.map((c) => [c.key, c.kind, c.rating, c.shown, c.fee]),
+    [
+      ['p1:w1', 'applicant', 'great', 40, 40],
+      ['p2:w3', 'applicant', 'great', 30, 30],
+      ['p2:w4', 'applicant', 'rejected', 0, 30],
+    ]
   );
-  assert.deepEqual(cardsFor(reports, 5), []);
+  assert.deepEqual(
+    cards.map((c) => c.walkInIds),
+    [['q1'], ['q2'], []]
+  );
+  // only the rejected applicant's trait is revealed
+  assert.deepEqual(
+    cards.map((c) => c.revealedIds),
+    [[], [], ['w4']]
+  );
+  assert.deepEqual(
+    cards.map((c) => c.lastOfPost),
+    [true, false, true]
+  );
+  assert.equal(cards[2]?.line, 'W4 came back.');
+  assert.ok(cards.every((c) => c.at === 1));
 });
 
-void test('paceOf counts only finished jobs, full pay against earned', () => {
-  const reports = [report('a', 0, 30, 'great', 1), report('b', 0, 100, 'ok', 2), report('c', 1, 80, 'missed', 3)];
-  assert.deepEqual(paceOf(reports), { earned: 90, possible: 210 });
-  assert.deepEqual(paceOf([]), { earned: 0, possible: 0 });
+void test('a post that closed with nobody sent gets a missed card, after the others', () => {
+  const moves: Assignment[] = [...NINE_AM, { jobId: 'p1', workerIds: ['w2'], hour: 1 }];
+  // p1 was sent at 9am already, so the second send is skipped by the engine
+  const cards = cardsFor(reportsAt(moves, 2), 2, []);
+  assert.deepEqual(
+    cards.map((c) => [c.key, c.kind, c.rating]),
+    [['p4:missed', 'missed', 'missed']]
+  );
+  assert.equal(cards[0]?.line, 'Nobody came.');
+  assert.equal(cards[0]?.possible, 50);
+  assert.equal(cards[0]?.earned, 0);
 });
 
-void test('the pace meter starts empty and labels plainly', () => {
-  assert.equal(paceFraction({ earned: 0, possible: 0 }), 0);
-  assert.equal(paceLabel({ earned: 0, possible: 0 }), 'No jobs over yet');
-  assert.equal(paceValueText({ earned: 0, possible: 0 }), 'No jobs over yet');
+void test('the team post is one card with one amount', () => {
+  const moves: Assignment[] = [...NINE_AM, { jobId: 'p3', workerIds: ['w5', 'q1', 'q2'], hour: 1 }];
+  // Code 4 + 4 + 3 = 11 against 9: all hired
+  const cards = cardsFor(reportsAt(moves, 3), 3, ['q3']);
+  assert.equal(cards.length, 1);
+  const card = cards[0];
+  assert.ok(card);
+  assert.equal(card.kind, 'team');
+  assert.equal(card.rating, 'great');
+  assert.equal(card.shown, 100);
+  assert.equal(card.earned, 100);
+  assert.equal(card.possible, 100);
+  assert.deepEqual(card.workerIds, ['w5', 'q1', 'q2']);
+  assert.deepEqual(card.revealedIds, []);
+  assert.deepEqual(card.walkInIds, ['q3']);
+});
+
+void test('a rejected team reveals all three traits and brings nobody', () => {
+  const moves: Assignment[] = [...NINE_AM, { jobId: 'p3', workerIds: ['w2', 'w4', 'q2'], hour: 1 }];
+  // Code 2 + 1 + 3 = 6 against 9: all rejected
+  const card = cardsFor(reportsAt(moves, 3), 3, [])[0];
+  assert.ok(card);
+  assert.equal(card.rating, 'rejected');
+  assert.equal(card.shown, 0);
+  assert.deepEqual(card.revealedIds, ['w2', 'w4', 'q2']);
+  assert.deepEqual(card.walkInIds, []);
+});
+
+void test('the cards of an hour add up to what the posts earned and could pay', () => {
+  const reports = reportsAt(NINE_AM, 1);
+  const cards = cardsFor(reports, 1, ['q1', 'q2']);
+  const total = paceOf(reports);
+  // p1: 40 of 40. p2: 30 of 60 (two openings, one rejection).
+  assert.deepEqual(total, { earned: 70, possible: 100 });
+  assert.deepEqual(withheld(cards, -1), total);
+  assert.deepEqual(withheld(cards, 0), { earned: 30, possible: 60 });
+  assert.deepEqual(withheld(cards, 2), { earned: 0, possible: 0 });
+  assert.deepEqual(minusPace(total, withheld(cards, 0)), { earned: 40, possible: 40 });
+});
+
+void test('an opening left empty counts against the pace on the last card of its post', () => {
+  const moves: Assignment[] = [{ jobId: 'p2', workerIds: ['w3'], hour: 0 }];
+  const cards = cardsFor(reportsAt(moves, 1), 1, ['q1']);
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0]?.earned, 30);
+  assert.equal(cards[0]?.possible, 60);
+  assert.equal(cards[0]?.result.missedSlots, 1);
+});
+
+void test('pace meter: empty until a post is finished, then a rounded-down percent', () => {
+  const none = { earned: 0, possible: 0 };
+  assert.equal(paceFraction(none), 0);
+  assert.equal(pacePercent(none), 0);
+  assert.equal(paceLabel(none), 'No results yet');
+  assert.equal(paceValueText(none), 'No results yet');
+  const some = { earned: 29, possible: 100 };
+  assert.equal(pacePercent(some), 29);
+  assert.equal(paceLabel(some), '29% of the fees so far');
+  assert.equal(paceValueText(some), '$29 of $100 so far, 29%');
+  assert.equal(pacePercent({ earned: 199, possible: 200 }), 99);
   assert.equal(paceFraction({ earned: 50, possible: 200 }), 0.25);
   assert.equal(paceFraction({ earned: 300, possible: 200 }), 1);
 });
 
-void test('the pace label shows a percent, the value text keeps the exact amounts', () => {
-  assert.equal(paceLabel({ earned: 149, possible: 400 }), '37% of the pay so far');
-  assert.equal(paceValueText({ earned: 149, possible: 400 }), '$149 of $400 so far, 37%');
-  assert.equal(paceLabel({ earned: 0, possible: 90 }), '0% of the pay so far');
-  assert.equal(paceLabel({ earned: 90, possible: 90 }), '100% of the pay so far');
-});
-
-void test('pacePercent rounds down, so 100% means every dollar', () => {
-  assert.equal(pacePercent({ earned: 0, possible: 0 }), 0);
-  assert.equal(pacePercent({ earned: 29, possible: 100 }), 29);
-  assert.equal(pacePercent({ earned: 57, possible: 100 }), 57);
-  assert.equal(pacePercent({ earned: 399, possible: 400 }), 99);
-  assert.equal(pacePercent({ earned: 1, possible: 400 }), 0);
-  assert.equal(pacePercent({ earned: 500, possible: 400 }), 100);
-});
-
-void test('cards not shown yet hold back their pay and earnings', () => {
-  const cards = [report('a', 0, 30, 'great', 2), report('b', 1, 60, 'messy', 2), report('c', 1, 40, 'missed', 2)];
-  assert.deepEqual(withheld(cards, 0), { earned: 18, possible: 100 });
-  assert.deepEqual(withheld(cards, 2), { earned: 0, possible: 0 });
-  assert.deepEqual(minusPace({ earned: 90, possible: 210 }, withheld(cards, 0)), { earned: 72, possible: 110 });
-});
-
-void test('report cards show the full pay beside what was earned, except for great', () => {
-  assert.deepEqual(cardMoney(27, 90, 'messy'), { earned: '+$27', of: 'of $90' });
-  assert.equal(cardMoneyText(cardMoney(27, 90, 'messy')), '+$27 of $90');
-  assert.equal(cardMoneyText(cardMoney(54, 90, 'ok')), '+$54 of $90');
-  assert.equal(cardMoneyText(cardMoney(90, 90, 'great')), '+$90');
-  assert.equal(cardMoney(90, 90, 'great').of, null);
-  assert.equal(cardMoneyText(cardMoney(0, 90, 'missed')), '+$0 of $90');
-  assert.equal(cardMoneyText(cardMoney(0, 90, 'disaster')), '+$0 of $90');
-});
-
-void test('wordCount counts words across any spacing', () => {
-  assert.equal(wordCount('Haul the piano'), 3);
-  assert.equal(wordCount('  two   words\n'), 2);
-  assert.equal(wordCount(''), 0);
-});
-
-void test('reportCardMs is 1.5 s plus 250 ms a word, from 3.5 s to 8 s', () => {
-  // 3 + 6 words: 1500 + 9 * 250 = 3750.
-  assert.equal(reportCardMs('Haul the piano', 'It went up the stairs fine.'), 3750);
-  // Short text is held for the minimum.
-  assert.equal(reportCardMs('Dog walk', 'Done.'), REPORT_CARD_MIN_MS);
-  assert.equal(REPORT_CARD_MIN_MS, 3500);
-  // 8 words exactly reaches the minimum: 1500 + 8 * 250 = 3500.
-  assert.equal(reportCardMs('one two three', 'four five six seven eight'), 3500);
-  // 26 words reaches the maximum exactly; more is capped.
-  const many = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
-  assert.equal(reportCardMs(many(4), many(22)), 8000);
-  assert.equal(reportCardMs(many(10), many(60)), REPORT_CARD_MAX_MS);
-  assert.equal(REPORT_CARD_MAX_MS, 8000);
-});
-
-void test('plusMoney always signs the amount', () => {
+void test('card money: the full fee shows alone, anything less shows what it was out of', () => {
   assert.equal(plusMoney(30), '+$30');
   assert.equal(plusMoney(0), '+$0');
+  assert.equal(plusMoney(-10), '-$10');
+  assert.deepEqual(cardMoney(40, 40, 'great'), { earned: '+$40', of: null });
+  assert.deepEqual(cardMoney(24, 40, 'ok'), { earned: '+$24', of: 'of $40' });
+  assert.equal(cardMoneyText(cardMoney(0, 40, 'rejected')), '+$0 of $40');
+  assert.equal(cardMoneyText(cardMoney(0, 60, 'missed')), '+$0 of $60');
+  assert.equal(cardMoneyText(cardMoney(40, 40, 'great')), '+$40');
 });
 
-void test('countValue eases from start to end in whole dollars', () => {
-  assert.equal(countValue(0, 120, 0), 0);
-  assert.equal(countValue(0, 120, 1), 120);
-  assert.equal(countValue(0, 120, 2), 120);
-  const mid = countValue(0, 120, 0.5);
-  assert.ok(mid > 60 && mid < 120, `ease-out passes halfway early, got ${mid}`);
-  assert.equal(Number.isInteger(countValue(10, 47, 0.37)), true);
-  assert.equal(countValue(50, 50, 0.4), 50);
+void test('the count-up eases out and lands exactly on the target', () => {
+  assert.equal(countValue(0, 90, 0), 0);
+  assert.equal(countValue(0, 90, 1), 90);
+  assert.equal(countValue(0, 90, 2), 90);
+  assert.equal(countValue(40, 40, 0.5), 40);
+  const mid = countValue(0, 100, 0.5);
+  assert.ok(mid > 50 && mid < 100, 'past half way at half time');
 });

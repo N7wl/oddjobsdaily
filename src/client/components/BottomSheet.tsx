@@ -2,7 +2,6 @@ import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -13,18 +12,18 @@ type BottomSheetProps = {
   /** Heading row, also the place to grab the sheet and swipe it down. */
   header: ReactNode;
   children: ReactNode;
+  /** A row pinned under the scrolling body (the Send row). */
+  footer?: ReactNode;
   /** Tallest the sheet may get, as a share of the screen. */
   maxShare?: number;
   onClose: () => void;
-  /** Reports the sheet's height, so the map can keep a slip in view. */
-  onHeight?: (px: number) => void;
 };
 
 const CLOSE_DRAG = 70;
 
 /**
  * A paper sheet that slides up over the lower part of the play screen.
- * The map stays visible above it. Closes on a tap outside, a swipe down on
+ * The top of the board stays visible above it. Closes on a tap outside, a swipe down on
  * its header, the close button or Escape. Only one is ever open: PlayScreen
  * holds a single `sheet` value.
  */
@@ -32,11 +31,10 @@ export const BottomSheet = ({
   title,
   header,
   children,
+  footer,
   maxShare = 0.62,
   onClose,
-  onHeight,
 }: BottomSheetProps) => {
-  const sheetRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ id: number; y: number } | null>(null);
   const [dy, setDy] = useState(0);
@@ -58,16 +56,6 @@ export const BottomSheet = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-
-  useLayoutEffect(() => {
-    const el = sheetRef.current;
-    if (!el || !onHeight) return;
-    const report = () => onHeight(el.getBoundingClientRect().height);
-    report();
-    const ro = new ResizeObserver(report);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [onHeight]);
 
   const down = (e: ReactPointerEvent) => {
     if (e.button !== 0) return;
@@ -95,7 +83,6 @@ export const BottomSheet = ({
         onClick={onClose}
       />
       <section
-        ref={sheetRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -130,6 +117,7 @@ export const BottomSheet = ({
         <div className="sheet-body min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {children}
         </div>
+        {footer !== undefined && <div className="sheet-foot shrink-0">{footer}</div>}
       </section>
     </div>
   );

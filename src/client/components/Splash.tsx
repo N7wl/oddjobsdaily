@@ -1,5 +1,6 @@
 import { navigateTo, requestExpandedMode } from '@devvit/web/client';
 import { useEffect, useState } from 'react';
+import { GAME_NAME } from '../../shared/config';
 import type { ShiftResult } from '../../shared/types';
 import { getShift } from '../lib/api';
 import { shortDay } from '../lib/format';
@@ -41,22 +42,23 @@ export const Splash = () => {
   const archive = info?.archive ?? null;
   const shiftLabel = (): string => {
     if (!info) return "Today's shift";
-    if (archive) return `Archive shift #${info.shiftNumber} · ${shortDay(archive.day)}`;
+    if (archive) return `Archive #${info.shiftNumber} · ${shortDay(archive.day)}`;
     return `Shift #${info.shiftNumber}`;
   };
 
   return (
-    <main className="screen cork flex flex-col items-center justify-center gap-[clamp(8px,3.5vh,22px)] overflow-hidden p-3">
+    <main className="screen office flex flex-col items-center justify-center gap-[clamp(8px,3.5vh,22px)] overflow-hidden p-3">
       <div className="sign">
         <span className="sign-screws" aria-hidden="true" />
-        <h1 className="sign-title">ODD JOBS</h1>
-        <span className="sign-banner">DAILY</span>
+        <h1 className="sign-title">{GAME_NAME.toUpperCase()}</h1>
+        <span className="sign-banner" aria-live="polite">
+          {shiftLabel()}
+        </span>
       </div>
 
       <div className="paper w-full max-w-[420px] rounded-[3px] px-3 py-2 text-center">
-        <p className="label m-0 text-ink-soft" aria-live="polite">
-          {shiftLabel()}
-          {result ? ' · clocked out' : archive ? '' : ' · 9am to 5pm'}
+        <p className="label m-0 text-ink-soft">
+          {result ? 'Shift done' : archive ? 'An earlier shift' : '9am to 5pm · same shift for everyone'}
         </p>
         {result ? (
           <p className="m-0 mt-1 flex items-center justify-center gap-3">
@@ -70,8 +72,7 @@ export const Splash = () => {
           </p>
         ) : (
           <p className="m-0 mt-1 text-[clamp(12px,3.6vw,15px)] leading-[1.35]">
-            Five workers, a dozen odd jobs. Read each job, send who fits, see
-            how it went. Same shift for everyone.
+            Read the CVs. Send the right people to the right interviews.
           </p>
         )}
       </div>
@@ -81,7 +82,7 @@ export const Splash = () => {
         className="btn-primary min-w-[200px]"
         onClick={(e) => requestExpandedMode(e.nativeEvent, 'game')}
       >
-        {result ? 'View results' : archive ? 'Play this shift' : 'Start shift'}
+        {result ? 'View report' : archive ? 'Play this shift' : 'Start shift'}
       </button>
       {archive?.todayPostUrl && (
         <button
