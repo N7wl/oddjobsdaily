@@ -5,8 +5,9 @@
 // Run from the repo root:
 //   npx vite --config src/client/dev/vite.config.ts
 // then open http://localhost:5199/dev/preview.html?scene=map
-// Scenes: map, tips, tips2, tips3, sheet, sheetlow, mid, reports, worker,
-// result.
+// Scenes: map, tips, tips2, tips3, sheet, sheetlow, mid, sent, reports,
+// report, reportbad, pace, worker, archive, result, resultfew,
+// resultarchive.
 import tailwind from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';

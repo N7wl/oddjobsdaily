@@ -2,14 +2,16 @@ import { showToast } from '@devvit/web/client';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { canAssign, workerFreeAt } from '../../shared/engine';
 import type { Assignment, Puzzle } from '../../shared/types';
-import { hourLabel, money } from '../lib/format';
+import { useCountUp, useReducedMotion } from '../hooks/useMotion';
+import { REPORT_CARD_MS, cardsFor, minusPace, paceOf, plusMoney, toneFor, withheld } from '../lib/feedback';
+import { hourLabel } from '../lib/format';
 import { type MapItem, mapItems } from '../lib/mapLayout';
 import {
   CLOSING_HOUR,
   LAST_HOUR,
+  type ReturnedJob,
   type SavedProgress,
   draftAssignment,
-  earnedSoFar,
   initialPlayState,
   isFree,
   makePlayReducer,
@@ -19,10 +21,12 @@ import {
 } from '../lib/shiftState';
 import { coachSeen, markCoachSeen, saveProgress } from '../lib/storage';
 import { COACH_STEPS, CoachMark } from './CoachMarks';
+import { EarnChip, EarnedCounter, PaceMeter } from './Earnings';
 import { JobSheet } from './JobSheet';
 import { PunchClock } from './PunchClock';
+import { ReportCards } from './ReportCards';
 import { ReportsSheet } from './ReportsSheet';
-import { TownMap } from './TownMap';
+import { type Recall, TownMap } from './TownMap';
 import { WorkerBadge } from './WorkerBadge';
 import { WorkerSheet } from './WorkerSheet';
 
@@ -41,12 +45,24 @@ export type Sheet =
   | { kind: 'worker'; workerId: string }
   | { kind: 'reports'; focusJobId: string | null };
 
+/** This hour's report cards and the one on show. */
+type Cards = { hour: number; list: ReturnedJob[]; index: number };
+
+/** How long the EARNED total takes to count up to a new report. */
+const COUNT_MS = 600;
+/** How long a called-back team's string takes to wind back (see CSS). */
+const RECALL_MS = 420;
+
 export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: PlayScreenProps) => {
   const reducer = useMemo(() => makePlayReducer(puzzle), [puzzle]);
   const [state, dispatch] = useReducer(reducer, saved, initialPlayState);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [coach, setCoach] = useState<number | null>(() => (coachSeen() ? null : 0));
   const { hour, assignments, selectedJobId, draftWorkerIds, armed } = state;
+  const reduced = useReducedMotion();
+  const [cards, setCards] = useState<Cards | null>(null);
+  const [recall, setRecall] = useState<Recall | null>(null);
+  const counterRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     saveProgress(puzzle.day, { hour, assignments });
@@ -62,8 +78,33 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: Pla
   );
   const atRisk = unstaffedExpiring(puzzle, hour, assignments).length;
   const lastHour = hour >= LAST_HOUR;
-  const earned = earnedSoFar(returned);
   const backThisHour = returned.filter((r) => r.backAt === hour).length;
+
+  // Each report's money joins the total when its card comes up, so the
+  // counter and the pace meter move with the cards.
+  const card = cards?.list[cards.index] ?? null;
+  const pace = minusPace(
+    paceOf(reports),
+    cards ? withheld(cards.list, cards.index) : { earned: 0, possible: 0 }
+  );
+  const shownEarned = useCountUp(pace.earned, COUNT_MS, !reduced);
+  const flash = card ? toneFor(card.result.rating) : null;
+
+  // Cards move on by themselves after a while; a tap moves them on sooner.
+  const nextCard = useCallback(() => {
+    setCards((c) => (c && c.index + 1 < c.list.length ? { ...c, index: c.index + 1 } : null));
+  }, []);
+  useEffect(() => {
+    if (cards === null) return;
+    const id = window.setTimeout(nextCard, REPORT_CARD_MS);
+    return () => window.clearTimeout(id);
+  }, [cards, nextCard]);
+
+  useEffect(() => {
+    if (recall === null) return;
+    const id = window.setTimeout(() => setRecall(null), RECALL_MS + 60);
+    return () => window.clearTimeout(id);
+  }, [recall]);
 
   // The map slides up to keep the picked slip above the sheet.
   const mainRef = useRef<HTMLElement>(null);
@@ -141,7 +182,9 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: Pla
 
   const callBack = (jobId: string) => {
     if (submitting) return;
+    const team = assignments.find((a) => a.jobId === jobId)?.workerIds ?? [];
     dispatch({ type: 'undoJob', jobId });
+    if (!reduced && team.length > 0) setRecall({ jobId, workerIds: team });
     closeSheet();
   };
 
@@ -152,8 +195,16 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: Pla
       return;
     }
     stepCoach(3);
-    if (lastHour) onFinish(assignments);
-    else dispatch({ type: 'nextHour' });
+    if (lastHour) {
+      setCards(null);
+      onFinish(assignments);
+      return;
+    }
+    // Report cards for whatever finishes as the clock moves on.
+    const next = hour + 1;
+    const fresh = cardsFor(reportJobs(puzzle, next, assignments), next);
+    dispatch({ type: 'nextHour' });
+    setCards(fresh.length > 0 ? { hour: next, list: fresh, index: 0 } : null);
   };
 
   const nextLabel = submitting
@@ -176,22 +227,20 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: Pla
       <main ref={mainRef} className="relative mx-auto flex h-full w-full max-w-[640px] flex-col">
         <header className="clock-housing on-dark relative z-10 flex h-[48px] shrink-0 items-center gap-[6px] pr-0 pl-2">
           <PunchClock hour={hour} archive={archive} />
-          <p className="m-0 ml-auto shrink-0 text-right" aria-live="polite">
-            {/* Re-keyed so the total thunks when a team brings pay back. */}
-            <span
-              key={earned}
-              className={`block text-[17px] leading-[20px] font-bold ${freshReports ? 'anim-thunk' : ''}`}
-            >
-              {money(earned)}
-            </span>
-            <span className="label block">earned</span>
-          </p>
+          <EarnedCounter
+            shown={shownEarned}
+            target={pace.earned}
+            flash={reduced ? null : flash}
+            flashKey={cards && card ? `${cards.hour}-${card.job.id}` : 'idle'}
+            counterRef={counterRef}
+          />
           <button
             type="button"
             className="reports-tab"
             aria-label={`Reports: ${reportCount} finished ${reportCount === 1 ? 'job' : 'jobs'}`}
             data-fresh={freshReports}
             onClick={() => {
+              setCards(null);
               dispatch({ type: 'closeJob' });
               setSheet({ kind: 'reports', focusJobId: null });
             }}
@@ -206,6 +255,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: Pla
             className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full border-0 bg-transparent"
             aria-label="Show the how-to-play tips"
             onClick={() => {
+              setCards(null);
               closeSheet();
               setCoach(0);
             }}
@@ -215,6 +265,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: Pla
             </span>
           </button>
         </header>
+        <PaceMeter pace={pace} />
 
         <div ref={mapRef} className="relative flex min-h-0 flex-1 flex-col">
           <TownMap
@@ -225,8 +276,19 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: Pla
             selectedJobId={sheet?.kind === 'job' ? sheet.jobId : null}
             expiredCount={state.expiredCount}
             visibleHeight={visibleHeight}
+            spotlight={card && sheet === null ? { jobId: card.job.id, tone: toneFor(card.result.rating) } : null}
+            recall={recall}
             onTapSlip={tapSlip}
           />
+          {cards && sheet === null && (
+            <ReportCards
+              cards={cards.list}
+              index={cards.index}
+              workers={puzzle.workers}
+              onNext={nextCard}
+              onSkip={() => setCards(null)}
+            />
+          )}
           {coach === 0 && sheet === null && (
             <CoachMark step={0} placement="map" onDismiss={() => stepCoach(0)} />
           )}
@@ -243,6 +305,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: Pla
                   awayUntil={until > hour ? until : null}
                   onTap={() => {
                     if (submitting) return;
+                    setCards(null);
                     dispatch({ type: 'closeJob' });
                     setSheet({ kind: 'worker', workerId: w.id });
                   }}
@@ -312,6 +375,21 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: Pla
             onClose={closeSheet}
           />
         )}
+
+        {cards && card && !reduced && (
+          <EarnChip
+            key={`${cards.hour}-${card.job.id}`}
+            jobId={card.job.id}
+            amount={card.result.earned}
+            tone={toneFor(card.result.rating)}
+            counterRef={counterRef}
+          />
+        )}
+        <p className="sr-only" aria-live="polite">
+          {card
+            ? `Report: ${card.job.title}, ${card.result.rating}, ${plusMoney(card.result.earned)}. ${card.result.line}`
+            : ''}
+        </p>
 
         {submitting && (
           <div

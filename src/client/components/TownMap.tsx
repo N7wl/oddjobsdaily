@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { JobResult, ShiftWorker } from '../../shared/types';
+import type { Tone } from '../lib/feedback';
 import { hourLabel } from '../lib/format';
 import {
   AGENCY,
@@ -29,10 +30,19 @@ type TownMapProps = {
    * stays in view.
    */
   visibleHeight: number | null;
+  /** The job whose report card is up, and how it went. */
+  spotlight: { jobId: string; tone: Tone } | null;
+  /** A team just called back: the string winds back and they pop off. */
+  recall: Recall | null;
   onTapSlip: (item: MapItem) => void;
 };
 
+/** A team being recalled, drawn while the string winds back. */
+export type Recall = { jobId: string; workerIds: string[] };
+
 type Size = { w: number; h: number };
+
+const NOBODY: ShiftWorker[] = [];
 
 const teamOf = (workers: ShiftWorker[], ids: string[]): ShiftWorker[] =>
   ids.flatMap((id) => workers.filter((w) => w.id === id));
@@ -65,6 +75,8 @@ export const TownMap = ({
   selectedJobId,
   expiredCount,
   visibleHeight,
+  spotlight,
+  recall,
   onTapSlip,
 }: TownMapProps) => {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -109,6 +121,11 @@ export const TownMap = ({
     .sort((a, b) => a.at.landmark - b.at.landmark || a.at.spot - b.at.spot);
   const previews = items.filter((i) => i.state === 'preview');
   const strung = slips.filter((i) => i.state === 'sent' || i.state === 'out');
+  // A recalled job is open again; its string winds back to the agency.
+  const recalled =
+    recall === null
+      ? null
+      : (slips.find((i) => i.job.id === recall.jobId && i.state === 'open') ?? null);
 
   const focus = slips.find((i) => i.job.id === selectedJobId) ?? null;
   let shift = 0;
@@ -162,7 +179,15 @@ export const TownMap = ({
                     />
                   );
                 })}
-                {strung.length > 0 && (
+                {recalled && (
+                  <path
+                    key={`recall-${recalled.job.id}`}
+                    d={stringPath(agencyPin, [px(recalled)[0], px(recalled)[1] - 24 * scale])}
+                    className="red-string anim-unstring"
+                    pathLength={1}
+                  />
+                )}
+                {(strung.length > 0 || recalled) && (
                   <circle cx={agencyPin[0]} cy={agencyPin[1]} r={3.2} className="string-pin" />
                 )}
               </svg>
@@ -183,6 +208,12 @@ export const TownMap = ({
                     team={teamOf(workers, item.assignment?.workerIds ?? [])}
                     result={result}
                     selected={item.job.id === selectedJobId}
+                    spotlight={spotlight?.jobId === item.job.id ? spotlight.tone : null}
+                    leaving={
+                      recalled?.job.id === item.job.id && recall
+                        ? teamOf(workers, recall.workerIds)
+                        : NOBODY
+                    }
                     onTap={() => onTapSlip(item)}
                   />
                 );
@@ -206,7 +237,8 @@ export const TownMap = ({
           ? `${expiredCount} ${expiredCount === 1 ? 'job' : 'jobs'} left with no team.`
           : ''}
       </p>
-      {noteHiddenAt !== hour && expiredCount > 0 && (
+      {/* the report cards cover missed jobs while they are up */}
+      {noteHiddenAt !== hour && expiredCount > 0 && spotlight === null && (
         <p className="map-note anim-drop" aria-hidden="true">
           {expiredCount} {expiredCount === 1 ? 'job' : 'jobs'} left with no team
         </p>

@@ -6,6 +6,8 @@ import '../index.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { canAssign, generatePuzzle, scoreShift } from '../../shared/engine';
+import { cardsFor } from '../lib/feedback';
+import { reportJobs } from '../lib/shiftState';
 import type { Assignment, CommunityStats, Puzzle } from '../../shared/types';
 import { PlayScreen } from '../components/PlayScreen';
 import { ResultScreen } from '../components/ResultScreen';
@@ -54,6 +56,14 @@ if (params.has('still')) {
   const style = document.createElement('style');
   style.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}';
   document.head.append(style);
+  // Also report reduced motion, so JS-driven motion (the count-ups, the
+  // flying "+$30") shows its final state too: headless Chrome runs only one
+  // animation frame under a virtual time budget.
+  const realMatch = window.matchMedia.bind(window);
+  window.matchMedia = (query: string): MediaQueryList => {
+    if (!query.includes('prefers-reduced-motion')) return realMatch(query);
+    return realMatch(/:\s*reduce\b/.test(query) ? 'all' : 'not all');
+  };
 }
 
 try {
@@ -71,6 +81,39 @@ const click = (selector: string, delay: number, lowest = false) =>
       : all[0];
     if (el instanceof HTMLElement) el.click();
   }, delay);
+
+/** Presses "Next hour", and again if the first press only armed it. */
+const pressNext = (delay: number) => {
+  click('footer .btn-primary', delay);
+  window.setTimeout(() => {
+    const btn = document.querySelector('footer .btn-primary');
+    if (btn instanceof HTMLElement && btn.dataset.armed === 'true') btn.click();
+  }, delay + 80);
+};
+
+/**
+ * The hour whose "Next hour" brings back the most reports, preferring one
+ * with a bad result among them, so the report card scenes have variety.
+ */
+const reportHour = (): number =>
+  [1, 2, 3, 4, 5, 6]
+    .map((h) => {
+      const cards = cardsFor(reportJobs(puzzle, h + 1, playUpTo(h)), h + 1);
+      const bad = cards.some((c) => c.result.rating === 'disaster' || c.result.rating === 'missed');
+      const teams = cards.filter((c) => c.result.workerIds.length > 0).length;
+      return { h, score: cards.length * 2 + (bad ? 3 : 0) + (teams > 0 ? 2 : 0) };
+    })
+    .sort((a, b) => b.score - a.score)[0]?.h ?? 3;
+
+/** How many cards come before the first bad one in the report scene. */
+const firstBadCard = (): number => {
+  const h = reportHour();
+  const cards = cardsFor(reportJobs(puzzle, h + 1, playUpTo(h)), h + 1);
+  return Math.max(
+    0,
+    cards.findIndex((c) => c.result.rating === 'disaster' || c.result.rating === 'missed')
+  );
+};
 
 /** The play screen at `hour`, with moves made up to hour `upTo`. */
 const play = (hour: number, upTo = hour - 1, archive = false) => {
@@ -149,6 +192,19 @@ const view = () => {
     case 'reports':
       click('.reports-tab', 150);
       return play(5);
+    case 'report':
+      // The report moment: "Next hour" brings teams back.
+      pressNext(150);
+      return play(reportHour(), reportHour());
+    case 'reportbad': {
+      // The same hour, moved on to its first disaster or missed job.
+      pressNext(150);
+      const skips = firstBadCard();
+      for (let i = 0; i < skips; i++) click('.report-layer', 400 + i * 150);
+      return play(reportHour(), reportHour());
+    }
+    case 'pace':
+      return play(5, 4);
     case 'worker':
       click('.badge', 150);
       return play(3);
@@ -172,6 +228,7 @@ const view = () => {
             },
             community: community(scene === 'resultfew' ? 3 : 132),
             local: false,
+            fresh: true,
           }}
           archive={
             scene === 'resultarchive'

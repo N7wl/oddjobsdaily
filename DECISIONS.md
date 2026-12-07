@@ -417,3 +417,86 @@ Branch `seven-fixes`, merged into `main` with `--no-ff`.
 - New in `docs/screens/`: `archive-*`, `result-archive-*`, `result-few-players-360x640`,
   `tips-360x640`. All the others were re-shot (the new deal gives the preview's mock day
   different jobs). Preview scenes added: `archive`, `resultarchive`, `resultfew`.
+
+## v6: feedback pass (2026-12-07)
+
+Branch `feedback`, merged into `main` with `--no-ff`. Client only: the engine, server, content
+and rules are untouched. Pure helpers live in `src/client/lib/feedback.ts`
+(tested in `feedback.test.ts`); motion hooks in `src/client/hooks/useMotion.ts`.
+
+### 1. Report cards
+
+- Cards are built when "Next hour" is pressed, from `reportJobs` at the new hour, keeping only
+  jobs whose `backAt` is that hour (teams back and jobs that just left with no team). So only
+  the newest hour shows. A reload mid-hour shows no cards; the Reports sheet still has them all.
+- Order: teams first, then missed jobs, each in arrival order.
+- A card sits in a layer over the map only. The worker tray and "Next hour" stay live, so the
+  cards never block more than the map. A tap anywhere on the map, or "Next report", moves on;
+  each card also moves on by itself after 2.5 s (`REPORT_CARD_MS`). "Skip" drops the rest.
+  On the last card the button reads "Done" and Skip is hidden, since both would do the same.
+- Opening the Reports tab, a worker or the tips, or pressing "Next hour" again, drops the cards.
+  A new "Next hour" replaces them with that hour's cards.
+- The card holds the big rating stamp (slams down in 380 ms), money ("+$30" / "+$0"), title,
+  outcome line and the team. Its top edge takes the rating colour.
+- The card's slip is lifted above the layer's scrim (and lets taps fall through to it), and the
+  card sits in whichever half of the map the slip is not in, so the stamped slip stays in sight.
+- The "N jobs left with no team" map note is hidden while cards are up: the missed jobs have
+  cards of their own.
+- Screen readers hear each card through one polite live region.
+
+### 2. Money counter
+
+- The counter and the pace meter move with the cards: a card's money joins the total when its
+  card comes up (`withheld` holds back the cards not shown yet). The total counts up over
+  600 ms (`useCountUp`, requestAnimationFrame, ease-out). A screen reader hears the target,
+  never the counting frames.
+- A "+$30" chip rises from the stamped slip to the counter (520 ms). A missed job has no slip
+  any more, so its chip rises from the card's money and the card shakes instead of the slip.
+- When the chip lands the counter flashes: great green, ok amber, messy orange, disaster or
+  missed red (with "+$0"). A disaster also shakes its slip.
+
+### 3. Pace meter
+
+- A thin strip under the header: a brass bar and "$74 of $210 so far". It counts only jobs
+  that are over (team back, or left with no team): earned against their full pay. Open jobs
+  and teams still out add nothing, so it hints at nothing. Before any job is over the bar is
+  empty and the label reads "No jobs over yet".
+- It is a strip of its own (18 px) rather than inside the 48 px header, which had no room for
+  the label at 360 px wide. The map gives up those 18 px.
+- `role="meter"` with the label as its value text.
+
+### 4. Send and call back
+
+- Send already drew the red string from the agency (420 ms). The team's portraits now pop onto
+  the slip as it arrives (220 ms each, 60 ms apart).
+- Call back keeps a short-lived ghost (`Recall` in `TownMap`): the string winds back to the
+  agency (420 ms) and the portraits pop off the slip's foot. The job is open again at once;
+  the ghost is only drawn.
+
+### 5. End of shift
+
+- After a fresh clock-out (`ResultView.fresh`, set by a submit, not by reopening a finished
+  post), the score counts up from $0 over 900 ms. Then the filled stars stamp into their empty
+  slots 160 ms apart, then everything else fades in (300 ms). A tap or key press anywhere
+  skips to the end, so it never holds up input. Reopening a post shows the final screen, with
+  the old star thunk.
+
+### 6. Motion rules
+
+- Every CSS animation sits inside `prefers-reduced-motion: no-preference` and is under 600 ms
+  (longest: rise 520 ms + 80 ms delay). The count-ups (600 and 900 ms) are the stated exception.
+- With reduced motion: no chip, no flash, no ghost, no intro; the counters show their final
+  value at once. The cards still appear and move on (they are content, not motion), without
+  the drop or the slam. No sound anywhere.
+
+### Preview and screens
+
+- New preview scenes: `report` (the report moment after "Next hour"), `reportbad` (moved on to
+  the first missed or disaster card) and `pace`.
+- `&still` now also makes `matchMedia` report reduced motion. Headless Chrome runs only one
+  animation frame under `--virtual-time-budget`, so the JS count-ups would otherwise be caught
+  at their first frame. The real-time motion was checked in a normal Chrome tab instead.
+- New in `docs/screens/`: `report-card-*`, `report-card-missed-360x640`, `pace-meter-*`.
+  All play screens and the result screens were re-shot for the pace strip.
+- Untracked sound files in `docs/sound-takes/` and `src/client/assets/` were left out of this
+  commit: they are not part of this pass.
