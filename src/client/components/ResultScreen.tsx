@@ -1,16 +1,24 @@
 import { navigateTo, showToast } from '@devvit/web/client';
 import { type CSSProperties, useEffect, useState } from 'react';
-import { teamKey, teamLabel, teamSkills } from '../../shared/engine';
-import type {
-  CommunityStats,
-  JobResult,
-  Puzzle,
-  Skill,
-} from '../../shared/types';
+import { CHEMISTRY_ENABLED, GAME_NAME, ROLE_LABELS, TAG_LABELS } from '../../shared/config';
+import { allApplicants, effectiveSkills, teamKey, teamLabel } from '../../shared/engine';
+import type { CommunityStats, JobResult, Outcome, Puzzle, ShiftJob, ShiftWorker, Skill } from '../../shared/types';
 import { useCountUp, useReducedMotion } from '../hooks/useMotion';
 import type { Archive, ResultView } from '../hooks/useShift';
 import { postShare } from '../lib/api';
-import { MIN_PLAYERS_FOR_PICKS, hourLabel, money, percentOf, shortDay } from '../lib/format';
+import { cardMoney, cardMoneyText, hired } from '../lib/feedback';
+import {
+  MIN_PLAYERS_FOR_PICKS,
+  chemistryText,
+  hourLabel,
+  lengthLabel,
+  money,
+  payLabel,
+  percentOf,
+  shortDay,
+  slotsLabel,
+  traitEffect,
+} from '../lib/format';
 import { NeedBars } from './NeedBars';
 import { RatingStamp } from './RatingStamp';
 import { STAR_GAP_MS, Stars } from './Stars';
@@ -27,7 +35,7 @@ type ResultScreenProps = {
 
 type ShareState = 'idle' | 'pending' | 'done';
 
-// The clock-out intro: the score counts up from $0, the stars stamp in one
+// The closing intro: the score counts up from $0, the stars stamp in one
 // by one, then everything else fades in. A tap anywhere skips to the end.
 const SCORE_COUNT_MS = 900;
 const STAMP_MS = 240;
@@ -37,55 +45,99 @@ const FADE_MS = 300;
 const restAt = (stars: number): number =>
   SCORE_COUNT_MS + Math.max(0, stars - 1) * STAR_GAP_MS + (stars > 0 ? STAMP_MS : 0);
 
-const pickLine = (
-  community: CommunityStats | null,
-  job: JobResult
-): string | null => {
+const pickLine = (community: CommunityStats | null, job: JobResult): string | null => {
   // Below a handful of players a percentage says more about chance than the crowd.
   if (!community || community.players < MIN_PLAYERS_FOR_PICKS) return null;
   const missed = job.workerIds.length === 0;
   const key = missed ? 'missed' : teamKey(job.workerIds);
   const count = community.picks[job.jobId]?.[key] ?? 0;
   const pct = Math.min(100, percentOf(count, community.players));
-  return missed ? `${pct}% also missed it` : `${pct}% sent the same team`;
+  return missed ? `${pct}% also sent nobody` : `${pct}% sent the same people`;
 };
 
-const jobsCount = (n: number): string => (n === 1 ? '1 job' : `${n} jobs`);
+const timesCount = (n: number): string => (n === 1 ? 'once' : `${n} times`);
 
 /**
- * Rule 8 team skill of the team that was sent (zeros when missed), from the
- * engine. null when the result names a job or worker this puzzle lacks.
+ * What these applicants really had on this post, trait and status included
+ * (engine effectiveSkills). null when the result names a post or applicant
+ * this puzzle lacks.
  */
-const teamHad = (
-  puzzle: Puzzle,
-  jr: JobResult
-): Record<Skill, number> | null => {
+const reallyHad = (puzzle: Puzzle, workerIds: string[], jobId: string): Record<Skill, number> | null => {
   try {
-    return teamSkills(puzzle, jr.workerIds, jr.jobId);
+    return effectiveSkills(puzzle, workerIds, jobId);
   } catch {
     return null;
   }
 };
 
+type TraitLineProps = { worker: ShiftWorker; job: ShiftJob; named: boolean };
+
+/** An applicant's trait, and whether it counted on this post. */
+const TraitLine = ({ worker, job, named }: TraitLineProps) => {
+  const counted = job.tags.includes(worker.quirk.tag);
+  return (
+    <p className="trait-line m-0 mt-[6px]" data-counted={counted}>
+      {named ? `${worker.name}: ` : 'Trait: '}
+      <strong>{worker.quirk.text}</strong> ({traitEffect(worker.quirk.tag, worker.quirk.mod)}).{' '}
+      {counted ? 'Counted here.' : 'Did not count here.'}
+    </p>
+  );
+};
+
+type OutcomeBlockProps = { puzzle: Puzzle; job: ShiftJob; outcome: Outcome; worker: ShiftWorker | undefined };
+
+/** One applicant on a normal post: stamp, fee, line, needs against what they really had, trait. */
+const OutcomeBlock = ({ puzzle, job, outcome, worker }: OutcomeBlockProps) => {
+  const had = reallyHad(puzzle, [outcome.workerId], job.id);
+  const name = worker?.name ?? 'Applicant';
+  return (
+    <div className="post-outcome">
+      <div className="flex items-center gap-2">
+        <span className="mini-portrait shrink-0" aria-hidden="true">
+          <WorkerPortrait workerId={outcome.workerId} size={26} />
+        </span>
+        <strong className="min-w-0 flex-1 text-[14px] leading-[18px]">{name}</strong>
+        <RatingStamp rating={outcome.rating} variant="chip" />
+        <span className="shrink-0 text-[14px] leading-[18px] font-bold">
+          {cardMoneyText(cardMoney(outcome.earned, job.pay, outcome.rating))}
+        </span>
+      </div>
+      <p className="m-0 mt-1 text-[14px] leading-[19px]">{outcome.line}</p>
+      {had !== null && (
+        <div className="mt-[6px]">
+          <NeedBars needs={job.needs} have={had} who={name} />
+        </div>
+      )}
+      {worker !== undefined && <TraitLine worker={worker} job={job} named={false} />}
+    </div>
+  );
+};
+
 type ResultRowProps = {
   puzzle: Puzzle;
+  applicants: ShiftWorker[];
   jr: JobResult;
   first: boolean;
   picked: string | null;
 };
 
 /**
- * One job on the timesheet: stamp, title, pay and team in a row that opens
- * to show the outcome line and the reveal (rule 16). The first row starts
- * open.
+ * One post on the report: stamps, title, fee and who was sent, in a row
+ * that opens to show each outcome, the needs against what the applicants
+ * really had (trait included), their traits and any chemistry. The first
+ * row starts open.
  */
-const ResultRow = ({ puzzle, jr, first, picked }: ResultRowProps) => {
+const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) => {
   const [open, setOpen] = useState(first);
   const job = puzzle.jobs.find((j) => j.id === jr.jobId);
-  const team = jr.workerIds.flatMap((id) => puzzle.workers.filter((w) => w.id === id));
-  const who = team.length > 0 ? teamLabel(team.map((w) => w.name)) : null;
-  const had = teamHad(puzzle, jr);
+  const sent = jr.workerIds.flatMap((id) => applicants.filter((w) => w.id === id));
+  const who = sent.length > 0 ? teamLabel(sent.map((w) => w.name)) : null;
   const panelId = `reveal-${jr.jobId}`;
+  const team = job?.team === true;
+  const teamRating = jr.outcomes[0]?.rating ?? 'rejected';
+  const stamps = team ? jr.outcomes.slice(0, 1) : jr.outcomes;
+  const teamHad = team && job !== undefined && sent.length > 0 ? reallyHad(puzzle, jr.workerIds, job.id) : null;
+  const chemistry = CHEMISTRY_ENABLED ? jr.chemistry : [];
   return (
     <li className={first ? '' : 'sheet-row'}>
       <button
@@ -95,14 +147,18 @@ const ResultRow = ({ puzzle, jr, first, picked }: ResultRowProps) => {
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="w-[100px] shrink-0">
-          <RatingStamp rating={jr.rating} variant="stamp" />
+        <span className="result-stamps">
+          {stamps.length === 0 ? (
+            <RatingStamp rating="missed" variant="stamp" />
+          ) : (
+            stamps.map((o) => <RatingStamp key={o.workerId} rating={o.rating} variant="stamp" />)
+          )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <span className="text-[14px] leading-[18px] font-bold">{job?.title ?? 'Odd job'}</span>
-          {team.length > 0 ? (
+          <span className="text-[14px] leading-[18px] font-bold">{job?.title ?? 'Job post'}</span>
+          {sent.length > 0 ? (
             <span className="flex -space-x-[5px]" aria-hidden="true">
-              {team.map((w) => (
+              {sent.map((w) => (
                 <span key={w.id} className="mini-portrait">
                   <WorkerPortrait workerId={w.id} size={20} />
                 </span>
@@ -118,25 +174,80 @@ const ResultRow = ({ puzzle, jr, first, picked }: ResultRowProps) => {
       </button>
       {open && (
         <div id={panelId} className="pb-3 pl-[2px]">
-          <p className="m-0 text-[14px] leading-[20px]">{jr.line}</p>
+          {job !== undefined && (
+            <>
+              <p className="label m-0 text-ink-soft">
+                {job.client} · {ROLE_LABELS[job.role]} · {slotsLabel(job)} · {lengthLabel(job)} · {payLabel(job)}
+              </p>
+              <div className="mt-[5px] flex flex-wrap items-center gap-1">
+                {job.tags.map((tag) => (
+                  <span key={tag} className="tag-chip paper-chip">
+                    {TAG_LABELS[tag]}
+                  </span>
+                ))}
+              </div>
+            </>
+          )}
           {who !== null && (
-            <p className="label m-0 mt-1 text-ink-soft">
+            <p className="label m-0 mt-[6px] text-ink-soft">
               Sent {who}
               {jr.hour !== null ? ` at ${hourLabel(jr.hour)}` : ''}
             </p>
           )}
-          {job !== undefined && (
-            <div className="mt-2">
-              <div className="mb-[6px] flex flex-wrap items-center gap-1">
-                <span className="label mr-1 text-ink-soft">What it took</span>
-                {job.tags.map((tag) => (
-                  <span key={tag} className="tag-chip paper-chip">
-                    {tag}
-                  </span>
-                ))}
+          {jr.outcomes.length === 0 && <p className="m-0 mt-2 text-[14px] leading-[20px]">{jr.line}</p>}
+
+          {job !== undefined &&
+            !team &&
+            jr.outcomes.map((o) => (
+              <OutcomeBlock
+                key={o.workerId}
+                puzzle={puzzle}
+                job={job}
+                outcome={o}
+                worker={applicants.find((w) => w.id === o.workerId)}
+              />
+            ))}
+
+          {job !== undefined && team && jr.outcomes.length > 0 && (
+            <div className="post-outcome">
+              <div className="flex items-center gap-2">
+                <strong className="min-w-0 flex-1 text-[14px] leading-[18px]">Judged together</strong>
+                <span className="shrink-0 text-[14px] leading-[18px] font-bold">
+                  {cardMoneyText(
+                    cardMoney(
+                      jr.outcomes.reduce((sum, o) => sum + o.earned, 0),
+                      job.pay,
+                      teamRating
+                    )
+                  )}
+                </span>
               </div>
-              {had !== null && <NeedBars needs={job.needs} have={had} />}
-              {job.why !== '' && <p className="why-note m-0 mt-2">{job.why}</p>}
+              <p className="m-0 mt-1 text-[14px] leading-[19px]">{jr.line}</p>
+              {teamHad !== null && (
+                <div className="mt-[6px]">
+                  <p className="label m-0 mb-[3px] text-ink-soft">Needed against the team&apos;s total</p>
+                  <NeedBars needs={job.needs} have={teamHad} who="the team" />
+                </div>
+              )}
+              {sent.map((w) => (
+                <TraitLine key={w.id} worker={w} job={job} named />
+              ))}
+            </div>
+          )}
+
+          {jr.outcomes.length > 0 && jr.missedSlots > 0 && (
+            <p className="m-0 mt-2 text-[13px] leading-[18px] text-ink-soft">
+              {jr.missedSlots === 1 ? '1 opening was' : `${jr.missedSlots} openings were`} left empty.
+            </p>
+          )}
+          {chemistry.length > 0 && (
+            <div className="mt-2">
+              <p className="label m-0 text-ink-soft">Chemistry</p>
+              {chemistry.map((hit) => (
+                <p key={hit.ruleId + hit.workerIds.join('+')} className="chem-line m-0 mt-1" data-good={hit.bonus >= 0}>
+                  {chemistryText(hit, (id) => applicants.find((w) => w.id === id)?.name)}
+                </p>
+              ))}
             </div>
           )}
           {picked !== null && (
@@ -177,15 +288,14 @@ export const ResultScreen = ({
     if (intro) setIntro(false);
   };
 
-  // The teaser moves as other players clock out, so fetch it fresh on arrival.
+  // The teaser moves as other players finish, so fetch it fresh on arrival.
   useEffect(() => {
     if (!local) void onRefresh();
   }, [local, onRefresh]);
 
+  const applicants = allApplicants(puzzle);
   const workerName = (id: string | null): string | null =>
-    id === null
-      ? null
-      : (puzzle.workers.find((w) => w.id === id)?.name ?? null);
+    id === null ? null : (applicants.find((w) => w.id === id)?.name ?? null);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -214,13 +324,13 @@ export const ResultScreen = ({
     id === null ? 0 : (community?.workerUse[id] ?? 0);
 
   return (
-    <div className="screen cork overflow-y-auto" onPointerDown={skipIntro} onKeyDown={skipIntro}>
+<div className="screen office overflow-y-auto" onPointerDown={skipIntro} onKeyDown={skipIntro}>
       <main className="mx-auto flex w-full max-w-[560px] flex-col gap-3 px-3 py-4">
         <section className="paper rounded-[4px] px-4 pt-4 pb-3 text-center">
           <p className={`label m-0 text-ink-soft ${late}`} style={lateStyle}>
             {archive !== null
-              ? `Archive shift #${puzzle.shiftNumber} · ${shortDay(puzzle.day)} · Timesheet`
-              : `Odd Jobs Daily · Shift #${puzzle.shiftNumber} · Timesheet`}
+              ? `Archive shift #${puzzle.shiftNumber} · ${shortDay(puzzle.day)} · Placement report`
+              : `${GAME_NAME} · Shift #${puzzle.shiftNumber} · Placement report`}
           </p>
           <div className="mt-2">
             <Stars count={result.stars} size={44} startMs={intro ? SCORE_COUNT_MS : null} />
@@ -295,13 +405,14 @@ export const ResultScreen = ({
           style={lateStyle}
         >
           <h2 id="reveal-title" className="label m-0 text-ink-soft">
-            Job by job: tap one to see what it really needed
+            Post by post: tap one to see who really fitted
           </h2>
           <ul className="m-0 mt-1 list-none p-0">
             {result.jobs.map((jr, i) => (
               <ResultRow
                 key={jr.jobId}
                 puzzle={puzzle}
+                applicants={applicants}
                 jr={jr}
                 first={i === 0}
                 picked={pickLine(community, jr)}
@@ -312,22 +423,22 @@ export const ResultScreen = ({
 
         {!local && (
           <section className={`paper rounded-[4px] px-4 py-3 ${late}`} style={lateStyle} aria-live="polite">
-            <h2 className="label m-0 text-ink-soft">Tomorrow at the office</h2>
+            <h2 className="label m-0 text-ink-soft">Tomorrow at the agency</h2>
             <div className="memo mt-2 px-3 py-2 text-[13px] leading-[19px]">
               {burnt === null && fired === null ? (
-                <p className="m-0">Too close to call - more shifts needed.</p>
+                <p className="m-0">Too close to call. More shifts needed.</p>
               ) : (
                 <>
                   {burnt !== null && community && (
                     <p className="m-0">
-                      <strong>{burnt}</strong> is heading for burnout (on{' '}
-                      {jobsCount(timesSent(community.tomorrow.burntOutId))} today).
+                      <strong>{burnt}</strong> is heading for burnout (sent{' '}
+                      {timesCount(timesSent(community.tomorrow.burntOutId))} today).
                     </p>
                   )}
                   {fired !== null && community && (
                     <p className="m-0">
-                      <strong>{fired}</strong> will be fired up (on{' '}
-                      {jobsCount(timesSent(community.tomorrow.firedUpId))} today).
+                      <strong>{fired}</strong> will be fired up (sent{' '}
+                      {timesCount(timesSent(community.tomorrow.firedUpId))} today).
                     </p>
                   )}
                 </>
@@ -337,7 +448,7 @@ export const ResultScreen = ({
               <p className="m-0 mt-2 text-[12px] leading-[17px]">
                 {community.players}{' '}
                 {community.players === 1 ? 'player has' : 'players have'}{' '}
-                clocked out · average {money(Math.round(community.avgScore))}
+                finished the shift · average {money(Math.round(community.avgScore))}
               </p>
             )}
             <div className="mt-3 flex flex-wrap gap-2">

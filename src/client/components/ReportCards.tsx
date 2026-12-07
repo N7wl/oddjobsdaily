@@ -1,77 +1,63 @@
-import { type PointerEvent, useLayoutEffect, useRef, useState } from 'react';
+import { type PointerEvent, useRef, useState } from 'react';
+import { CHEMISTRY_ENABLED } from '../../shared/config';
 import { teamLabel } from '../../shared/engine';
 import type { ShiftWorker } from '../../shared/types';
 import { useCountdown } from '../hooks/useCountdown';
-import { hourLabel } from '../lib/format';
-import { cardMoney, reportCardMs, toneFor } from '../lib/feedback';
-import type { ReturnedJob } from '../lib/shiftState';
+import { type ReportCard, cardMoney, reportCardMs, toneFor } from '../lib/feedback';
+import { RATING_NOTE, chemistryText, hourLabel, traitEffect } from '../lib/format';
 import { RatingStamp } from './RatingStamp';
 import { WorkerPortrait } from './WorkerPortrait';
 
 type ReportCardsProps = {
   /** This hour's reports, in the order they are shown. */
-  cards: ReturnedJob[];
+  cards: ReportCard[];
   index: number;
-  workers: ShiftWorker[];
+  /** Every applicant of the day. */
+  applicants: ShiftWorker[];
   /** Move on by themselves after a while (off with reduced motion). */
   timed: boolean;
   onNext: () => void;
   onSkip: () => void;
 };
 
-const teamOf = (workers: ShiftWorker[], ids: string[]): ShiftWorker[] =>
-  ids.flatMap((id) => workers.filter((w) => w.id === id));
+const people = (applicants: ShiftWorker[], ids: readonly string[]): ShiftWorker[] =>
+  ids.flatMap((id) => applicants.filter((w) => w.id === id));
 
 /** A press held this long is for reading: letting go does not move on. */
 const HOLD_MS = 350;
 
 /**
- * The report moment after "Next hour": one paper report per team that came
- * back or job that left with no team, laid over the map one at a time. A
- * tap anywhere on the map (or Next) shows the next one; Skip drops them
- * all. When timed, each card moves on by itself once it has been up long
- * enough to read, and a line along its top edge counts that down; a finger
- * or the pointer held on the card stops the count.
+ * The report moment after "Next hour": one paper report per applicant heard
+ * back from (one for the whole team post) and per post that closed with
+ * nobody sent, laid over the board one at a time. A tap anywhere on the
+ * board (or Next) shows the next one; Skip drops them all. When timed, each
+ * card moves on by itself once it has been up long enough to read, and a
+ * line along its top edge counts that down; a finger or the pointer held on
+ * the card stops the count.
  */
 export const ReportCards = (props: ReportCardsProps) => {
   const card = props.cards[props.index];
   if (!card) return null;
   // A fresh layer per card, so its countdown and hold start over.
-  return <ReportLayer key={`${card.backAt}-${card.job.id}`} {...props} card={card} />;
+  return <ReportLayer key={`${card.at}-${card.key}`} {...props} card={card} />;
 };
 
 const ReportLayer = ({
   card,
   cards,
   index,
-  workers,
+  applicants,
   timed,
   onNext,
   onSkip,
-}: ReportCardsProps & { card: ReturnedJob }) => {
-  const layerRef = useRef<HTMLDivElement>(null);
-  const { job, result, backAt } = card;
-  const jobId = job.id;
-  const ms = reportCardMs(job.title, result.line);
+}: ReportCardsProps & { card: ReportCard }) => {
+  const { job, result, at } = card;
+  const ms = reportCardMs(job.title, card.line);
   const [held, setHeld] = useState(false);
   const heldSince = useRef<number | null>(null);
   const swallowClick = useRef(false);
 
   useCountdown(ms, timed && !held, onNext);
-
-  // Sit the card away from its slip, so the stamped slip stays in sight.
-  useLayoutEffect(() => {
-    const layer = layerRef.current;
-    if (!layer) return;
-    const slip = layer.parentElement?.querySelector(`.slip[data-job-id="${jobId}"]`);
-    let place = 'high';
-    if (slip) {
-      const box = layer.getBoundingClientRect();
-      const s = slip.getBoundingClientRect();
-      if (s.top + s.height / 2 - box.top < box.height / 2) place = 'low';
-    }
-    layer.dataset.place = place;
-  }, [jobId]);
 
   const hold = (e: PointerEvent<HTMLElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -101,17 +87,19 @@ const ReportLayer = ({
     }
   };
 
-  const tone = toneFor(result.rating);
-  const team = teamOf(workers, result.workerIds);
+  const tone = toneFor(card.rating);
+  const who = people(applicants, card.workerIds);
+  const revealed = people(applicants, card.revealedIds);
+  const walkIns = people(applicants, card.walkInIds);
   const last = index >= cards.length - 1;
-  const who = team.length > 0 ? teamLabel(team.map((w) => w.name)) : null;
-  const pay = cardMoney(result.earned, job.pay, result.rating);
+  const pay = cardMoney(card.shown, card.fee, card.rating);
+  const emptySlots = card.lastOfPost && card.kind !== 'missed' ? result.missedSlots : 0;
+  const chemistry = CHEMISTRY_ENABLED && card.lastOfPost ? result.chemistry : [];
+  const nameOf = (id: string): string | undefined => applicants.find((w) => w.id === id)?.name;
 
   return (
     <div
-      ref={layerRef}
       className="report-layer"
-      data-place="high"
       onClick={() => {
         if (swallowClick.current) {
           swallowClick.current = false;
@@ -121,7 +109,7 @@ const ReportLayer = ({
       }}
     >
       <section
-        className={`report-card paper anim-drop ${team.length === 0 ? 'anim-shake-card' : ''}`}
+        className={`report-card paper anim-drop ${card.kind === 'missed' ? 'anim-shake-card' : ''}`}
         aria-label={`Report ${index + 1} of ${cards.length}`}
         data-tone={tone}
         data-held={held ? 'true' : undefined}
@@ -132,42 +120,65 @@ const ReportLayer = ({
         onContextMenu={(e) => e.preventDefault()}
       >
         {timed && (
-          <span
-            className="report-countdown"
-            style={{ animationDuration: `${ms}ms` }}
-            aria-hidden="true"
-          />
+          <span className="report-countdown" style={{ animationDuration: `${ms}ms` }} aria-hidden="true" />
         )}
         <div className="flex items-center justify-between gap-2">
-          <p className="label m-0 text-ink-soft">Report · {hourLabel(backAt)}</p>
+          <p className="label m-0 text-ink-soft">Report · {hourLabel(at)}</p>
           <p className="label m-0 text-ink-soft">
             {index + 1} of {cards.length}
           </p>
         </div>
         <div className="mt-[6px] flex items-center justify-between gap-2">
-          <RatingStamp rating={result.rating} variant="card" />
-          <p className={`report-money m-0 rate-${result.rating}`}>
+          <RatingStamp rating={card.rating} variant="card" />
+          <p className={`report-money m-0 rate-${card.rating}`}>
             <span className="sr-only">Earned </span>
             {pay.earned}
             {pay.of !== null && <span className="report-of"> {pay.of}</span>}
           </p>
         </div>
-        <h3 className="m-0 mt-[6px] font-sign text-[17px] leading-[21px] font-bold">{job.title}</h3>
-        <p className="m-0 mt-[3px] text-[14px] leading-[19px]">{result.line}</p>
+        <p className="label m-0 mt-[5px] text-ink-soft">{RATING_NOTE[card.rating]}</p>
         <div className="mt-[6px] flex items-center gap-2">
-          {team.length > 0 && (
+          {who.length > 0 && (
             <span className="flex shrink-0 -space-x-[5px]" aria-hidden="true">
-              {team.map((w) => (
+              {who.map((w) => (
                 <span key={w.id} className="mini-portrait">
-                  <WorkerPortrait workerId={w.id} size={20} />
+                  <WorkerPortrait workerId={w.id} size={26} />
                 </span>
               ))}
             </span>
           )}
-          <p className="label m-0 min-w-0 text-ink-soft">
-            {who !== null ? `${who} · back at ${hourLabel(backAt)}` : `Left at ${hourLabel(backAt)} with no team`}
-          </p>
+          <h3 className="m-0 min-w-0 flex-1 font-sign text-[16px] leading-[20px] font-bold">
+            {who.length > 0 ? teamLabel(who.map((w) => w.name)) : 'Nobody sent'}
+            <span className="report-post"> · {job.title}</span>
+          </h3>
         </div>
+        <p className="m-0 mt-[5px] text-[14px] leading-[19px]">{card.line}</p>
+        {revealed.map((w) => (
+          <p key={w.id} className="trait-line m-0 mt-[5px]">
+            {revealed.length > 1 ? `${w.name}, trait revealed: ` : 'Trait revealed: '}
+            <strong>{w.quirk.text}</strong> ({traitEffect(w.quirk.tag, w.quirk.mod)})
+          </p>
+        ))}
+        {chemistry.map((hit) => (
+          <p key={hit.ruleId + hit.workerIds.join('+')} className="chem-line m-0 mt-[5px]">
+            {chemistryText(hit, nameOf)}
+          </p>
+        ))}
+        {emptySlots > 0 && (
+          <p className="m-0 mt-[5px] text-[13px] leading-[17px] text-ink-soft">
+            {emptySlots === 1 ? '1 opening was' : `${emptySlots} openings were`} left empty.
+          </p>
+        )}
+        {walkIns.map((w) => (
+          <p key={w.id} className="walkin-note m-0 mt-[5px]">
+            <span className="mini-portrait shrink-0" aria-hidden="true">
+              <WorkerPortrait workerId={w.id} size={20} />
+            </span>
+            <span>
+              Walk-in: <strong>{w.name}</strong> takes a seat.
+            </span>
+          </p>
+        ))}
         <div className="mt-[8px] flex gap-2">
           <button
             type="button"

@@ -1,7 +1,7 @@
-export type CoachPlacement = 'map' | 'above-picks' | 'above-send' | 'above-next';
+export type CoachPlacement = 'board' | 'above-picks' | 'above-send' | 'above-next';
 
 type CoachMarkProps = {
-  /** 0: tap a slip, 1: pick workers, 2: press Send, 3: press Next hour. */
+  /** 0: read a post, 1: check the CV lines, 2: send and press Next hour, 3: rejections. */
   step: number;
   placement: CoachPlacement;
   onDismiss: () => void;
@@ -10,16 +10,16 @@ type CoachMarkProps = {
 export const COACH_STEPS = 4;
 
 const TIPS = [
-  'Tap a slip to read the job. Where it is pinned hints at what it needs',
-  'Pick who you think fits',
-  'Press Send',
-  'Press Next hour. Teams report back when done',
+  'Tap a post. Read what it needs and its tags',
+  'Check each CV line. It can hint at a hidden trait',
+  'Send people, then press Next hour',
+  'Rejected people come back and tell you why',
 ];
 
-// map: at the foot of the map, pointing up at the slips. above-picks and
-// above-send sit inside the ticket sheet; above-next sits over the button.
+// board: at the foot of the board, pointing up at the posts. above-picks and
+// above-send sit inside the post's sheet; above-next sits over the button.
 const ARROW: Record<CoachPlacement, string> = {
-  map: 'up',
+  board: 'up',
   'above-picks': 'down',
   'above-send': 'down',
   'above-next': 'down',

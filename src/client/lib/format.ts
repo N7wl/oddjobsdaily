@@ -1,55 +1,41 @@
-import type { Rating, ShiftWorker, Skill, WorkerStatus } from '../../shared/types';
+// Words and small formatters for the screen. Every on-screen name of a
+// skill, role or tag comes from src/shared/config.ts. This module stays free
+// of the engine, so the splash (inline view) can use it cheaply.
+import { SKILL_LABELS, TAG_LABELS } from '../../shared/config.ts';
+import type { ChemistryHit, JobDef, Rating, Skill, Tag, WorkerStatus } from '../../shared/types.ts';
 
 export const SKILLS: Skill[] = ['muscle', 'brains', 'charm'];
 
-export const SKILL_LABEL: Record<Skill, string> = {
-  muscle: 'MUSCLE',
-  brains: 'INTELLIGENCE',
-  charm: 'CHARM',
-};
+/** One letter per skill for the tight lobby badge: C, L, P. */
+export const skillInitial = (skill: Skill): string => SKILL_LABELS[skill].charAt(0);
 
-/**
- * The label in the fixed-width skill slots (result need bars, worker card).
- * INTELLIGENCE does not fit there without the bundled fonts, even fitted
- * (it breaks mid-word), so those slots say INT. Spoken labels keep SKILL_LABEL.
- */
-export const SKILL_SLOT_LABEL: Record<Skill, string> = {
-  muscle: 'MUSCLE',
-  brains: 'INT',
-  charm: 'CHARM',
-};
-
-export const SKILL_SHORT: Record<Skill, string> = {
-  muscle: 'MUS',
-  brains: 'INT',
-  charm: 'CHM',
-};
-
+/** The stamp on a report card and on the result sheet. */
 export const RATING_LABEL: Record<Rating, string> = {
-  great: 'GREAT',
-  ok: 'OK',
-  messy: 'MESSY',
-  disaster: 'DISASTER',
+  great: 'HIRED',
+  ok: 'HIRED, JUST',
+  rejected: 'REJECTED',
   missed: 'MISSED',
 };
 
-export const STATUS_MOD: Record<WorkerStatus, number> = {
-  normal: 0,
-  burntOut: -1,
-  firedUp: 1,
+/** What the rating meant for the fee, in a few plain words. */
+export const RATING_NOTE: Record<Rating, string> = {
+  great: 'Great fit. Full fee.',
+  ok: 'Close enough. 60% of the fee.',
+  rejected: 'Not a fit. No fee.',
+  missed: 'Nobody was sent. No fee.',
 };
 
-/** Ribbon on a worker's portrait for today's status. */
+/** Ribbon on a regular for today's status. */
 export const STATUS_RIBBON: Record<WorkerStatus, string | null> = {
   normal: null,
   burntOut: 'burnt out',
   firedUp: 'fired up',
 };
 
-/** A worker's skills as they count today, status included. */
-export const skillsToday = (w: ShiftWorker): { skill: Skill; value: number }[] => {
-  const mod = STATUS_MOD[w.status];
-  return SKILLS.map((skill) => ({ skill, value: w.skills[skill] + mod }));
+export const STATUS_NOTE: Record<WorkerStatus, string | null> = {
+  normal: null,
+  burntOut: 'Burnt out today: -1 to every skill, already counted above.',
+  firedUp: 'Fired up today: +1 to every skill, already counted above.',
 };
 
 /** 0 -> "9am", 3 -> "12pm", 4 -> "1pm", 8 -> "5pm". */
@@ -68,6 +54,9 @@ export const clockLabel = (h: number): string => {
 
 export const money = (n: number): string => `$${n}`;
 
+/** "+$10" or "-$10": a chemistry bonus. */
+export const signedMoney = (n: number): string => (n < 0 ? `-$${-n}` : `+$${n}`);
+
 export const percentOf = (part: number, whole: number): number =>
   whole > 0 ? Math.round((part / whole) * 100) : 0;
 
@@ -75,19 +64,54 @@ export const signed = (n: number): string => (n > 0 ? `+${n}` : `${n}`);
 
 export type Need = { skill: Skill; need: number };
 
-/**
- * The job's needed skills, in MUSCLE, INTELLIGENCE, CHARM order. Result screen
- * only: needs stay hidden during play (rule 14).
- */
+/** The post's needed skills, in Code, Logic, People order. */
 export const needList = (needs: Partial<Record<Skill, number>>): Need[] =>
   SKILLS.flatMap((skill) => {
     const need = needs[skill];
     return need === undefined ? [] : [{ skill, need }];
   });
 
+type PostShape = Pick<JobDef, 'slots' | 'team' | 'pay' | 'duration'>;
+
+/** "1 opening", "2 openings", "Team of 3". */
+export const slotsLabel = (job: PostShape): string => {
+  if (job.team) return `Team of ${job.slots}`;
+  return job.slots === 1 ? '1 opening' : `${job.slots} openings`;
+};
+
+/** "$40 per hire", or "$100 for the team" on the team post. */
+export const payLabel = (job: PostShape): string =>
+  job.team ? `${money(job.pay)} for the team` : `${money(job.pay)} per hire`;
+
+/** Short pay for a slip: "$40 each", "$40" (one opening), "$100 team". */
+export const payShort = (job: PostShape): string => {
+  if (job.team) return `${money(job.pay)} team`;
+  return job.slots === 1 ? money(job.pay) : `${money(job.pay)} each`;
+};
+
+/** "1 hr interview". */
+export const lengthLabel = (job: PostShape): string => `${job.duration} hr interview`;
+
+/** Hours left before the post closes: "last call" in the final hour. */
+export const leftLabel = (left: number): string => (left <= 1 ? 'last call' : `closes in ${left} hr`);
+
+/** "Lots of meetings -2": where a trait counts and by how much. */
+export const traitEffect = (tag: Tag, mod: number): string => `${TAG_LABELS[tag]} ${signed(mod)}`;
+
 /** 3 -> "back at 12pm", 8 (closing) -> "back at 5pm", 9 -> "back after closing". */
 export const backLabel = (backHour: number, closingHour: number): string =>
   backHour > closingHour ? 'back after closing' : `back at ${hourLabel(backHour)}`;
+
+/** Replaces {key} placeholders a line may still carry. */
+export const fillLine = (template: string, values: Record<string, string>): string =>
+  Object.entries(values).reduce((text, [key, value]) => text.split(`{${key}}`).join(value), template);
+
+/** A chemistry line with the two names filled in and its bonus: "... (+$10)". */
+export const chemistryText = (hit: ChemistryHit, nameOf: (id: string) => string | undefined): string => {
+  const a = nameOf(hit.workerIds[0]) ?? 'One';
+  const b = nameOf(hit.workerIds[1]) ?? 'the other';
+  return `${fillLine(hit.line, { a, b })} (${signedMoney(hit.bonus)})`;
+};
 
 /** FNV-1a, 32-bit, unsigned. Used only for cosmetic variety. */
 export const hashId = (s: string): number => {
@@ -107,5 +131,5 @@ export const shortDay = (day: string): string => {
   return `${MONTHS[(month ?? 1) - 1] ?? ''} ${date ?? ''}`.trim();
 };
 
-/** Community pick lines ("x% sent the same team") show from this many players. */
+/** Community pick lines ("x% sent the same people") show from this many players. */
 export const MIN_PLAYERS_FOR_PICKS = 5;

@@ -1,13 +1,14 @@
-import { canAssign } from '../../shared/engine';
-import type { Assignment, Puzzle } from '../../shared/types';
-import { isAssignment } from './api';
-import { LAST_HOUR, type SavedProgress } from './shiftState';
+import { canAssign } from '../../shared/engine.ts';
+import type { Assignment, Puzzle } from '../../shared/types.ts';
+import { isAssignment } from './api.ts';
+import { LAST_HOUR, type SavedProgress } from './shiftState.ts';
 
-// v3 (hidden needs, free team size): v1 and v2 progress is ignored, since it
-// was played against puzzles with visible needs and capped crews. The tips
+// v4 (Now Hiring, recruiter theme): progress saved by v3 and earlier is
+// ignored, since it was played against different rules and puzzles. The tips
 // key moves too, so returning players see the new tips once.
-const PREFIX = 'ojd:v3:';
-const COACH_KEY = `${PREFIX}coach`;
+export const STORAGE_PREFIX = 'nh:v4:';
+const PREFIX = STORAGE_PREFIX;
+export const COACH_KEY = `${PREFIX}coach`;
 
 const isRec = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);

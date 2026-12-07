@@ -1,40 +1,51 @@
 import { showToast } from '@devvit/web/client';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { canAssign, workerFreeAt } from '../../shared/engine';
-import type { Assignment, Puzzle } from '../../shared/types';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { GAME_NAME } from '../../shared/config';
+import { allApplicants, canAssign, resultsUpTo } from '../../shared/engine';
+import type { Assignment, Puzzle, ShiftWorker } from '../../shared/types';
 import { useCountUp, useReducedMotion } from '../hooks/useMotion';
-import { cardMoney, cardMoneyText, cardsFor, minusPace, paceOf, toneFor, withheld } from '../lib/feedback';
-import { hourLabel } from '../lib/format';
-import { type MapItem, mapItems } from '../lib/mapLayout';
 import {
-  CLOSING_HOUR,
-  LAST_HOUR,
-  type ReturnedJob,
+  type ReportCard,
+  cardMoney,
+  cardMoneyText,
+  cardsFor,
+  minusPace,
+  paceOf,
+  reportsOf,
+  toneFor,
+  withheld,
+} from '../lib/feedback';
+import { RATING_LABEL, fillLine, hourLabel } from '../lib/format';
+import {
+  type BoardItem,
   type SavedProgress,
+  LAST_HOUR,
+  arrivalsAt,
+  backAt,
+  boardItems,
   draftAssignment,
   initialPlayState,
   isFree,
+  lobbySeats,
   makePlayReducer,
-  reportJobs,
-  returnedJobs,
-  unstaffedExpiring,
+  statesAt,
+  unfilledExpiring,
 } from '../lib/shiftState';
 import { coachSeen, markCoachSeen, saveProgress } from '../lib/storage';
+import { ApplicantBadge, EmptySeat } from './ApplicantBadge';
+import { ApplicantSheet } from './ApplicantSheet';
 import { COACH_STEPS, CoachMark } from './CoachMarks';
 import { EarnChip, EarnedCounter, PaceMeter } from './Earnings';
-import { JobSheet } from './JobSheet';
+import { JobBoard } from './JobBoard';
+import { PostSheet } from './PostSheet';
 import { PunchClock } from './PunchClock';
 import { ReportCards } from './ReportCards';
-import { ReportsSheet } from './ReportsSheet';
-import { type Recall, TownMap } from './TownMap';
-import { WorkerBadge } from './WorkerBadge';
-import { WorkerSheet } from './WorkerSheet';
 
 type PlayScreenProps = {
   puzzle: Puzzle;
   saved: SavedProgress | null;
   submitting: boolean;
-  /** An old day's post (labelled "Archive shift"). */
+  /** An old day's post (labelled "Archive"). */
   archive: boolean;
   onFinish: (assignments: Assignment[]) => void;
   /**
@@ -46,18 +57,13 @@ type PlayScreenProps = {
 };
 
 /** The one sheet that may be open. */
-export type Sheet =
-  | { kind: 'job'; jobId: string }
-  | { kind: 'worker'; workerId: string }
-  | { kind: 'reports'; focusJobId: string | null };
+type Sheet = { kind: 'post'; jobId: string } | { kind: 'applicant'; workerId: string };
 
 /** This hour's report cards and the one on show. */
-type Cards = { hour: number; list: ReturnedJob[]; index: number };
+type Cards = { hour: number; list: ReportCard[]; index: number };
 
 /** How long the EARNED total takes to count up to a new report. */
 const COUNT_MS = 600;
-/** How long a called-back team's string takes to wind back (see CSS). */
-const RECALL_MS = 420;
 
 export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timedCards }: PlayScreenProps) => {
   const reducer = useMemo(() => makePlayReducer(puzzle), [puzzle]);
@@ -67,24 +73,27 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
   const { hour, assignments, selectedJobId, draftWorkerIds, armed } = state;
   const reduced = useReducedMotion();
   const [cards, setCards] = useState<Cards | null>(null);
-  const [recall, setRecall] = useState<Recall | null>(null);
   const counterRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     saveProgress(puzzle.day, { hour, assignments });
   }, [puzzle.day, hour, assignments]);
 
-  // Only teams that are back are scored on the map (rule 15).
-  const returned = useMemo(() => returnedJobs(puzzle, hour, assignments), [puzzle, hour, assignments]);
-  const reports = useMemo(() => reportJobs(puzzle, hour, assignments), [puzzle, hour, assignments]);
-  const items = useMemo(() => mapItems(puzzle.jobs, hour, assignments), [puzzle.jobs, hour, assignments]);
-  const freeAt = useMemo(
-    () => Object.fromEntries(puzzle.workers.map((w) => [w.id, workerFreeAt(puzzle, assignments, w.id)])),
-    [puzzle, assignments]
+  // Everything on screen comes from the engine: who is where, what is on
+  // the board, and the results it has released so far.
+  const applicants = useMemo(() => allApplicants(puzzle), [puzzle]);
+  const states = useMemo(() => statesAt(puzzle, assignments, hour), [puzzle, assignments, hour]);
+  const seats = useMemo(() => lobbySeats(puzzle, assignments, hour), [puzzle, assignments, hour]);
+  const arrivals = useMemo(() => arrivalsAt(puzzle, assignments, hour), [puzzle, assignments, hour]);
+  const items = useMemo(() => boardItems(puzzle, hour, assignments), [puzzle, hour, assignments]);
+  const reports = useMemo(
+    () => reportsOf(puzzle.jobs, resultsUpTo(puzzle, assignments, hour)),
+    [puzzle, assignments, hour]
   );
-  const atRisk = unstaffedExpiring(puzzle, hour, assignments).length;
+  const lobby = seats.flatMap((id): ShiftWorker[] => applicants.filter((w) => w.id === id));
+  const freeCount = lobby.filter((w) => isFree(states, w.id)).length;
+  const atRisk = unfilledExpiring(puzzle, hour, assignments).length;
   const lastHour = hour >= LAST_HOUR;
-  const backThisHour = returned.filter((r) => r.backAt === hour).length;
 
   // Each report's money joins the total when its card comes up, so the
   // counter and the pace meter move with the cards.
@@ -94,33 +103,12 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     cards ? withheld(cards.list, cards.index) : { earned: 0, possible: 0 }
   );
   const shownEarned = useCountUp(pace.earned, COUNT_MS, !reduced);
-  const flash = card ? toneFor(card.result.rating) : null;
+  const flash = card ? toneFor(card.rating) : null;
 
   // A tap, "Next report" or the card's own countdown moves on.
   const nextCard = useCallback(() => {
     setCards((c) => (c && c.index + 1 < c.list.length ? { ...c, index: c.index + 1 } : null));
   }, []);
-
-  useEffect(() => {
-    if (recall === null) return;
-    const id = window.setTimeout(() => setRecall(null), RECALL_MS + 60);
-    return () => window.clearTimeout(id);
-  }, [recall]);
-
-  // The map slides up to keep the picked slip above the sheet.
-  const mainRef = useRef<HTMLElement>(null);
-  const mapRef = useRef<HTMLDivElement>(null);
-  const [sheetH, setSheetH] = useState(0);
-  const [visibleHeight, setVisibleHeight] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    const main = mainRef.current;
-    const map = mapRef.current;
-    if (sheet === null || !main || !map || sheetH === 0) {
-      setVisibleHeight(null);
-      return;
-    }
-    setVisibleHeight(main.clientHeight - sheetH - map.offsetTop - 6);
-  }, [sheet, sheetH]);
 
   const stepCoach = (from: number) => {
     if (coach !== from) return;
@@ -134,31 +122,36 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
 
   const closeSheet = useCallback(() => {
     setSheet(null);
-    setSheetH(0);
     dispatch({ type: 'closeJob' });
   }, []);
 
-  const tapSlip = (item: MapItem) => {
+  const tapPost = (item: BoardItem) => {
     if (submitting) return;
-    if (item.state === 'back') {
-      dispatch({ type: 'closeJob' });
-      setSheet({ kind: 'reports', focusJobId: item.job.id });
-      return;
-    }
+    setCards(null);
     if (item.state === 'open') {
       stepCoach(0);
       if (selectedJobId !== item.job.id) dispatch({ type: 'selectJob', jobId: item.job.id });
     } else {
       dispatch({ type: 'closeJob' });
     }
-    setSheet({ kind: 'job', jobId: item.job.id });
+    setSheet({ kind: 'post', jobId: item.job.id });
   };
 
+  const sheetItem = sheet?.kind === 'post' ? (items.find((i) => i.job.id === sheet.jobId) ?? null) : null;
+  const sheetWorker =
+    sheet?.kind === 'applicant' ? (applicants.find((w) => w.id === sheet.workerId) ?? null) : null;
+  const sheetWorkerState = sheetWorker ? (states.get(sheetWorker.id) ?? null) : null;
+
   const toggleWorker = (workerId: string) => {
-    if (submitting) return;
+    if (submitting || sheetItem === null) return;
     if (!draftWorkerIds.includes(workerId)) {
-      if (!isFree(puzzle, assignments, workerId, hour)) {
-        showToast('Still out on a job.');
+      if (!isFree(states, workerId)) {
+        showToast('Still at an interview.');
+        return;
+      }
+      const { slots } = sheetItem.job;
+      if (slots > 1 && draftWorkerIds.length >= slots) {
+        showToast(`This post takes ${slots} people. Take someone off first.`);
         return;
       }
       stepCoach(1);
@@ -166,26 +159,24 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     dispatch({ type: 'toggleWorker', workerId });
   };
 
-  const sendTeam = () => {
-    if (submitting) return;
-    const next = draftAssignment(state);
-    if (next === null) return;
-    // A legality check only (window, busy workers); fit is never checked.
-    if (!canAssign(puzzle, assignments, next)) {
-      showToast('That team cannot go out on this job right now.');
+  // Legal or not is the engine's call; fit is never checked here.
+  const draft = draftAssignment(state);
+  const canSend = draft !== null && canAssign(puzzle, assignments, draft);
+
+  const send = () => {
+    if (submitting || draft === null) return;
+    if (!canSend) {
+      showToast('Those people cannot be sent to this post right now.');
       return;
     }
     stepCoach(2);
-    dispatch({ type: 'sendTeam' });
+    dispatch({ type: 'send' });
     setSheet(null);
-    setSheetH(0);
   };
 
   const callBack = (jobId: string) => {
     if (submitting) return;
-    const team = assignments.find((a) => a.jobId === jobId)?.workerIds ?? [];
     dispatch({ type: 'undoJob', jobId });
-    if (!reduced && team.length > 0) setRecall({ jobId, workerIds: team });
     closeSheet();
   };
 
@@ -201,56 +192,68 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
       onFinish(assignments);
       return;
     }
-    // Report cards for whatever finishes as the clock moves on.
+    // Report cards for whatever is heard back as the clock moves on.
     const next = hour + 1;
-    const fresh = cardsFor(reportJobs(puzzle, next, assignments), next);
+    const fresh = cardsFor(
+      reportsOf(puzzle.jobs, resultsUpTo(puzzle, assignments, next)),
+      next,
+      arrivalsAt(puzzle, assignments, next).map((w) => w.id)
+    );
     dispatch({ type: 'nextHour' });
+    setSheet(null);
     setCards(fresh.length > 0 ? { hour: next, list: fresh, index: 0 } : null);
   };
 
   const nextLabel = submitting
-    ? 'Clocking out...'
+    ? 'Closing the office...'
     : armed && atRisk > 0
-      ? `${atRisk} ${atRisk === 1 ? 'job' : 'jobs'} will leave - tap again`
+      ? `${atRisk} ${atRisk === 1 ? 'post' : 'posts'} will close. Tap again`
       : lastHour
         ? 'End shift'
         : `Next hour · ${hourLabel(hour + 1)}`;
 
-  const sheetItem =
-    sheet?.kind === 'job' ? (items.find((i) => i.job.id === sheet.jobId) ?? null) : null;
-  const sheetWorker =
-    sheet?.kind === 'worker' ? (puzzle.workers.find((w) => w.id === sheet.workerId) ?? null) : null;
-  const reportCount = reports.length;
-  const freshReports = backThisHour > 0;
+  const awayOn = (workerId: string) =>
+    puzzle.jobs.find((j) => {
+      const a = assignments.find((x) => x.jobId === j.id);
+      return a !== undefined && a.workerIds.includes(workerId) && a.hour <= hour && backAt(j, a) > hour;
+    }) ?? null;
+
+  // The line a rejected applicant came back with: their latest rejection.
+  const feedbackOf = (worker: ShiftWorker): string => {
+    const workerId = worker.id;
+    const lines = reports.flatMap((r) =>
+      r.result.outcomes
+        .filter((o) => o.workerId === workerId && o.rating === 'rejected')
+        .map((o) => ({ at: r.at, line: o.line }))
+    );
+    return (
+      lines.sort((a, b) => b.at - a.at)[0]?.line ??
+      fillLine(worker.quirk.feedback, { worker: worker.name, team: worker.name })
+    );
+  };
+
+  const cardNames = card
+    ? card.workerIds.flatMap((id) => applicants.filter((w) => w.id === id).map((w) => w.name)).join(', ')
+    : '';
 
   return (
-    <div className="screen cork overflow-hidden">
-      <main ref={mainRef} className="relative mx-auto flex h-full w-full max-w-[640px] flex-col">
-        <header className="clock-housing on-dark relative z-10 flex h-[48px] shrink-0 items-center gap-[6px] pr-0 pl-2">
-          <PunchClock hour={hour} archive={archive} />
+    <div className="screen office overflow-hidden">
+      <main className="relative mx-auto flex h-full w-full max-w-[640px] flex-col">
+        <header className="clock-housing on-dark relative z-10 flex h-[48px] shrink-0 items-center gap-[8px] pr-0 pl-2">
+          <PunchClock hour={hour} />
+          <div className="min-w-0 flex-1">
+            <h1 className="game-name m-0">{GAME_NAME}</h1>
+            <p className="shift-no label m-0">
+              {archive ? 'Archive' : 'Shift'} #{puzzle.shiftNumber}
+            </p>
+          </div>
           <EarnedCounter
             shown={shownEarned}
             target={pace.earned}
             flash={reduced ? null : flash}
-            flashKey={cards && card ? `${cards.hour}-${card.job.id}` : 'idle'}
+            flashKey={cards && card ? `${cards.hour}-${card.key}` : 'idle'}
             counterRef={counterRef}
           />
-          <button
-            type="button"
-            className="reports-tab"
-            aria-label={`Reports: ${reportCount} finished ${reportCount === 1 ? 'job' : 'jobs'}`}
-            data-fresh={freshReports}
-            onClick={() => {
-              setCards(null);
-              dispatch({ type: 'closeJob' });
-              setSheet({ kind: 'reports', focusJobId: null });
-            }}
-          >
-            <span aria-hidden="true">Reports</span>
-            <span className="reports-count" aria-hidden="true">
-              {reportCount}
-            </span>
-          </button>
           <button
             type="button"
             className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full border-0 bg-transparent"
@@ -261,55 +264,62 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
               setCoach(0);
             }}
           >
-            <span aria-hidden="true" className="help-btn flex h-[28px] w-[28px] items-center justify-center text-[15px] leading-none">
+            <span
+              aria-hidden="true"
+              className="help-btn flex h-[28px] w-[28px] items-center justify-center text-[15px] leading-none"
+            >
               ?
             </span>
           </button>
         </header>
         <PaceMeter pace={pace} />
 
-        <div ref={mapRef} className="relative flex min-h-0 flex-1 flex-col">
-          <TownMap
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <JobBoard
             items={items}
             hour={hour}
-            workers={puzzle.workers}
-            results={returned.map((r) => r.result)}
-            selectedJobId={sheet?.kind === 'job' ? sheet.jobId : null}
-            expiredCount={state.expiredCount}
-            visibleHeight={visibleHeight}
-            spotlight={card && sheet === null ? { jobId: card.job.id, tone: toneFor(card.result.rating) } : null}
-            recall={recall}
-            onTapSlip={tapSlip}
+            applicants={applicants}
+            selectedJobId={sheet?.kind === 'post' ? sheet.jobId : null}
+            onTapPost={tapPost}
           />
           {cards && sheet === null && (
             <ReportCards
               cards={cards.list}
               index={cards.index}
-              workers={puzzle.workers}
+              applicants={applicants}
               timed={timedCards ?? !reduced}
               onNext={nextCard}
               onSkip={() => setCards(null)}
             />
           )}
           {coach === 0 && sheet === null && (
-            <CoachMark step={0} placement="map" onDismiss={() => stepCoach(0)} />
+            <CoachMark step={0} placement="board" onDismiss={() => stepCoach(0)} />
           )}
         </div>
 
-        <section aria-label="Your workers" className="tray shrink-0">
-          <div className="grid grid-cols-5 gap-[5px] px-[6px] py-[4px]">
-            {puzzle.workers.map((w) => {
-              const until = freeAt[w.id] ?? 0;
+        <section aria-label="Lobby" className="lobby shrink-0">
+          <div className="lobby-head">
+            <h2 className="lobby-title m-0">Lobby</h2>
+            <p className="lobby-count m-0">
+              {freeCount} free{lobby.length > freeCount ? ` · ${lobby.length - freeCount} at interview` : ''}
+            </p>
+          </div>
+          <div className="lobby-seats">
+            {seats.map((id, i) => {
+              const w = id === null ? undefined : applicants.find((x) => x.id === id);
+              const s = w ? states.get(w.id) : undefined;
+              if (!w || !s) return <EmptySeat key={`seat-${i}`} />;
               return (
-                <WorkerBadge
+                <ApplicantBadge
                   key={w.id}
                   worker={w}
-                  awayUntil={until > hour ? until : null}
+                  state={s}
+                  arriving={!reduced && arrivals.some((a) => a.id === w.id)}
                   onTap={() => {
                     if (submitting) return;
                     setCards(null);
                     dispatch({ type: 'closeJob' });
-                    setSheet({ kind: 'worker', workerId: w.id });
+                    setSheet({ kind: 'applicant', workerId: w.id });
                   }}
                 />
               );
@@ -332,64 +342,47 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
           </button>
         </footer>
 
-        {sheetItem && (sheetItem.state === 'open' || sheetItem.state === 'sent' || sheetItem.state === 'out') && (
-          <JobSheet
+        {sheetItem && sheetItem.state !== 'preview' && (
+          <PostSheet
             key={sheetItem.job.id}
-            puzzle={puzzle}
-            job={sheetItem.job}
-            state={sheetItem.state}
+            item={sheetItem}
             hour={hour}
-            closingHour={CLOSING_HOUR}
-            assignment={sheetItem.assignment}
+            lobby={lobby}
+            states={states}
+            applicants={applicants}
             draftWorkerIds={draftWorkerIds}
-            freeAt={freeAt}
+            canSend={canSend}
             coachStep={coach === 1 || coach === 2 ? coach : null}
             onCoachDismiss={() => {
               if (coach !== null) stepCoach(coach);
             }}
             onToggleWorker={toggleWorker}
-            onSend={sendTeam}
+            onSend={send}
             onCallBack={() => callBack(sheetItem.job.id)}
             onClose={closeSheet}
-            onHeight={setSheetH}
           />
         )}
-        {sheetWorker && (
-          <WorkerSheet
+        {sheetWorker && sheetWorkerState && (
+          <ApplicantSheet
             worker={sheetWorker}
-            hour={hour}
-            closingHour={CLOSING_HOUR}
-            freeAt={freeAt[sheetWorker.id] ?? 0}
-            awayOn={
-              puzzle.jobs.find((j) => {
-                const a = assignments.find((x) => x.jobId === j.id);
-                return a?.workerIds.includes(sheetWorker.id) && a.hour <= hour && a.hour + j.duration > hour;
-              }) ?? null
-            }
-            onClose={closeSheet}
-          />
-        )}
-        {sheet?.kind === 'reports' && (
-          <ReportsSheet
-            reports={reports}
-            workers={puzzle.workers}
-            focusJobId={sheet.focusJobId}
+            state={sheetWorkerState}
+            awayOn={awayOn(sheetWorker.id)}
+            feedback={sheetWorkerState.traitKnown ? feedbackOf(sheetWorker) : null}
             onClose={closeSheet}
           />
         )}
 
-        {cards && card && !reduced && (
+        {cards && card && !reduced && sheet === null && (
           <EarnChip
-            key={`${cards.hour}-${card.job.id}`}
-            jobId={card.job.id}
-            amount={card.result.earned}
-            tone={toneFor(card.result.rating)}
+            key={`${cards.hour}-${card.key}`}
+            amount={card.earned}
+            tone={toneFor(card.rating)}
             counterRef={counterRef}
           />
         )}
         <p className="sr-only" aria-live="polite">
           {card
-            ? `Report: ${card.job.title}, ${card.result.rating}, ${cardMoneyText(cardMoney(card.result.earned, card.job.pay, card.result.rating))}. ${card.result.line}`
+            ? `Report: ${card.job.title}. ${cardNames === '' ? '' : `${cardNames}: `}${RATING_LABEL[card.rating].toLowerCase()}, ${cardMoneyText(cardMoney(card.shown, card.fee, card.rating))}. ${card.line}`
             : ''}
         </p>
 
@@ -399,7 +392,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
             className="absolute inset-0 z-30 flex items-center justify-center bg-[rgb(42_33_26_/_0.55)]"
           >
             <p className="paper anim-thunk m-0 rounded-[4px] px-6 py-4 font-sign text-[20px] font-bold">
-              Clocking out...
+              Closing the office...
             </p>
           </div>
         )}

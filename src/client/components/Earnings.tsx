@@ -36,8 +36,8 @@ export const EarnedCounter = ({ shown, target, flash, flashKey, counterRef }: Ea
 );
 
 /**
- * Money earned against the full pay of every job that is over (team back
- * or left with no team). Open jobs and teams still out add nothing.
+ * Fees earned against the most every finished post could pay (heard back,
+ * or closed with nobody sent). Open posts and running interviews add nothing.
  */
 export const PaceMeter = ({ pace }: { pace: Pace }) => {
   const label = paceLabel(pace);
@@ -46,7 +46,7 @@ export const PaceMeter = ({ pace }: { pace: Pace }) => {
       <div
         className="pace-track"
         role="meter"
-        aria-label="Pay earned on jobs that are over"
+        aria-label="Fees earned on posts that are finished"
         aria-valuemin={0}
         aria-valuemax={Math.max(1, pace.possible)}
         aria-valuenow={pace.earned}
@@ -62,27 +62,23 @@ export const PaceMeter = ({ pace }: { pace: Pace }) => {
 };
 
 type EarnChipProps = {
-  jobId: string;
   amount: number;
   tone: Tone;
   counterRef: RefObject<HTMLSpanElement | null>;
 };
 
 /**
- * "+$30" rising from the stamped slip to the EARNED counter. A job that
- * left with no team has no slip, so its chip rises from the report card's
- * money. Rendered only when motion is allowed; invisible when it is not
- * animating.
+ * "+$30" rising from the report card's money to the EARNED counter.
+ * Rendered only when motion is allowed; invisible when it is not animating.
  */
-export const EarnChip = ({ jobId, amount, tone, counterRef }: EarnChipProps) => {
+export const EarnChip = ({ amount, tone, counterRef }: EarnChipProps) => {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     const host = el?.offsetParent;
     const counter = counterRef.current;
     if (!el || !(host instanceof HTMLElement) || !counter) return;
-    const from =
-      host.querySelector(`.slip[data-job-id="${jobId}"]`) ?? host.querySelector('.report-money');
+    const from = host.querySelector('.report-money');
     if (!from) return;
     const h = host.getBoundingClientRect();
     const a = from.getBoundingClientRect();
@@ -94,7 +90,7 @@ export const EarnChip = ({ jobId, amount, tone, counterRef }: EarnChipProps) => 
     el.style.setProperty('--dx', `${b.left + b.width / 2 - h.left - x0}px`);
     el.style.setProperty('--dy', `${b.top + b.height / 2 - h.top - y0}px`);
     el.classList.add('anim-rise');
-  }, [jobId, counterRef]);
+  }, [counterRef]);
   return (
     <span ref={ref} className="earn-chip" data-tone={tone} aria-hidden="true">
       {plusMoney(amount)}

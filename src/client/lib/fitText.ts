@@ -9,28 +9,34 @@
 export const MIN_FIT = 0.72;
 
 /**
- * Every one-line or line-clamped text in a box whose size does not follow
- * its text: map slips, stamps, ribbons and quirk tags, worker names, the
- * header clock, hour, EARNED and pace label, report card money, need counts,
- * skill labels and the sign on the splash.
+ * Every one-line text in a box whose size does not follow its text: post
+ * slip pay, facts and time left, stamps and rating chips, tag chips, lobby
+ * badge names, skills and state lines, pick ribbons, the header clock, hour,
+ * game name, shift number, EARNED and pace label, report card money, need
+ * labels and counts, the Send button, and the sign on the splash.
  */
 export const FIT_SELECTOR = [
-  '.slip-pay',
-  '.slip-last',
+  '.post-pay',
+  '.post-facts',
+  '.post-left',
+  '.post-need-label',
+  '.tag-chip',
   '.stamp',
+  '.rate-chip',
   '.pick-ribbon',
-  '.pick-name',
-  '.pick-quirk',
   '.badge-name',
-  '.badge-state',
+  '.badge-skills',
+  '.badge-line',
   '.clock-card',
   '.clock-hour',
+  '.game-name',
+  '.shift-no',
   '.earned-count',
   '.pace-label',
   '.report-money',
   '.need-count',
   '.skill-label',
-  '.rate-chip',
+  '.send-btn',
   '.sign-title',
   '.sign-banner',
 ].join(',');

@@ -1,54 +1,48 @@
 // Pure play-state logic for one shift. The rules themselves live in
-// src/shared/engine.ts; this module only tracks what the player is doing.
+// src/shared/engine.ts; this module only tracks what the player is doing and
+// asks the engine who is where (applicantStates), what is legal (canAssign)
+// and what has come back (resultsUpTo).
 //
-// v3 hides every job's needs during play, so nothing here may tell the
-// player how well a team fits before that team is back from the job.
-import { canAssign, scoreShift, workerFreeAt } from '../../shared/engine';
+// Nothing here may tell the player how an interview will go before it ends.
+import { allApplicants, applicantStates, canAssign, resultsUpTo } from '../../shared/engine.ts';
 import type {
+  ApplicantState,
   Assignment,
   JobResult,
   Puzzle,
   ShiftJob,
-} from '../../shared/types';
+  ShiftWorker,
+} from '../../shared/types.ts';
 
 export const LAST_HOUR = 7;
 
 /** Hour index at which the shift closes (5pm). */
 export const CLOSING_HOUR = LAST_HOUR + 1;
 
+/** Seats in the lobby. */
+export const LOBBY_SEATS = 5;
+
 export type SavedProgress = { hour: number; assignments: Assignment[] };
 
 export type PlayState = {
   hour: number;
   assignments: Assignment[];
-  /** The job whose team is being built, or null. */
+  /** The post being filled, or null. */
   selectedJobId: string | null;
-  /** The team being built for the selected job; [0] is the leader. */
+  /** The applicants picked for the selected post, in tap order. */
   draftWorkerIds: string[];
-  /** "Next hour" was pressed once while jobs were about to expire. */
+  /** "Next hour" was pressed once while posts were about to expire. */
   armed: boolean;
-  /** Jobs that expired unassigned at the last hour change. */
-  expiredCount: number;
 };
 
 export type PlayAction =
   | { type: 'selectJob'; jobId: string }
   | { type: 'closeJob' }
   | { type: 'toggleWorker'; workerId: string }
-  | { type: 'sendTeam' }
+  | { type: 'send' }
   | { type: 'undoJob'; jobId: string }
   | { type: 'arm' }
   | { type: 'nextHour' };
-
-/**
- * A finished job: a team that is back, or a job that left with no team.
- * Holds the engine's result and the hour it finished.
- */
-export type ReturnedJob = {
-  job: ShiftJob;
-  result: JobResult;
-  backAt: number;
-};
 
 export const initialPlayState = (saved: SavedProgress | null): PlayState => ({
   hour: saved?.hour ?? 0,
@@ -56,101 +50,153 @@ export const initialPlayState = (saved: SavedProgress | null): PlayState => ({
   selectedJobId: null,
   draftWorkerIds: [],
   armed: false,
-  expiredCount: 0,
 });
 
 export const findAssignment = (
-  assignments: Assignment[],
+  assignments: readonly Assignment[],
   jobId: string
 ): Assignment | undefined => assignments.find((a) => a.jobId === jobId);
 
-const isOpen = (job: ShiftJob, hour: number): boolean =>
+/** On the board and still taking people at `hour`. */
+export const isOpen = (job: ShiftJob, hour: number): boolean =>
   job.arrives <= hour && hour < job.arrives + job.patience;
 
-/** Hours left before the job leaves, counting the current hour. */
+/** Hours left before the post closes, counting the current hour. */
 export const hoursLeft = (job: ShiftJob, hour: number): number =>
   job.arrives + job.patience - hour;
 
-/** Hour the team on `assignment` comes back (may be after closing). */
+/** Hour the people sent with `assignment` are heard back from (may be 5pm or later). */
 export const backAt = (job: ShiftJob, assignment: Assignment): number =>
   assignment.hour + job.duration;
 
-/**
- * Jobs whose team is back by `hour` (rule 15), newest first, with the
- * engine's rating, pay and outcome line. Teams still out are left out, so
- * nothing about them leaks. Empty if the engine rejects the assignments.
- */
-export const returnedJobs = (
-  puzzle: Puzzle,
-  hour: number,
-  assignments: Assignment[]
-): ReturnedJob[] => {
-  const back = assignments.flatMap((a) => {
-    const job = puzzle.jobs.find((j) => j.id === a.jobId);
-    return job && backAt(job, a) <= hour ? [{ job, at: backAt(job, a) }] : [];
-  });
-  if (back.length === 0) return [];
-  let results: JobResult[];
-  try {
-    results = scoreShift(puzzle, assignments).jobs;
-  } catch {
-    return [];
-  }
-  return back
-    .flatMap(({ job, at }) => {
-      const result = results.find((r) => r.jobId === job.id);
-      return result ? [{ job, result, backAt: at }] : [];
-    })
-    .sort((x, y) => y.backAt - x.backAt);
-};
+// ---------------------------------------------------------------------------
+// Applicants: who is where, and who sits in which seat
+// ---------------------------------------------------------------------------
 
-/**
- * Finished jobs for the reports sheet, newest first: teams that are back
- * and jobs that left with no team (stamped MISSED). Teams still out are
- * left out, so nothing about them leaks.
- */
-export const reportJobs = (
+/** Engine applicantStates, keyed by applicant id. */
+export const statesAt = (
   puzzle: Puzzle,
-  hour: number,
-  assignments: Assignment[]
-): ReturnedJob[] => {
-  const left = puzzle.jobs.filter(
-    (job) =>
-      !findAssignment(assignments, job.id) &&
-      job.arrives + job.patience <= hour
-  );
-  if (left.length === 0) return returnedJobs(puzzle, hour, assignments);
-  let results: JobResult[];
-  try {
-    results = scoreShift(puzzle, assignments).jobs;
-  } catch {
-    return returnedJobs(puzzle, hour, assignments);
-  }
-  const missed = left.flatMap((job) => {
-    const result = results.find((r) => r.jobId === job.id);
-    return result ? [{ job, result, backAt: job.arrives + job.patience }] : [];
-  });
-  return [...returnedJobs(puzzle, hour, assignments), ...missed].sort(
-    (x, y) => y.backAt - x.backAt
-  );
-};
-
-/** Pay from teams that are back. Teams still out count for nothing yet. */
-export const earnedSoFar = (returned: ReturnedJob[]): number =>
-  returned.reduce((sum, r) => sum + r.result.earned, 0);
-
-export const isFree = (
-  puzzle: Puzzle,
-  assignments: Assignment[],
-  workerId: string,
+  assignments: readonly Assignment[],
   hour: number
-): boolean => workerFreeAt(puzzle, assignments, workerId) <= hour;
+): Map<string, ApplicantState> =>
+  new Map(applicantStates(puzzle, assignments, hour).map((s) => [s.workerId, s]));
 
-/** Unassigned jobs that are gone once this hour ends. */
+/** In the building: free in the lobby, or away at an interview. */
+const isPresent = (state: ApplicantState | undefined): boolean =>
+  state !== undefined && (state.where === 'lobby' || state.where === 'interview');
+
+/** Free to send right now. */
+export const isFree = (states: Map<string, ApplicantState>, workerId: string): boolean =>
+  states.get(workerId)?.where === 'lobby';
+
+/**
+ * One step of seating. Everyone still present keeps their seat, a seat whose
+ * applicant left (hired) empties, and newcomers take the empty seats from the
+ * left. If there are more newcomers than empty seats the row grows.
+ */
+export const seatLobby = (
+  seats: readonly (string | null)[],
+  present: readonly string[]
+): (string | null)[] => {
+  const next: (string | null)[] = seats.map((id) => (id !== null && present.includes(id) ? id : null));
+  for (const id of present) {
+    if (next.includes(id)) continue;
+    const empty = next.indexOf(null);
+    if (empty === -1) next.push(id);
+    else next[empty] = id;
+  }
+  return next;
+};
+
+/**
+ * The lobby's seats at `hour`: an applicant id, or null for an empty seat.
+ * Seats are stable: a walk-in takes a seat a hired applicant left.
+ */
+export const lobbySeats = (
+  puzzle: Puzzle,
+  assignments: readonly Assignment[],
+  hour: number
+): (string | null)[] => {
+  const everyone = allApplicants(puzzle);
+  let seats: (string | null)[] = Array.from({ length: LOBBY_SEATS }, () => null);
+  for (let h = 0; h <= hour; h++) {
+    const states = statesAt(puzzle, assignments, h);
+    const present = everyone.filter((w) => isPresent(states.get(w.id))).map((w) => w.id);
+    seats = seatLobby(seats, present);
+  }
+  return seats;
+};
+
+/** Walk-ins who took a seat exactly at `hour` (queue order). None at 9am. */
+export const arrivalsAt = (
+  puzzle: Puzzle,
+  assignments: readonly Assignment[],
+  hour: number
+): ShiftWorker[] => {
+  if (hour <= 0) return [];
+  const before = statesAt(puzzle, assignments, hour - 1);
+  const now = statesAt(puzzle, assignments, hour);
+  return allApplicants(puzzle).filter(
+    (w) => before.get(w.id)?.where === 'queued' && isPresent(now.get(w.id))
+  );
+};
+
+// ---------------------------------------------------------------------------
+// The board
+// ---------------------------------------------------------------------------
+
+/**
+ * open: taking people now. sent: people sent this hour (can still be called
+ * back). out: interview running. done: heard back, or closed with nobody
+ * sent. preview: arrives next hour (title only).
+ */
+export type PostState = 'open' | 'sent' | 'out' | 'done' | 'preview';
+
+export type BoardItem = {
+  job: ShiftJob;
+  state: PostState;
+  assignment: Assignment | null;
+  /** The engine's result, only on a done post. */
+  result: JobResult | null;
+  /** Hour a done post was heard back from or closed. */
+  doneAt: number | null;
+};
+
+/**
+ * Everything the board shows at `hour`, in arrival order. Posts further in
+ * the future than next hour are left out. A post whose interview is still
+ * running carries no result, so nothing about it leaks.
+ */
+export const boardItems = (
+  puzzle: Puzzle,
+  hour: number,
+  assignments: readonly Assignment[]
+): BoardItem[] => {
+  const results = resultsUpTo(puzzle, assignments, hour);
+  return puzzle.jobs.flatMap((job): BoardItem[] => {
+    const assignment = findAssignment(assignments, job.id) ?? null;
+    const result = results.find((r) => r.jobId === job.id) ?? null;
+    if (result !== null) {
+      const doneAt = assignment !== null ? backAt(job, assignment) : job.arrives + job.patience;
+      return [{ job, state: 'done', assignment, result, doneAt }];
+    }
+    if (assignment !== null) {
+      const state: PostState = assignment.hour === hour ? 'sent' : 'out';
+      return [{ job, state, assignment, result: null, doneAt: null }];
+    }
+    if (isOpen(job, hour)) return [{ job, state: 'open', assignment: null, result: null, doneAt: null }];
+    if (job.arrives === hour + 1 && hour < LAST_HOUR) {
+      return [{ job, state: 'preview', assignment: null, result: null, doneAt: null }];
+    }
+    return [];
+  });
+};
+
+/** Open posts with nobody sent that are gone once this hour ends. */
 export const expiringJobs = (
   puzzle: Puzzle,
   hour: number,
-  assignments: Assignment[]
+  assignments: readonly Assignment[]
 ): ShiftJob[] =>
   puzzle.jobs.filter(
     (job) =>
@@ -160,47 +206,74 @@ export const expiringJobs = (
   );
 
 /**
- * Expiring jobs with no team while someone is still free. These make "Next
- * hour" ask for a second tap. Fit is never checked: that would give away
- * the hidden needs.
+ * Expiring posts with nobody sent while someone is still free. These make
+ * "Next hour" ask for a second tap. Fit is never checked.
  */
-export const unstaffedExpiring = (
+export const unfilledExpiring = (
   puzzle: Puzzle,
   hour: number,
-  assignments: Assignment[]
+  assignments: readonly Assignment[]
 ): ShiftJob[] => {
-  const anyoneFree = puzzle.workers.some((w) =>
-    isFree(puzzle, assignments, w.id, hour)
-  );
-  return anyoneFree ? expiringJobs(puzzle, hour, assignments) : [];
+  const states = applicantStates(puzzle, assignments, hour);
+  return states.some((s) => s.where === 'lobby') ? expiringJobs(puzzle, hour, assignments) : [];
 };
 
-/** The draft team as an assignment for the selected job, or null. */
+// ---------------------------------------------------------------------------
+// Sending
+// ---------------------------------------------------------------------------
+
+/** The picked applicants as a send for the selected post, or null. */
 export const draftAssignment = (state: PlayState): Assignment | null =>
   state.selectedJobId === null || state.draftWorkerIds.length === 0
     ? null
-    : {
-        jobId: state.selectedJobId,
-        workerIds: state.draftWorkerIds,
-        hour: state.hour,
-      };
+    : { jobId: state.selectedJobId, workerIds: state.draftWorkerIds, hour: state.hour };
+
+export type SendHint = {
+  /** The Send button's text: what it does, or what is still missing. */
+  button: string;
+  /** A line beside the button. */
+  note: string;
+};
+
+/**
+ * Words for the Send row. Whether the send is legal is the engine's call
+ * (canAssign); this only says what the post still wants.
+ */
+export const sendHint = (job: ShiftJob, names: readonly string[]): SendHint => {
+  const picked = names.length;
+  const missing = job.slots - picked;
+  if (job.team) {
+    if (picked === 0) return { button: `Pick ${job.slots} people`, note: 'A team post takes exactly three.' };
+    if (missing > 0) {
+      return { button: `Pick ${missing} more`, note: `${picked} of ${job.slots} picked. They are judged together.` };
+    }
+    return { button: 'Send team', note: 'All three are judged together.' };
+  }
+  if (picked === 0) {
+    return {
+      button: job.slots === 1 ? 'Pick someone' : `Pick 1 or ${job.slots}`,
+      note: job.slots === 1 ? 'Tap the person to send.' : 'Tap who to send. Each is judged alone.',
+    };
+  }
+  if (missing > 0) {
+    return {
+      button: `Send ${picked}`,
+      note: `${missing === 1 ? '1 opening stays' : `${missing} openings stay`} empty. You can add someone.`,
+    };
+  }
+  return { button: picked === 1 ? 'Send' : `Send ${picked}`, note: picked === 1 ? 'Ready to go.' : 'Each is judged alone.' };
+};
 
 export const makePlayReducer =
   (puzzle: Puzzle) =>
   (state: PlayState, action: PlayAction): PlayState => {
     switch (action.type) {
       case 'selectJob': {
-        // Assigned tickets are undone with undoJob, never selected.
+        // A post with people on it is undone with undoJob, never selected.
         if (findAssignment(state.assignments, action.jobId)) return state;
         const job = puzzle.jobs.find((j) => j.id === action.jobId);
         if (!job || !isOpen(job, state.hour)) return state;
-        return {
-          ...state,
-          selectedJobId:
-            state.selectedJobId === action.jobId ? null : action.jobId,
-          draftWorkerIds: [],
-          armed: false,
-        };
+        return { ...state, selectedJobId: action.jobId, draftWorkerIds: [], armed: false };
       }
       case 'closeJob':
         return { ...state, selectedJobId: null, draftWorkerIds: [] };
@@ -211,27 +284,21 @@ export const makePlayReducer =
         if (state.draftWorkerIds.includes(workerId)) {
           return {
             ...state,
-            draftWorkerIds: state.draftWorkerIds.filter(
-              (id) => id !== workerId
-            ),
+            draftWorkerIds: state.draftWorkerIds.filter((id) => id !== workerId),
             armed: false,
           };
         }
-        // Any free worker can join; there is no crew-size cap (rule 7).
-        if (!isFree(puzzle, state.assignments, workerId, state.hour)) {
-          return state;
+        if (!isFree(statesAt(puzzle, state.assignments, state.hour), workerId)) return state;
+        if (state.draftWorkerIds.length >= job.slots) {
+          // One opening: a new tap swaps the pick. More: the post is full.
+          if (job.slots !== 1) return state;
+          return { ...state, draftWorkerIds: [workerId], armed: false };
         }
-        return {
-          ...state,
-          draftWorkerIds: [...state.draftWorkerIds, workerId],
-          armed: false,
-        };
+        return { ...state, draftWorkerIds: [...state.draftWorkerIds, workerId], armed: false };
       }
-      case 'sendTeam': {
+      case 'send': {
         const next = draftAssignment(state);
-        if (next === null || !canAssign(puzzle, state.assignments, next)) {
-          return state;
-        }
+        if (next === null || !canAssign(puzzle, state.assignments, next)) return state;
         return {
           ...state,
           assignments: [...state.assignments, next],
@@ -242,13 +309,11 @@ export const makePlayReducer =
       }
       case 'undoJob': {
         const existing = findAssignment(state.assignments, action.jobId);
-        // Only this hour's teams can be called back.
+        // Only this hour's sends can be called back.
         if (!existing || existing.hour !== state.hour) return state;
         return {
           ...state,
-          assignments: state.assignments.filter(
-            (a) => a.jobId !== action.jobId
-          ),
+          assignments: state.assignments.filter((a) => a.jobId !== action.jobId),
           armed: false,
         };
       }
@@ -262,8 +327,6 @@ export const makePlayReducer =
           selectedJobId: null,
           draftWorkerIds: [],
           armed: false,
-          expiredCount: expiringJobs(puzzle, state.hour, state.assignments)
-            .length,
         };
       }
     }

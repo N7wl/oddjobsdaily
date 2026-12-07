@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 @import './fonts.css';
 
-/* Odd Jobs Daily - small-town office palette.
-   Paper, cork, ink, and ONE accent (municipal teal) for actions/selection.
+/* Now Hiring: a small recruitment agency office.
+   Paper, cork, ink, and ONE accent (office teal) for actions and selection.
    Rating colours are functional and always paired with a text label. */
 @theme {
   --color-cork: #b98b5a;
@@ -20,11 +20,9 @@
   --color-brass: #d3a93a;
   --color-great: #1d6b35;
   --color-ok: #7a5a00;
-  --color-messy: #a5460c;
-  --color-disaster: #a11d18;
+  --color-rejected: #a11d18;
   --color-missed: #57504a;
-  /* the red string from the agency to a job: a thing on the board, not UI */
-  --color-string: #b3352c;
+  --color-wall: #dcc9a8;
 
   --font-type: 'Courier Prime', 'Courier New', monospace;
   --font-sign: 'Roboto Slab', Georgia, serif;
@@ -45,7 +43,7 @@
 
   body {
     margin: 0;
-    background-color: var(--color-cork);
+    background-color: var(--color-wall);
     color: var(--color-ink);
     font-family: var(--font-type);
     -webkit-font-smoothing: antialiased;
@@ -79,6 +77,14 @@
   .screen {
     height: 100vh;
     height: 100dvh;
+  }
+
+  /* the office wall behind everything */
+  .office {
+    background-color: var(--color-wall);
+    background-image:
+      radial-gradient(ellipse at 50% 0%, rgb(255 246 226 / 0.55), transparent 60%),
+      radial-gradient(ellipse at 50% 100%, rgb(60 36 14 / 0.2), transparent 65%);
   }
 
   .cork {
@@ -155,133 +161,132 @@
     font-weight: 700;
   }
 
-  /* ---------- town map ---------- */
+  /* ---------- job board ---------- */
 
-  .map-board {
-    background: transparent;
-  }
-
-  /* the town map: a big sheet of paper pinned to the cork */
-  .map-sheet {
-    border-radius: 2px;
-    background-color: var(--color-paper);
+  /* a framed cork board on the office wall */
+  .board {
+    margin: 6px 6px 0;
+    border: 4px solid var(--color-wood);
+    border-radius: 4px;
+    background-color: var(--color-cork);
     background-image:
-      radial-gradient(ellipse at 30% 20%, rgb(255 255 255 / 0.5), transparent 60%),
-      radial-gradient(ellipse at 80% 90%, rgb(125 86 48 / 0.12), transparent 55%);
+      radial-gradient(ellipse at 50% 0%, rgb(255 236 200 / 0.28), transparent 60%),
+      radial-gradient(ellipse at 50% 100%, rgb(60 36 14 / 0.3), transparent 65%),
+      var(--cork-noise);
     box-shadow:
-      0 2px 3px rgb(42 33 26 / 0.35),
-      0 10px 18px -6px rgb(42 33 26 / 0.5);
+      inset 0 2px 6px rgb(0 0 0 / 0.35),
+      0 2px 4px rgb(42 33 26 / 0.4);
+    overflow: hidden;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    .map-sheet {
-      transition: translate 220ms ease;
-    }
+  .board-head {
+    display: flex;
+    flex: none;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 1px 8px 4px;
+    background: var(--color-wood);
+    color: var(--color-paper);
   }
 
-  /* brass pins in the sheet's corners */
-  .map-sheet::before,
-  .map-sheet::after {
-    content: '';
-    position: absolute;
-    z-index: 1;
-    top: -3px;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #f8e39a, var(--color-brass) 55%, #7c5d12);
-    box-shadow: 0 2px 2px rgb(0 0 0 / 0.4);
-    pointer-events: none;
-  }
-
-  .map-sheet::before {
-    left: -3px;
-  }
-
-  .map-sheet::after {
-    right: -3px;
-  }
-
-  .map-label {
+  .board-title,
+  .lobby-title {
     font-family: var(--font-sign);
     font-size: 12px;
-    font-style: italic;
-    fill: var(--color-ink);
-    paint-order: stroke;
-    stroke: var(--color-paper);
-    stroke-width: 3px;
-    stroke-linejoin: round;
-  }
-
-  .map-label[data-bold='true'] {
-    font-style: normal;
+    line-height: 16px;
     font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
   }
 
-  .map-title {
-    font-family: var(--font-sign);
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    fill: var(--color-ink);
-  }
-
-  /* next hour's arrivals, pencilled in */
-  .pencil circle {
-    stroke: var(--color-ink-soft);
-    stroke-width: 1.3px;
-    stroke-dasharray: 3 3;
-    opacity: 0.75;
-  }
-
-  .pencil text {
+  .board-count,
+  .lobby-count {
     font-family: var(--font-label);
     font-size: 12px;
+    line-height: 16px;
     font-weight: 700;
-    fill: var(--color-ink-soft);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
   }
 
-  .red-string {
-    fill: none;
-    stroke: var(--color-string);
-    stroke-width: 1.7px;
-    stroke-linecap: round;
+  .board-scroll {
+    padding: 11px 9px 10px;
   }
 
-  .string-pin {
-    fill: var(--color-string);
-    stroke: #5e1712;
-    stroke-width: 1px;
+  .board-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
-  /* a job pinned on the map */
-  .slip {
-    position: absolute;
-    z-index: 2;
+  .board-heading {
+    width: fit-content;
+    margin: 10px 0 7px;
+    padding: 1px 7px;
+    border-radius: 2px;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .board-empty {
+    max-width: 280px;
+    margin: 4px auto 6px;
+    padding: 10px 14px;
+    border-radius: 3px;
+    font-size: 13px;
+    line-height: 20px;
+    text-align: center;
+  }
+
+  /* next hour's arrivals: a faint slip with the title only */
+  .board-previews {
+    gap: 6px 10px;
+  }
+
+  .post-preview {
+    padding: 5px 10px;
+    border: 1.5px dashed rgb(42 33 26 / 0.7);
+    border-radius: 3px;
+    background: rgb(251 243 223 / 0.5);
+    color: var(--color-ink);
+    font-family: var(--font-sign);
+    font-size: 13px;
+    line-height: 17px;
+    font-weight: 700;
+  }
+
+  /* a job post pinned on the board */
+  .post-slip {
+    position: relative;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 56px;
-    height: 44px;
-    padding: 6px 2px 2px;
+    gap: 3px;
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 10px 8px;
     border: 0;
     border-radius: 3px;
     color: var(--color-ink);
+    font: inherit;
+    text-align: left;
     background-color: var(--color-laminate);
-    background-image: repeating-linear-gradient(
-      to bottom,
-      transparent 0 13px,
-      rgb(42 33 26 / 0.06) 13px 14px
-    );
     box-shadow:
       0 1px 2px rgb(42 33 26 / 0.4),
       0 5px 8px -4px rgb(42 33 26 / 0.55);
   }
 
   /* the pin */
-  .slip::before {
-    content: '';
+  .post-pin {
     position: absolute;
     top: -5px;
     left: 50%;
@@ -293,8 +298,25 @@
     box-shadow: 0 2px 2px rgb(0 0 0 / 0.45);
   }
 
-  .slip-pay {
+  .post-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .post-title {
+    flex: 1;
     min-width: 0;
+    font-family: var(--font-sign);
+    font-size: 14px;
+    line-height: 18px;
+    font-weight: 700;
+  }
+
+  .post-pay {
+    flex: none;
+    max-width: 46%;
     font-family: var(--font-type);
     font-size: 15px;
     line-height: 18px;
@@ -302,97 +324,234 @@
     white-space: nowrap;
   }
 
-  .slip[data-last='true'] {
+  .post-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
     justify-content: space-between;
-    padding-bottom: 0;
-    outline: 2px solid var(--color-disaster);
-    outline-offset: -1px;
+    gap: 0 8px;
+    font-family: var(--font-label);
+    font-size: 13px;
+    line-height: 16px;
   }
 
-  .slip-last {
-    align-self: stretch;
-    margin: 0 -2px;
-    border-radius: 0 0 3px 3px;
-    background: var(--color-disaster);
-    color: #fff;
-    font-family: var(--font-label);
-    font-size: 12px;
-    line-height: 14px;
+  .post-client {
+    min-width: 0;
+    color: var(--color-ink-soft);
     font-weight: 700;
-    letter-spacing: 0.02em;
-    text-align: center;
-    text-transform: uppercase;
+  }
+
+  .post-facts {
+    flex: none;
+    max-width: 100%;
+    font-weight: 700;
     white-space: nowrap;
   }
 
-  .slip[data-selected='true'] {
-    z-index: 3;
-    outline: 3px solid var(--color-accent);
-    outline-offset: 1px;
-    translate: 0 -2px;
-  }
-
-  .slip[data-state='sent'] {
-    background-color: var(--color-accent-wash);
-    justify-content: flex-start;
-    padding-top: 4px;
-  }
-
-  .slip[data-state='out'] {
-    background-color: var(--color-paper-dim);
-    justify-content: flex-start;
-    padding-top: 4px;
-  }
-
-  .slip[data-state='back'] {
-    padding-top: 5px;
-  }
-
-  /* the team's portraits hang along the slip's foot */
-  .slip-team {
+  .post-chips {
     display: flex;
-    margin-top: 1px;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
   }
 
-  .slip-team > * + * {
-    margin-left: -6px;
+  .post-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 3px;
   }
 
-  .slip-more {
-    position: relative;
-    padding: 0 3px;
-    border-radius: 4px;
-    background: var(--color-ink);
-    color: var(--color-paper);
+  .post-left {
+    flex: none;
+    max-width: 50%;
+    padding: 1px 6px;
+    border: 1px solid var(--color-ink-soft);
+    border-radius: 2px;
     font-family: var(--font-label);
     font-size: 12px;
-    line-height: 19px;
+    line-height: 15px;
     font-weight: 700;
+    white-space: nowrap;
   }
 
-  .slip:focus-visible {
+  .post-left[data-last='true'] {
+    border-color: var(--color-rejected);
+    background: var(--color-rejected);
+    color: #fff;
+    text-transform: uppercase;
+  }
+
+  .post-slip[data-last='true'] {
+    outline: 2px solid var(--color-rejected);
+    outline-offset: -1px;
+  }
+
+  /* the team post: a framed slip with a banner */
+  .post-slip[data-team='true'] {
+    box-shadow:
+      inset 0 0 0 2px var(--color-accent),
+      0 1px 2px rgb(42 33 26 / 0.4),
+      0 5px 8px -4px rgb(42 33 26 / 0.55);
+  }
+
+  .post-ribbon {
+    margin: -3px 0 3px;
+    padding: 2px 8px;
+    border-radius: 2px;
+    background: var(--color-accent);
+    color: #fff;
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 15px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .post-slip[data-selected='true'] {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+
+  .post-slip[data-state='sent'] {
+    background-color: var(--color-accent-wash);
+  }
+
+  .post-slip[data-state='out'] {
+    background-color: var(--color-paper-dim);
+  }
+
+  .post-away {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .post-away-text {
+    min-width: 0;
+    font-size: 13px;
+    line-height: 17px;
+  }
+
+  .post-undo {
+    color: var(--color-accent-deep);
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 15px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  /* a closed post: stamps, title and the fee on one line */
+  .post-slip[data-state='done'] {
+    justify-content: center;
+    padding: 5px 10px;
+    background-color: var(--color-paper-dim);
+    box-shadow: 0 1px 2px rgb(42 33 26 / 0.4);
+  }
+
+  .post-done {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .post-stamps {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 76px;
+  }
+
+  .post-title-done {
+    font-size: 13px;
+    line-height: 17px;
+  }
+
+  .post-slip:focus-visible {
     outline: 3px solid var(--color-ink);
     outline-offset: 2px;
   }
 
-  .map-note {
-    position: absolute;
-    z-index: 4;
-    top: 14px;
-    left: 50%;
-    margin: 0;
-    padding: 4px 10px;
-    translate: -50% 0;
-    border-radius: 3px;
-    background: var(--color-ink);
-    color: var(--color-paper);
-    font-family: var(--font-label);
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 700;
+  /* what a post asks for: a bar and the number per skill */
+  .post-needs {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  .post-need {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .post-need-label {
+    flex: none;
+    width: 52px;
     white-space: nowrap;
-    pointer-events: none;
-    box-shadow: 0 2px 4px rgb(0 0 0 / 0.4);
+  }
+
+  .need-pips {
+    position: relative;
+    flex: 1;
+    height: 10px;
+    border: 1.5px solid var(--color-ink);
+    border-radius: 2px;
+    background: var(--color-laminate);
+    overflow: hidden;
+  }
+
+  .need-pips-fill {
+    display: block;
+    height: 100%;
+    background: var(--color-ink);
+  }
+
+  .post-need-num {
+    flex: none;
+    min-width: 1.3em;
+    font-family: var(--font-type);
+    font-size: 16px;
+    line-height: 18px;
+    font-weight: 700;
+    text-align: right;
+  }
+
+  .post-needs[data-compact='true'] {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    min-width: 0;
+    margin-top: 0;
+  }
+
+  .post-needs[data-compact='true'] .post-need {
+    gap: 4px;
+  }
+
+  .post-needs[data-compact='true'] .post-need-label {
+    width: auto;
+    max-width: 52px;
+  }
+
+  .post-needs[data-compact='true'] .need-pips {
+    flex: none;
+    width: 38px;
+    height: 9px;
+  }
+
+  .post-needs[data-compact='true'] .post-need-num {
+    min-width: 0;
+    font-size: 14px;
   }
 
   .tag-chip {
@@ -425,42 +584,18 @@
 
   /* ---------- header ---------- */
 
-  .reports-tab {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex: none;
-    min-height: 44px;
-    padding: 0 8px;
-    border: 0;
-    border-radius: 4px 4px 0 0;
-    background: var(--color-paper);
-    color: var(--color-ink);
-    font-family: var(--font-label);
-    font-size: 12px;
-    line-height: 15px;
+  .game-name {
+    font-family: var(--font-sign);
+    font-size: 14px;
+    line-height: 18px;
     font-weight: 700;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
-    align-self: flex-end;
-    box-shadow: inset 0 -2px 0 var(--color-brass);
+    white-space: nowrap;
   }
 
-  .reports-count {
-    min-width: 22px;
-    padding: 2px 5px;
-    border-radius: 999px;
-    background: var(--color-ink);
-    color: var(--color-paper);
-    font-size: 12px;
-    line-height: 14px;
-    text-align: center;
-  }
-
-  .reports-tab[data-fresh='true'] .reports-count {
-    background: var(--color-accent);
-    color: #fff;
+  .shift-no {
+    white-space: nowrap;
   }
 
   /* ---------- bottom sheet ---------- */
@@ -516,6 +651,19 @@
     padding-top: 4px;
   }
 
+  /* the Send row, pinned under the scrolling body */
+  .sheet-foot {
+    border-top: 1px dashed var(--color-ink-soft);
+    background: var(--color-paper);
+  }
+
+  .send-btn {
+    min-width: 116px;
+    max-width: 56%;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
   .ticket-facts {
     display: flex;
     flex-wrap: wrap;
@@ -537,36 +685,38 @@
   }
 
   .ticket-facts li[data-last='true'] {
-    border-color: var(--color-disaster);
-    background: var(--color-disaster);
+    border-color: var(--color-rejected);
+    background: var(--color-rejected);
     color: #fff;
     text-transform: uppercase;
   }
 
-  /* a worker to pick in the ticket sheet */
+  /* an applicant to pick in a post's sheet: one row each */
   .pick {
     position: relative;
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    min-width: 0;
-    min-height: 44px;
-    padding: 6px 2px 5px;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+    min-height: 48px;
+    padding: 6px 8px;
     border: 1.5px solid var(--color-rule);
     border-radius: 8px;
     color: var(--color-ink);
+    font: inherit;
+    text-align: left;
     background: linear-gradient(160deg, var(--color-laminate), #f3ecd6);
     box-shadow: 0 2px 3px rgb(42 33 26 / 0.3);
   }
 
   .pick[aria-pressed='true'] {
     border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent);
+    box-shadow: 0 0 0 2px var(--color-accent);
     background: var(--color-accent-wash);
   }
 
   .pick[data-away='true'] {
+    align-items: center;
     background: var(--color-paper-dim);
     box-shadow: none;
     border-style: dashed;
@@ -577,12 +727,17 @@
     opacity: 0.55;
   }
 
-  /* A plain tick on every picked worker: the order they were tapped in never matters. */
+  .pick-face {
+    position: relative;
+    flex: none;
+  }
+
+  /* A plain tick on every picked applicant: the order never matters. */
   .pick-tick {
     position: absolute;
     z-index: 1;
     top: -7px;
-    right: -5px;
+    right: -7px;
     display: grid;
     place-items: center;
     width: 20px;
@@ -593,23 +748,42 @@
     color: #fff;
   }
 
-  /* In the flow under the portrait, so it never covers the face. */
+  .pick-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .pick-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1px 6px;
+  }
+
+  .pick-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-sign);
+    font-size: 14px;
+    line-height: 18px;
+    font-weight: 700;
+  }
+
   .pick-ribbon {
     max-width: 100%;
-    min-height: 14px;
-    padding: 0 3px;
+    padding: 0 4px;
     border-radius: 2px;
     background: var(--color-ink);
     color: var(--color-paper);
     font-family: var(--font-label);
     font-size: 12px;
-    line-height: 14px;
+    line-height: 15px;
     font-weight: 700;
     white-space: nowrap;
-  }
-
-  .pick-ribbon[data-kind='none'] {
-    background: none;
   }
 
   .pick-ribbon[data-kind='firedUp'] {
@@ -617,48 +791,46 @@
     color: #fff;
   }
 
-  .pick-ribbon[data-kind='away'] {
-    background: var(--color-ink-soft);
-  }
-
-  .pick-name {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-    height: 30px;
-    margin-top: 1px;
-    font-family: var(--font-sign);
+  .pick-skills {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+    font-family: var(--font-label);
     font-size: 12px;
-    line-height: 15px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    text-align: center;
+    line-height: 18px;
+    white-space: nowrap;
   }
 
   .pick-skill {
-    display: flex;
-    justify-content: space-between;
-    padding: 0 2px;
-    font-family: var(--font-label);
-    font-size: 12px;
-    line-height: 15px;
+    color: var(--color-ink-soft);
   }
 
-  .pick-quirk {
-    max-width: 100%;
-    white-space: nowrap;
-    padding: 0 3px;
-    border: 1px solid var(--color-ink-soft);
-    border-radius: 2px;
-    font-family: var(--font-label);
-    font-size: 12px;
-    line-height: 15px;
+  .pick-skill b {
+    color: var(--color-ink);
+    font-size: 14px;
+  }
+
+  /* the skills the open post asks for, in bold: a reading aid, not a verdict */
+  .pick-skill[data-needed='true'] {
+    color: var(--color-ink);
     font-weight: 700;
   }
 
-  .id-photo {
+  .pick-cv {
+    font-family: var(--font-label);
+    font-size: 13px;
+    line-height: 17px;
+  }
+
+  .pick-trait {
+    color: var(--color-accent-deep);
+    font-family: var(--font-label);
+    font-size: 13px;
+    line-height: 17px;
+    font-weight: 700;
+  }
+
+    .id-photo {
     padding: 3px;
     border: 1.5px solid var(--color-rule);
     border-radius: 6px;
@@ -676,29 +848,109 @@
     background: var(--color-ink);
   }
 
-  .quirk-note {
+  /* the CV line: typed, in italics */
+  .cv-line {
+    font-size: 14px;
+    line-height: 19px;
+    font-style: italic;
+  }
+
+  .regular-mark {
+    display: inline-block;
+    flex: none;
+  }
+
+  .regular-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0 6px;
+    border: 1px solid var(--color-ink-soft);
+    border-radius: 999px;
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  /* the hidden trait: a dashed blank until it is known */
+  .trait-note {
     padding: 8px 10px;
-    border: 1px dashed var(--color-ink-soft);
+    border: 1.5px dashed var(--color-ink-soft);
     border-radius: 4px;
     background: var(--color-laminate);
+  }
+
+  .trait-note[data-known='true'] {
+    border: 2px solid var(--color-accent);
+    background: var(--color-accent-wash);
+  }
+
+  /* a trait named on a report */
+  .trait-line {
+    padding-left: 8px;
+    border-left: 3px solid var(--color-accent);
+    font-family: var(--font-label);
+    font-size: 13px;
+    line-height: 17px;
+  }
+
+  .trait-line[data-counted='false'] {
+    border-left-color: var(--color-rule);
+    color: var(--color-ink-soft);
+  }
+
+  .chem-line {
+    padding: 4px 8px;
+    border: 1px dashed var(--color-ink-soft);
+    border-radius: 3px;
+    background: var(--color-laminate);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .walkin-note {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 6px;
+    border-radius: 3px;
+    background: var(--color-accent-wash);
+    font-family: var(--font-label);
+    font-size: 13px;
+    line-height: 17px;
+  }
+
+  .team-note {
+    padding: 6px 8px;
+    border: 2px solid var(--color-accent);
+    border-radius: 4px;
+    background: var(--color-accent-wash);
+    font-family: var(--font-label);
+    font-size: 13px;
+    line-height: 17px;
+  }
+
+  .post-needs-box {
+    padding: 6px 8px;
+    border: 1px solid var(--color-rule);
+    border-radius: 4px;
+    background: var(--color-laminate);
+  }
+
+  .post-outcome {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--color-rule);
   }
 
   .label[data-free='true'] {
     color: var(--color-accent-deep);
   }
 
-  .report-row {
-    padding: 10px 0;
-  }
-
-  .report-row[data-focus='true'] {
-    margin: 0 -8px;
-    padding: 10px 8px;
-    border-radius: 4px;
-    background: var(--color-accent-wash);
-  }
-
-  /* the job's why line on the result sheet: a pencilled margin note */
+  /* a quoted line: a pencilled margin note */
   .why-note {
     padding-left: 8px;
     border-left: 3px solid var(--color-ink-soft);
@@ -750,7 +1002,7 @@
     white-space: nowrap;
   }
 
-  /* MUSCLE, INTELLIGENCE, CHARM in a fixed-width slot: one line, fitted */
+  /* Code, Logic, People in a fixed-width slot: one line, fitted */
   .skill-label {
     white-space: nowrap;
   }
@@ -789,11 +1041,8 @@
   .rate-ok {
     --rate: var(--color-ok);
   }
-  .rate-messy {
-    --rate: var(--color-messy);
-  }
-  .rate-disaster {
-    --rate: var(--color-disaster);
+  .rate-rejected {
+    --rate: var(--color-rejected);
   }
   .rate-missed {
     --rate: var(--color-missed);
@@ -833,24 +1082,11 @@
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.5);
   }
 
-  /* a result row's stamp: DISASTER fits in 100px */
+  /* a result row's stamp: HIRED, JUST fits in 100px */
   .stamp.stamp-row {
     font-size: 13px;
     line-height: 18px;
     letter-spacing: 0.04em;
-  }
-
-  /* fits across a 56px slip */
-  .stamp.stamp-mini {
-    max-width: none;
-    padding: 0 3px;
-    border-width: 1.5px;
-    font-family: var(--font-label);
-    font-size: 12px;
-    line-height: 14px;
-    letter-spacing: 0;
-    rotate: -8deg;
-    background: rgb(255 253 246 / 0.85);
   }
 
   /* the big stamp on a report card */
@@ -921,14 +1157,11 @@
   .earned-count[data-flash='ok'] {
     --flash: var(--color-ok);
   }
-  .earned-count[data-flash='messy'] {
-    --flash: var(--color-messy);
-  }
   .earned-count[data-flash='bad'] {
-    --flash: var(--color-disaster);
+    --flash: var(--color-rejected);
   }
 
-  /* the report cards' layer over the map: a tap anywhere moves on */
+  /* the report cards' layer over the board: a tap anywhere moves on */
   .report-layer {
     position: absolute;
     inset: 0;
@@ -937,20 +1170,19 @@
     flex-direction: column;
     justify-content: flex-start;
     padding: 12px 10px;
-    background: rgb(42 33 26 / 0.32);
+    background: rgb(42 33 26 / 0.45);
     cursor: pointer;
-  }
-
-  .report-layer[data-place='low'] {
-    justify-content: flex-end;
   }
 
   .report-card {
     position: relative;
     width: 100%;
     max-width: 420px;
+    max-height: 100%;
     margin: 0 auto;
     padding: 10px 12px 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-radius: 3px;
     border-top: 6px solid var(--rate-edge, var(--color-ink-soft));
     color: var(--color-ink);
@@ -966,11 +1198,8 @@
   .report-card[data-tone='ok'] {
     --rate-edge: var(--color-ok);
   }
-  .report-card[data-tone='messy'] {
-    --rate-edge: var(--color-messy);
-  }
   .report-card[data-tone='bad'] {
-    --rate-edge: var(--color-disaster);
+    --rate-edge: var(--color-rejected);
   }
 
   .report-money {
@@ -983,7 +1212,14 @@
     white-space: nowrap;
   }
 
-  /* the job's full pay beside what was earned: "+$27 of $90" */
+  /* the full fee beside what was earned: "+$24 of $40" */
+
+  .report-post {
+    color: var(--color-ink-soft);
+    font-size: 14px;
+    font-weight: 400;
+  }
+
   .report-of {
     color: var(--color-ink-soft);
     /* 16px beside the 24px amount, in em so the pair shrinks together */
@@ -995,8 +1231,8 @@
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
-    /* nothing on the card pans, so a held finger is never taken over */
-    touch-action: none;
+    /* only a long card scrolls; a held finger is otherwise left alone */
+    touch-action: pan-y;
   }
 
   /* the time left before the card moves on, along its top edge */
@@ -1017,12 +1253,6 @@
     min-width: 88px;
     border-color: var(--color-ink-soft);
     color: var(--color-ink);
-  }
-
-  /* a slip whose report is up sits above the layer; taps fall through to it */
-  .slip[data-spotlight] {
-    z-index: 6;
-    pointer-events: none;
   }
 
   /* "+$30" flying to the counter: only ever seen while it animates */
@@ -1049,42 +1279,48 @@
   .earn-chip[data-tone='ok'] {
     --chip: var(--color-ok);
   }
-  .earn-chip[data-tone='messy'] {
-    --chip: var(--color-messy);
-  }
   .earn-chip[data-tone='bad'] {
-    --chip: var(--color-disaster);
+    --chip: var(--color-rejected);
   }
 
-  /* a called-back team's portraits, popping off the slip's foot */
-  .slip-leaving {
-    position: absolute;
-    bottom: -9px;
-    left: 50%;
-    translate: -50% 0;
-    pointer-events: none;
-  }
+  /* ---------- the lobby: applicants as ID badges ---------- */
 
-  /* ---------- worker badges (the row under the map) ---------- */
-
-  .tray {
+  .lobby {
+    margin-top: 6px;
     background: linear-gradient(var(--color-cork-deep), #6a4827);
     border-top: 2px solid var(--color-wood);
     box-shadow: inset 0 3px 5px rgb(0 0 0 / 0.3);
+    color: var(--color-paper);
+  }
+
+  .lobby-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 8px 0;
+  }
+
+  .lobby-seats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    padding: 2px 6px 5px;
   }
 
   .badge {
-    container-type: inline-size;
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 0;
     min-width: 0;
     min-height: 44px;
-    padding: 3px 2px 2px;
+    padding: 4px 2px 3px;
     border: 1.5px solid var(--color-rule);
     border-radius: 7px;
     color: var(--color-ink);
+    font: inherit;
     background: linear-gradient(160deg, var(--color-laminate), #f3ecd6);
     box-shadow: 0 2px 4px rgb(0 0 0 / 0.4);
   }
@@ -1099,46 +1335,111 @@
     opacity: 0.6;
   }
 
+  .badge > .regular-mark {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+  }
+
+  /* the trait is known: a small mark in the corner */
+  .badge-known {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    display: grid;
+    place-items: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    color: #fff;
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 1;
+    font-weight: 700;
+  }
+
   .badge-name {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
     overflow: hidden;
     width: 100%;
-    height: 28px;
     margin-top: 1px;
     font-family: var(--font-sign);
     font-size: 12px;
-    line-height: 14px;
+    line-height: 15px;
     font-weight: 700;
     letter-spacing: -0.02em;
     text-align: center;
+    white-space: nowrap;
   }
 
-  .badge-state {
+  .badge-skills {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
     max-width: 100%;
     font-family: var(--font-label);
     font-size: 12px;
     line-height: 14px;
+    white-space: nowrap;
+    color: var(--color-ink-soft);
+  }
+
+  .badge-skills b {
+    margin-left: 1px;
+    color: var(--color-ink);
+  }
+
+  .badge-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    margin-top: 1px;
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 14px;
     font-weight: 700;
+  }
+
+  .badge-line {
+    max-width: 100%;
+    min-height: 14px;
     white-space: nowrap;
     color: var(--color-accent-deep);
   }
 
-  .badge[data-away='true'] .badge-state {
+  .badge[data-away='true'] .badge-line {
     color: var(--color-ink);
   }
 
-  /* "back at 2pm" when the badge is wide enough, "back 2pm" when not */
-  .badge-at {
-    display: none;
+  .badge-sub {
+    padding: 0 3px;
+    border-radius: 2px;
   }
 
-  @container (min-width: 68px) {
-    .badge-at {
-      display: inline;
-    }
+  .badge-sub[data-kind='burntOut'] {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+
+  .badge-sub[data-kind='firedUp'] {
+    background: var(--color-accent);
+    color: #fff;
+  }
+
+  /* a seat nobody is in */
+  .badge-empty {
+    justify-content: center;
+    border-style: dashed;
+    border-color: rgb(251 243 223 / 0.7);
+    background: rgb(42 33 26 / 0.25);
+    box-shadow: none;
+    color: var(--color-paper);
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 15px;
+    font-weight: 700;
+    text-align: center;
   }
 
   .badge:focus-visible {
@@ -1220,14 +1521,14 @@
     box-shadow: 0 6px 14px rgb(0 0 0 / 0.5);
   }
 
-  /* over the map and the footer the tip lets taps through to what is
+  /* over the board and the footer the tip lets taps through to what is
      under it; only its button takes a tap */
-  .coach[data-place='map'],
+  .coach[data-place='board'],
   .coach[data-place='above-next'] {
     pointer-events: none;
   }
 
-  .coach[data-place='map'] {
+  .coach[data-place='board'] {
     bottom: 12px;
   }
 
@@ -1235,8 +1536,8 @@
     bottom: calc(100% + 8px);
   }
 
-  /* inside the ticket sheet the tip sits in the flow, so it never hides
-     the job's story */
+  /* inside the post's sheet the tip sits in the flow, so it never hides
+     the post */
   .coach[data-place='above-picks'],
   .coach[data-place='above-send'] {
     position: relative;
@@ -1245,8 +1546,8 @@
     margin-top: 12px;
   }
 
-  .coach[data-place='above-picks'] {
-    margin-bottom: -6px;
+  .coach[data-place='above-send'] {
+    margin: 0 0 14px;
   }
 
   .coach::after {
@@ -1412,6 +1713,15 @@
     text-align: left;
   }
 
+  .result-stamps {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    width: 100px;
+  }
+
   .result-caret {
     flex: none;
     width: 9px;
@@ -1517,26 +1827,12 @@
     }
   }
 
-  @keyframes string-draw {
-    from {
-      stroke-dashoffset: 1;
-    }
-    to {
-      stroke-dashoffset: 0;
-    }
-  }
-
   .anim-drop {
     animation: drop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
   }
 
   .anim-sheet {
     animation: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
-  }
-
-  .anim-string {
-    stroke-dasharray: 1;
-    animation: string-draw 420ms ease-out both;
   }
 
   .sheet {
@@ -1621,41 +1917,17 @@
     }
   }
 
-  @keyframes pop {
+  @keyframes walkin {
     0% {
       opacity: 0;
-      scale: 0.2;
+      translate: 0 28px;
     }
-    70% {
+    65% {
       opacity: 1;
-      scale: 1.2;
+      translate: 0 -3px;
     }
     100% {
-      scale: 1;
-    }
-  }
-
-  @keyframes popoff {
-    0% {
-      opacity: 1;
-      scale: 1;
-    }
-    35% {
-      scale: 1.2;
-    }
-    100% {
-      opacity: 0;
-      scale: 0.2;
-      translate: 0 -10px;
-    }
-  }
-
-  @keyframes string-wind {
-    from {
-      stroke-dashoffset: 0;
-    }
-    to {
-      stroke-dashoffset: 1;
+      translate: 0 0;
     }
   }
 
@@ -1679,11 +1951,7 @@
     animation: thunk 240ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
   }
 
-  .anim-shake {
-    animation: shake 400ms ease-in-out 150ms both;
-  }
-
-  /* a missed job has no slip: its card drops in, then shakes */
+  /* a post nobody was sent to: its card drops in, then shakes */
   .report-card.anim-shake-card {
     animation:
       drop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both,
@@ -1699,17 +1967,9 @@
     animation: rise 520ms cubic-bezier(0.4, 0, 0.6, 1) 80ms both;
   }
 
-  .anim-pop {
-    animation: pop 220ms cubic-bezier(0.3, 1.5, 0.6, 1) both;
-  }
-
-  .anim-popoff {
-    animation: popoff 260ms ease-in both;
-  }
-
-  .anim-unstring {
-    stroke-dasharray: 1;
-    animation: string-wind 420ms ease-in both;
+  /* a walk-in taking a seat in the lobby */
+  .anim-walkin {
+    animation: walkin 420ms cubic-bezier(0.2, 0.8, 0.3, 1) 200ms both;
   }
 
   .anim-fade {
@@ -1741,7 +2001,7 @@
     transition: width 450ms ease-out 450ms;
   }
 
-  .slip,
+  .post-slip,
   .pick,
   .badge,
   .btn-primary {
