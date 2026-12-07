@@ -19,6 +19,8 @@ export type ResultView = {
   player: PlayerState | null;
   community: CommunityStats | null;
   local: boolean;
+  /** Just clocked out: the result screen plays its count-up. */
+  fresh: boolean;
 };
 
 /** Set on a post whose day is not today (UTC). */
@@ -44,7 +46,7 @@ const phaseFor = (res: ApiResult<ShiftResponse>): ShiftPhase => {
     return {
       kind: 'result',
       puzzle,
-      view: { result: player.result, player, community, local: false },
+      view: { result: player.result, player, community, local: false, fresh: false },
       archive,
     };
   }
@@ -80,7 +82,7 @@ export const useShift = () => {
         setPhase({
           kind: 'result',
           puzzle,
-          view: { result, player, community, local: false },
+          view: { result, player, community, local: false, fresh: true },
           archive,
         });
         return;
@@ -93,7 +95,7 @@ export const useShift = () => {
         setPhase({
           kind: 'result',
           puzzle,
-          view: { result, player: null, community: null, local: true },
+          view: { result, player: null, community: null, local: true, fresh: true },
           archive,
         });
       } catch {

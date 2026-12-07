@@ -60,7 +60,7 @@ export const Splash = () => {
         </p>
         {result ? (
           <p className="m-0 mt-1 flex items-center justify-center gap-3">
-            <Stars count={result.stars} size={24} />
+            <Stars count={result.stars} size={24} startMs={null} />
             <span className="font-sign text-[20px] leading-[24px] font-bold">
               ${result.score}{' '}
               <span className="text-[13px] font-normal">

@@ -6,8 +6,9 @@ type RatingStampProps = {
   /**
    * chip: small solid label. stamp: inked rubber-stamp outline.
    * mini: a narrow stamp that fits on a map slip.
+   * card: a big stamp that slams down on a report card.
    */
-  variant: 'chip' | 'stamp' | 'mini';
+  variant: 'chip' | 'stamp' | 'mini' | 'card';
 };
 
 const RATE_CLASS: Record<Rating, string> = {
@@ -19,13 +20,14 @@ const RATE_CLASS: Record<Rating, string> = {
 };
 
 const CLASS_FOR = {
-  chip: 'rate-chip',
-  stamp: 'stamp stamp-row',
-  mini: 'stamp stamp-mini',
+  chip: 'rate-chip anim-thunk',
+  stamp: 'stamp stamp-row anim-thunk',
+  mini: 'stamp stamp-mini anim-thunk',
+  card: 'stamp stamp-card anim-slam',
 };
 
 export const RatingStamp = ({ rating, variant }: RatingStampProps) => (
-  <span className={`${CLASS_FOR[variant]} anim-thunk ${RATE_CLASS[rating]}`}>
+  <span className={`${CLASS_FOR[variant]} ${RATE_CLASS[rating]}`}>
     {RATING_LABEL[rating]}
   </span>
 );

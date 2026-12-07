@@ -1,4 +1,5 @@
 import type { JobResult, ShiftWorker } from '../../shared/types';
+import type { Tone } from '../lib/feedback';
 import { hashId, hourLabel, money } from '../lib/format';
 import { type MapItem, SLIP_H, SLIP_W } from '../lib/mapLayout';
 import { RatingStamp } from './RatingStamp';
@@ -34,6 +35,10 @@ const TimeRing = ({ left, lastCall }: { left: number; lastCall: boolean }) => {
 
 const TILTS = [-2, 1.5, -1, 2, -1.5, 0.8];
 
+/** Portraits pop on as the red string reaches the slip, one after another. */
+const POP_DELAY = 200;
+const POP_STEP = 60;
+
 type MapSlipProps = {
   item: MapItem;
   x: number;
@@ -44,6 +49,13 @@ type MapSlipProps = {
   /** The engine's result, for a stamped slip. */
   result: JobResult | null;
   selected: boolean;
+  /**
+   * Set while this slip's report card is up: the slip sits above the
+   * card's scrim, and shakes when the job went badly.
+   */
+  spotlight: Tone | null;
+  /** A team just called back: their portraits pop off the slip. */
+  leaving: ShiftWorker[];
   onTap: () => void;
 };
 
@@ -64,6 +76,8 @@ export const MapSlip = ({
   team,
   result,
   selected,
+  spotlight,
+  leaving,
   onTap,
 }: MapSlipProps) => {
   const { job, state, home } = item;
@@ -84,8 +98,10 @@ export const MapSlip = ({
   return (
     <button
       type="button"
-      className={`slip ${state === 'open' ? 'anim-drop' : ''}`}
+      className={`slip ${state === 'open' && leaving.length === 0 ? 'anim-drop' : ''} ${spotlight === 'bad' ? 'anim-shake' : ''}`}
+      data-job-id={job.id}
       data-state={state}
+      data-spotlight={spotlight ?? undefined}
       data-last={lastCall}
       aria-pressed={state === 'open' ? selected : undefined}
       data-selected={selected}
@@ -114,12 +130,36 @@ export const MapSlip = ({
       {lastCall && <span className="slip-last">last call</span>}
       {(state === 'sent' || state === 'out') && team.length > 0 && (
         <span className="slip-team" aria-hidden="true">
-          {(team.length > 4 ? team.slice(0, 3) : team).map((w) => (
-            <span key={w.id} className="mini-portrait">
+          {(team.length > 4 ? team.slice(0, 3) : team).map((w, i) => (
+            <span
+              key={w.id}
+              className={`mini-portrait ${state === 'sent' ? 'anim-pop' : ''}`}
+              style={state === 'sent' ? { animationDelay: `${POP_DELAY + i * POP_STEP}ms` } : undefined}
+            >
               <WorkerPortrait workerId={w.id} size={16} />
             </span>
           ))}
-          {team.length > 4 && <span className="slip-more">+{team.length - 3}</span>}
+          {team.length > 4 && (
+            <span
+              className={`slip-more ${state === 'sent' ? 'anim-pop' : ''}`}
+              style={state === 'sent' ? { animationDelay: `${POP_DELAY + 3 * POP_STEP}ms` } : undefined}
+            >
+              +{team.length - 3}
+            </span>
+          )}
+        </span>
+      )}
+      {state === 'open' && leaving.length > 0 && (
+        <span className="slip-team slip-leaving" aria-hidden="true">
+          {(leaving.length > 4 ? leaving.slice(0, 3) : leaving).map((w, i) => (
+            <span
+              key={w.id}
+              className="mini-portrait anim-popoff"
+              style={{ animationDelay: `${i * POP_STEP}ms` }}
+            >
+              <WorkerPortrait workerId={w.id} size={16} />
+            </span>
+          ))}
         </span>
       )}
     </button>
