@@ -3,15 +3,23 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Rating, ShiftJob } from '../../shared/types';
 import {
+  REPORT_CARD_MAX_MS,
+  REPORT_CARD_MIN_MS,
+  cardMoney,
+  cardMoneyText,
   cardsFor,
   countValue,
   minusPace,
   paceFraction,
   paceLabel,
   paceOf,
+  pacePercent,
+  paceValueText,
   plusMoney,
+  reportCardMs,
   toneFor,
   withheld,
+  wordCount,
 } from './feedback.ts';
 import type { ReturnedJob } from './shiftState.ts';
 
@@ -77,9 +85,25 @@ void test('paceOf counts only finished jobs, full pay against earned', () => {
 void test('the pace meter starts empty and labels plainly', () => {
   assert.equal(paceFraction({ earned: 0, possible: 0 }), 0);
   assert.equal(paceLabel({ earned: 0, possible: 0 }), 'No jobs over yet');
-  assert.equal(paceLabel({ earned: 74, possible: 210 }), '$74 of $210 so far');
+  assert.equal(paceValueText({ earned: 0, possible: 0 }), 'No jobs over yet');
   assert.equal(paceFraction({ earned: 50, possible: 200 }), 0.25);
   assert.equal(paceFraction({ earned: 300, possible: 200 }), 1);
+});
+
+void test('the pace label shows a percent, the value text keeps the exact amounts', () => {
+  assert.equal(paceLabel({ earned: 149, possible: 400 }), '37% of the pay so far');
+  assert.equal(paceValueText({ earned: 149, possible: 400 }), '$149 of $400 so far, 37%');
+  assert.equal(paceLabel({ earned: 0, possible: 90 }), '0% of the pay so far');
+  assert.equal(paceLabel({ earned: 90, possible: 90 }), '100% of the pay so far');
+});
+
+void test('pacePercent rounds down, so 100% means every dollar', () => {
+  assert.equal(pacePercent({ earned: 0, possible: 0 }), 0);
+  assert.equal(pacePercent({ earned: 29, possible: 100 }), 29);
+  assert.equal(pacePercent({ earned: 57, possible: 100 }), 57);
+  assert.equal(pacePercent({ earned: 399, possible: 400 }), 99);
+  assert.equal(pacePercent({ earned: 1, possible: 400 }), 0);
+  assert.equal(pacePercent({ earned: 500, possible: 400 }), 100);
 });
 
 void test('cards not shown yet hold back their pay and earnings', () => {
@@ -87,6 +111,37 @@ void test('cards not shown yet hold back their pay and earnings', () => {
   assert.deepEqual(withheld(cards, 0), { earned: 18, possible: 100 });
   assert.deepEqual(withheld(cards, 2), { earned: 0, possible: 0 });
   assert.deepEqual(minusPace({ earned: 90, possible: 210 }, withheld(cards, 0)), { earned: 72, possible: 110 });
+});
+
+void test('report cards show the full pay beside what was earned, except for great', () => {
+  assert.deepEqual(cardMoney(27, 90, 'messy'), { earned: '+$27', of: 'of $90' });
+  assert.equal(cardMoneyText(cardMoney(27, 90, 'messy')), '+$27 of $90');
+  assert.equal(cardMoneyText(cardMoney(54, 90, 'ok')), '+$54 of $90');
+  assert.equal(cardMoneyText(cardMoney(90, 90, 'great')), '+$90');
+  assert.equal(cardMoney(90, 90, 'great').of, null);
+  assert.equal(cardMoneyText(cardMoney(0, 90, 'missed')), '+$0 of $90');
+  assert.equal(cardMoneyText(cardMoney(0, 90, 'disaster')), '+$0 of $90');
+});
+
+void test('wordCount counts words across any spacing', () => {
+  assert.equal(wordCount('Haul the piano'), 3);
+  assert.equal(wordCount('  two   words\n'), 2);
+  assert.equal(wordCount(''), 0);
+});
+
+void test('reportCardMs is 1.5 s plus 250 ms a word, from 3.5 s to 8 s', () => {
+  // 3 + 6 words: 1500 + 9 * 250 = 3750.
+  assert.equal(reportCardMs('Haul the piano', 'It went up the stairs fine.'), 3750);
+  // Short text is held for the minimum.
+  assert.equal(reportCardMs('Dog walk', 'Done.'), REPORT_CARD_MIN_MS);
+  assert.equal(REPORT_CARD_MIN_MS, 3500);
+  // 8 words exactly reaches the minimum: 1500 + 8 * 250 = 3500.
+  assert.equal(reportCardMs('one two three', 'four five six seven eight'), 3500);
+  // 26 words reaches the maximum exactly; more is capped.
+  const many = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
+  assert.equal(reportCardMs(many(4), many(22)), 8000);
+  assert.equal(reportCardMs(many(10), many(60)), REPORT_CARD_MAX_MS);
+  assert.equal(REPORT_CARD_MAX_MS, 8000);
 });
 
 void test('plusMoney always signs the amount', () => {

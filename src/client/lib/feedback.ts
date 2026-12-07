@@ -8,8 +8,28 @@ import type { ReturnedJob } from './shiftState';
 // this module on its own under Node.
 const money = (n: number): string => `$${n}`;
 
-/** How long a report card stays up before the next one, in ms. */
-export const REPORT_CARD_MS = 2500;
+/** Words in a piece of text, for timing how long it takes to read. */
+export const wordCount = (text: string): number =>
+  text.split(/\s+/).filter((w) => w.length > 0).length;
+
+/** Report card timing: a base, plus time per word, within bounds (ms). */
+export const REPORT_CARD_BASE_MS = 1500;
+export const REPORT_CARD_PER_WORD_MS = 250;
+export const REPORT_CARD_MIN_MS = 3500;
+export const REPORT_CARD_MAX_MS = 8000;
+
+/**
+ * How long a report card stays up before the next one: 1.5 s plus 250 ms
+ * per word of its title and outcome line, from 3.5 s to 8 s.
+ */
+export const reportCardMs = (title: string, line: string): number =>
+  Math.max(
+    REPORT_CARD_MIN_MS,
+    Math.min(
+      REPORT_CARD_MAX_MS,
+      REPORT_CARD_BASE_MS + REPORT_CARD_PER_WORD_MS * (wordCount(title) + wordCount(line))
+    )
+  );
 
 /** The colour a result flashes: one per rating, disaster and missed share red. */
 export type Tone = 'great' | 'ok' | 'messy' | 'bad';
@@ -58,12 +78,42 @@ export const minusPace = (a: Pace, b: Pace): Pace => ({
 export const paceFraction = (p: Pace): number =>
   p.possible > 0 ? Math.max(0, Math.min(1, p.earned / p.possible)) : 0;
 
-/** "$74 of $210 so far", or a plain note before any job is over. */
+/**
+ * Whole percent of the pay earned, rounded down so 100% means all of it.
+ * Integer maths, so 29 of 100 is 29 and not 28.999...
+ */
+export const pacePercent = (p: Pace): number =>
+  p.possible > 0 ? Math.max(0, Math.min(100, Math.floor((p.earned * 100) / p.possible))) : 0;
+
+const NOTHING_OVER = 'No jobs over yet';
+
+/** "37% of the pay so far", or a plain note before any job is over. */
 export const paceLabel = (p: Pace): string =>
-  p.possible > 0 ? `${money(p.earned)} of ${money(p.possible)} so far` : 'No jobs over yet';
+  p.possible > 0 ? `${pacePercent(p)}% of the pay so far` : NOTHING_OVER;
+
+/** The meter's value text: the exact amounts, then the percent on show. */
+export const paceValueText = (p: Pace): string =>
+  p.possible > 0
+    ? `${money(p.earned)} of ${money(p.possible)} so far, ${pacePercent(p)}%`
+    : NOTHING_OVER;
 
 /** "+$30" for a report's pay, "+$0" for nothing. */
 export const plusMoney = (n: number): string => `+${money(n)}`;
+
+/** A report card's money: what was earned, and the job's full pay beside it. */
+export type CardMoney = { earned: string; of: string | null };
+
+/**
+ * "+$27" and "of $90". A great result earns the full pay, so it shows just
+ * "+$90"; missed and disaster show "+$0" and "of $90".
+ */
+export const cardMoney = (earned: number, pay: number, rating: Rating): CardMoney => ({
+  earned: plusMoney(earned),
+  of: rating === 'great' ? null : `of ${money(pay)}`,
+});
+
+/** The card's money as one line: "+$27 of $90" or "+$90". */
+export const cardMoneyText = (m: CardMoney): string => (m.of === null ? m.earned : `${m.earned} ${m.of}`);
 
 /** Ease-out cubic, for the count-up. */
 const easeOut = (t: number): number => 1 - (1 - t) ** 3;
