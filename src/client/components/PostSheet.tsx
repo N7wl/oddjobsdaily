@@ -1,4 +1,4 @@
-import { CHEMISTRY_ENABLED, ROLE_LABELS, TAG_LABELS } from '../../shared/config';
+import { ROLE_LABELS, TAG_LABELS } from '../../shared/config';
 import { teamLabel } from '../../shared/engine';
 import type { ApplicantState, ShiftWorker } from '../../shared/types';
 import { cardMoney, cardMoneyText, hired } from '../lib/feedback';
@@ -211,13 +211,7 @@ export const PostSheet = ({
                     {teamLabel(sent.map((w) => w.name))}
                   </strong>
                   <span className="shrink-0 text-[14px] leading-[18px] font-bold">
-                    {cardMoneyText(
-                      cardMoney(
-                        result.outcomes.reduce((sum, o) => sum + o.earned, 0),
-                        job.pay,
-                        result.outcomes[0]?.rating ?? 'rejected'
-                      )
-                    )}
+                    {cardMoneyText(cardMoney(result.earned, job.pay, result.outcomes[0]?.rating ?? 'rejected'))}
                   </span>
                 </div>
                 <p className="m-0 mt-1 text-[14px] leading-[19px]">{result.line}</p>
@@ -255,8 +249,7 @@ export const PostSheet = ({
                 {result.missedSlots === 1 ? '1 opening was' : `${result.missedSlots} openings were`} left empty.
               </p>
             )}
-            {CHEMISTRY_ENABLED &&
-              result.chemistry.map((hit) => (
+            {result.chemistry.map((hit) => (
                 <p key={hit.ruleId + hit.workerIds.join('+')} className="chem-line m-0 mt-2">
                   {chemistryText(hit, (id) => applicants.find((w) => w.id === id)?.name)}
                 </p>

@@ -35,20 +35,24 @@ void test('the smallest size is still readable at the 12 px label size', () => {
 
 void test('the fitter covers the fixed-size boxes the layout relies on', () => {
   for (const cls of [
-    '.slip-last',
-    '.slip-pay',
+    '.post-pay',
+    '.post-facts',
+    '.post-left',
     '.stamp',
-    '.pick-quirk',
+    '.rate-chip',
     '.pick-ribbon',
     '.badge-name',
-    '.badge-state',
+    '.badge-skills',
+    '.badge-line',
     '.clock-card',
     '.clock-hour',
+    '.game-name',
     '.earned-count',
     '.pace-label',
     '.report-money',
     '.need-count',
     '.skill-label',
+    '.send-btn',
   ]) {
     assert.ok(FIT_SELECTOR.split(',').includes(cls), cls);
   }

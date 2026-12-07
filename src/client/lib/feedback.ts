@@ -115,8 +115,9 @@ const cardsOfReport = ({ job, result, at }: Report): ReportCard[] => {
     ];
   }
   if (job.team) {
+    // One result for all three: the post's earned, never three amounts.
     const rating = result.outcomes[0]?.rating ?? 'rejected';
-    const shown = result.outcomes.reduce((sum, o) => sum + o.earned, 0);
+    const shown = result.earned;
     return [
       {
         kind: 'team',

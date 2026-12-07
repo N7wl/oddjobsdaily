@@ -1,12 +1,12 @@
 import { navigateTo, showToast } from '@devvit/web/client';
 import { type CSSProperties, useEffect, useState } from 'react';
-import { CHEMISTRY_ENABLED, GAME_NAME, ROLE_LABELS, TAG_LABELS } from '../../shared/config';
+import { GAME_NAME, ROLE_LABELS, TAG_LABELS } from '../../shared/config';
 import { allApplicants, effectiveSkills, teamKey, teamLabel } from '../../shared/engine';
 import type { CommunityStats, JobResult, Outcome, Puzzle, ShiftJob, ShiftWorker, Skill } from '../../shared/types';
 import { useCountUp, useReducedMotion } from '../hooks/useMotion';
 import type { Archive, ResultView } from '../hooks/useShift';
 import { postShare } from '../lib/api';
-import { cardMoney, cardMoneyText, hired } from '../lib/feedback';
+import { cardMoney, cardMoneyText } from '../lib/feedback';
 import {
   MIN_PLAYERS_FOR_PICKS,
   chemistryText,
@@ -137,7 +137,7 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
   const teamRating = jr.outcomes[0]?.rating ?? 'rejected';
   const stamps = team ? jr.outcomes.slice(0, 1) : jr.outcomes;
   const teamHad = team && job !== undefined && sent.length > 0 ? reallyHad(puzzle, jr.workerIds, job.id) : null;
-  const chemistry = CHEMISTRY_ENABLED ? jr.chemistry : [];
+  const chemistry = jr.chemistry;
   return (
     <li className={first ? '' : 'sheet-row'}>
       <button
@@ -213,13 +213,7 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
               <div className="flex items-center gap-2">
                 <strong className="min-w-0 flex-1 text-[14px] leading-[18px]">Judged together</strong>
                 <span className="shrink-0 text-[14px] leading-[18px] font-bold">
-                  {cardMoneyText(
-                    cardMoney(
-                      jr.outcomes.reduce((sum, o) => sum + o.earned, 0),
-                      job.pay,
-                      teamRating
-                    )
-                  )}
+                  {cardMoneyText(cardMoney(jr.earned, job.pay, teamRating))}
                 </span>
               </div>
               <p className="m-0 mt-1 text-[14px] leading-[19px]">{jr.line}</p>

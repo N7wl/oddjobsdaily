@@ -1,7 +1,8 @@
-// Dev-only: one fixed, hand-written shift for the preview scenes, so every
+// Dev-only: one fixed, scripted shift for the preview scenes, so every
 // screen can be screenshotted with the same people and posts whatever the
-// day's content is. Never bundled into the app.
-import { solvePerfect } from '../../shared/engine';
+// day's content is. Add &live to the preview URL to see the day's real
+// generated puzzle instead. Never bundled into the app.
+import { generatePuzzle, solvePerfect } from '../../shared/engine';
 import type {
   Assignment,
   Puzzle,
@@ -528,12 +529,17 @@ const perfect = (workers: ShiftWorker[], walkIns: ShiftWorker[], jobs: ShiftJob[
   }
 };
 
+/**
+ * The preview's shift. It starts from a real generated puzzle, so any field
+ * the Puzzle type gains later is already there, and then swaps in the
+ * scripted people and posts above.
+ */
 export const fixturePuzzle = (stress: boolean): Puzzle => {
   const workers = stress ? LOBBY.map(stressWorker) : LOBBY;
   const walkIns = stress ? WALK_INS.map((w, i) => stressWorker(w, i + LOBBY.length)) : WALK_INS;
   const jobs = stress ? JOBS.map(stressJob) : JOBS;
   return {
-    day: FIXTURE_DAY,
+    ...generatePuzzle(FIXTURE_DAY, { burntOutId: null, firedUpId: null }),
     shiftNumber: stress ? 1024 : 2,
     workers,
     walkIns,

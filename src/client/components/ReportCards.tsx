@@ -1,5 +1,4 @@
 import { type PointerEvent, useRef, useState } from 'react';
-import { CHEMISTRY_ENABLED } from '../../shared/config';
 import { teamLabel } from '../../shared/engine';
 import type { ShiftWorker } from '../../shared/types';
 import { useCountdown } from '../hooks/useCountdown';
@@ -94,7 +93,7 @@ const ReportLayer = ({
   const last = index >= cards.length - 1;
   const pay = cardMoney(card.shown, card.fee, card.rating);
   const emptySlots = card.lastOfPost && card.kind !== 'missed' ? result.missedSlots : 0;
-  const chemistry = CHEMISTRY_ENABLED && card.lastOfPost ? result.chemistry : [];
+  const chemistry = card.lastOfPost ? result.chemistry : [];
   const nameOf = (id: string): string | undefined => applicants.find((w) => w.id === id)?.name;
 
   return (

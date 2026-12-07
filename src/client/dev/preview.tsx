@@ -6,72 +6,69 @@ import '../index.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { startFitText } from '../lib/fitText';
-import { JOBS, WORKERS } from '../../shared/content';
-import { canAssign, generatePuzzle, generatePuzzleFrom, scoreShift } from '../../shared/engine';
-import { cardsFor } from '../lib/feedback';
-import { reportJobs } from '../lib/shiftState';
-import type { Assignment, CommunityStats, Puzzle } from '../../shared/types';
+import { canAssign, generatePuzzle, resultsUpTo, scoreShift } from '../../shared/engine';
+import { type ReportCard, cardsFor, hired, reportsOf } from '../lib/feedback';
+import { arrivalsAt, boardItems, statesAt } from '../lib/shiftState';
+import { COACH_KEY } from '../lib/storage';
+import type { Assignment, CommunityStats, Puzzle, ShiftResult } from '../../shared/types';
 import { PlayScreen } from '../components/PlayScreen';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { ResultScreen } from '../components/ResultScreen';
 import { Splash } from '../components/Splash';
+import { FIXTURE_DAY, FIXTURE_MOVES, fixturePuzzle } from './fixtures';
 
-const DAY = '2026-12-08';
 const params = new URLSearchParams(window.location.search);
+const stress = params.has('stress');
+const live = params.has('live');
 
 /**
- * ?stress: the widest content the game can show at once, to check that
- * nothing clips. The five workers with the longest names and quirk tags,
- * both day ribbons on long names, every job paying the most any job pays
- * and carrying one of the three longest titles.
+ * The scripted fixture shift (see fixtures.ts), or with &live the real
+ * generated puzzle of the fixture day. &stress swaps every text of the
+ * fixture for the longest the spec's text limits allow.
  */
-const stressPuzzle = (): Puzzle => {
-  const ids = ['doris', 'dave', 'finch', 'bruno', 'gus'];
-  const roster = WORKERS.filter((w) => ids.includes(w.id));
-  const base = generatePuzzleFrom(DAY, { burntOutId: 'doris', firedUpId: 'dave' }, roster, JOBS);
-  const maxPay = Math.max(...JOBS.map((j) => j.pay));
-  const titles = JOBS.map((j) => j.title)
-    .sort((a, b) => b.length - a.length)
-    .slice(0, 3);
-  const jobs = base.jobs.map((j, i) => ({ ...j, pay: maxPay, title: titles[i % 3] ?? j.title }));
-  return { ...base, jobs, perfectScore: maxPay * jobs.length };
-};
-
-const puzzle: Puzzle = params.has('stress')
-  ? stressPuzzle()
-  : generatePuzzle(DAY, { burntOutId: 'bruno', firedUpId: 'pip' });
+const puzzle: Puzzle = live
+  ? generatePuzzle(FIXTURE_DAY, { burntOutId: null, firedUpId: null })
+  : fixturePuzzle(stress);
 
 /**
- * A plausible, legal set of moves up to `hour`: most jobs get the first
- * free workers in roster order (one per intended crew slot), every third
- * job is left alone so some slips stay open or leave with no team.
+ * &live only: a plausible, legal set of moves. Each post, in arrival order
+ * and at the hour it arrives, gets the first free applicants (one per
+ * opening); every third post is left alone so some close with nobody sent.
  */
-const playUpTo = (hour: number): Assignment[] => {
+const autoMoves = (): Assignment[] => {
   const done: Assignment[] = [];
   let k = 0;
-  for (let t = 0; t <= hour; t++) {
+  for (let t = 0; t <= 7; t++) {
     for (const job of puzzle.jobs) {
       if (job.arrives !== t) continue;
       k++;
       if (k % 3 === 0) continue;
-      for (let start = 0; start < puzzle.workers.length; start++) {
-        const ids = puzzle.workers
-          .slice(start)
-          .map((w) => w.id)
-          .filter((id) => canAssign(puzzle, done, { jobId: job.id, workerIds: [id], hour: t }))
-          .slice(0, job.teamMax);
-        const next: Assignment = { jobId: job.id, workerIds: ids, hour: t };
-        if (ids.length > 0 && canAssign(puzzle, done, next)) {
-          done.push(next);
-          break;
-        }
-      }
+      const free = [...statesAt(puzzle, done, t).values()]
+        .filter((s) => s.where === 'lobby')
+        .map((s) => s.workerId);
+      const next: Assignment = { jobId: job.id, workerIds: free.slice(0, job.slots), hour: t };
+      if (next.workerIds.length > 0 && canAssign(puzzle, done, next)) done.push(next);
     }
   }
   return done;
 };
 
-const scene = params.get('scene') ?? 'map';
+/** The scripted moves, keeping only the ones the engine calls legal. */
+const scriptedMoves = (): Assignment[] => {
+  const done: Assignment[] = [];
+  for (const move of FIXTURE_MOVES) {
+    if (canAssign(puzzle, done, move)) done.push(move);
+    else console.warn('preview: skipped an illegal fixture move', move);
+  }
+  return done;
+};
+
+const MOVES = live ? autoMoves() : scriptedMoves();
+
+/** The moves made up to and including `hour`. */
+const playUpTo = (hour: number): Assignment[] => MOVES.filter((m) => m.hour <= hour);
+
+const scene = params.get('scene') ?? 'board';
 // ?frame=360x640 shows the scene in an iframe of exactly that size, since a
 // headless browser window cannot be made narrower than about 500px.
 const frame = /^(\d+)x(\d+)$/.exec(params.get('frame') ?? '');
@@ -110,18 +107,15 @@ if (fontStack !== undefined) {
 }
 
 try {
-  if (scene.startsWith('tips')) localStorage.removeItem('ojd:v3:coach');
-  else localStorage.setItem('ojd:v3:coach', '1');
+  if (scene.startsWith('tips')) localStorage.removeItem(COACH_KEY);
+  else localStorage.setItem(COACH_KEY, '1');
 } catch {
   // ignore
 }
 
-const click = (selector: string, delay: number, lowest = false) =>
+const click = (selector: string, delay: number) =>
   window.setTimeout(() => {
-    const all = [...document.querySelectorAll(selector)];
-    const el = lowest
-      ? all.sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top)[0]
-      : all[0];
+    const el = document.querySelector(selector);
     if (el instanceof HTMLElement) el.click();
   }, delay);
 
@@ -134,35 +128,40 @@ const pressNext = (delay: number) => {
   }, delay + 80);
 };
 
-/**
- * The hour whose "Next hour" brings back the most reports, preferring one
- * with a bad result among them, so the report card scenes have variety.
- */
-const reportHour = (): number =>
-  [1, 2, 3, 4, 5, 6]
-    .map((h) => {
-      const cards = cardsFor(reportJobs(puzzle, h + 1, playUpTo(h)), h + 1);
-      const bad = cards.some((c) => c.result.rating === 'disaster' || c.result.rating === 'missed');
-      const teams = cards.filter((c) => c.result.workerIds.length > 0).length;
-      return { h, score: cards.length * 2 + (bad ? 3 : 0) + (teams > 0 ? 2 : 0) };
-    })
-    .sort((a, b) => b.score - a.score)[0]?.h ?? 3;
+const HOURS = [0, 1, 2, 3, 4, 5, 6, 7];
 
-/** How many cards come before the first bad one in the report scene. */
-const firstBadCard = (): number => {
-  const h = reportHour();
-  const cards = cardsFor(reportJobs(puzzle, h + 1, playUpTo(h)), h + 1);
-  return Math.max(
-    0,
-    cards.findIndex((c) => c.result.rating === 'disaster' || c.result.rating === 'missed')
+/** The report cards that come up when "Next hour" is pressed at `hour`. */
+const cardsAfter = (hour: number): ReportCard[] => {
+  const moves = playUpTo(hour);
+  return cardsFor(
+    reportsOf(puzzle.jobs, resultsUpTo(puzzle, moves, hour + 1)),
+    hour + 1,
+    arrivalsAt(puzzle, moves, hour + 1).map((w) => w.id)
   );
+};
+
+/** The first hour whose "Next hour" brings a card of this kind, and that card's place. */
+const findCard = (want: (card: ReportCard) => boolean): { hour: number; index: number } => {
+  for (const hour of HOURS.slice(0, 7)) {
+    const index = cardsAfter(hour).findIndex(want);
+    if (index !== -1) return { hour, index };
+  }
+  return { hour: 1, index: 0 };
+};
+
+const CARD_SCENES: Record<string, (card: ReportCard) => boolean> = {
+  // A hire that brings a walk-in.
+  reports: (c) => c.kind === 'applicant' && hired(c.rating) && c.walkInIds.length > 0,
+  reportrejected: (c) => c.kind === 'applicant' && c.rating === 'rejected',
+  reportteam: (c) => c.kind === 'team',
+  reportmissed: (c) => c.kind === 'missed',
 };
 
 /**
  * The report scenes keep the card's countdown line, which ?still would
  * hide (it fakes reduced motion), and freeze it part-way down.
  */
-const timedCards = (scene === 'report' || scene === 'reportbad') && params.has('still');
+const timedCards = scene in CARD_SCENES && params.has('still');
 if (timedCards) {
   const style = document.createElement('style');
   style.textContent = '.report-countdown{transform:scaleX(0.6)!important}';
@@ -170,124 +169,180 @@ if (timedCards) {
 }
 
 /** The play screen at `hour`, with moves made up to hour `upTo`. */
-const play = (hour: number, upTo = hour - 1, archive = false) => {
-  const assignments = playUpTo(upTo);
-  return (
-    <PlayScreen
-      puzzle={puzzle}
-      saved={{ hour, assignments }}
-      submitting={false}
-      archive={archive}
-      onFinish={() => undefined}
-      {...(timedCards ? { timedCards: true } : {})}
-    />
+const play = (hour: number, upTo = hour - 1, archive = false) => (
+  <PlayScreen
+    puzzle={puzzle}
+    saved={{ hour, assignments: playUpTo(upTo) }}
+    submitting={false}
+    archive={archive}
+    onFinish={() => undefined}
+    {...(timedCards ? { timedCards: true } : {})}
+  />
+);
+
+/** The first hour (moves made up to the hour before) where this holds. */
+const firstHour = (want: (hour: number) => boolean, fallback: number): number =>
+  HOURS.find(want) ?? fallback;
+
+const itemsAt = (hour: number, upTo = hour - 1) => boardItems(puzzle, hour, playUpTo(upTo));
+
+/** The hour the team post is open with nobody sent yet. */
+const teamHour = (): number =>
+  firstHour((h) => itemsAt(h).some((i) => i.state === 'open' && i.job.team), 2);
+
+/** An hour with an ordinary open post and someone free to send. */
+const postHour = (): number =>
+  firstHour(
+    (h) =>
+      h > 0 &&
+      itemsAt(h).some((i) => i.state === 'open' && !i.job.team) &&
+      [...statesAt(puzzle, playUpTo(h - 1), h).values()].some((s) => s.where === 'lobby'),
+    1
   );
-};
+
+/** The first hour someone is back in the lobby with their trait known. */
+const revealedHour = (): number =>
+  firstHour(
+    (h) =>
+      [...statesAt(puzzle, playUpTo(h - 1), h).values()].some((s) => s.where === 'lobby' && s.traitKnown),
+    2
+  );
+
+/** The hour with the most going on: open posts, interviews running and closed posts. */
+const busiest = (): number =>
+  [2, 3, 4, 5, 6]
+    .map((h) => {
+      const items = itemsAt(h);
+      const count = (state: string) => Math.min(2, items.filter((i) => i.state === state).length);
+      return { h, score: count('open') * 2 + count('out') * 3 + count('done') };
+    })
+    .sort((a, b) => b.score - a.score)[0]?.h ?? 4;
+
+/** An hour with a send that can still be called back. */
+const sentHour = (): number => firstHour((h) => h > 0 && MOVES.some((m) => m.hour === h), 2);
+
+/** The first hour with an empty seat in the lobby (the walk-in queue ran dry). */
+const emptySeatHour = (): number =>
+  firstHour((h) => {
+    const states = [...statesAt(puzzle, playUpTo(h - 1), h).values()];
+    return states.filter((s) => s.where === 'lobby' || s.where === 'interview').length < 5;
+  }, 6);
 
 const community = (players = 132): CommunityStats => {
   const picks: CommunityStats['picks'] = {};
   for (const job of puzzle.jobs) picks[job.id] = { missed: 12 };
   return {
-    day: DAY,
+    day: FIXTURE_DAY,
     players,
-    avgScore: 512,
+    avgScore: 212,
     picks,
     workerUse: Object.fromEntries(puzzle.workers.map((w, i) => [w.id, 40 + i * 23])),
     tomorrow: {
-      burntOutId: puzzle.workers[4]?.id ?? null,
+      burntOutId: puzzle.workers[2]?.id ?? null,
       firedUpId: puzzle.workers[0]?.id ?? null,
     },
   };
 };
 
-/** The first hour after 9am with a new job and someone free (for the open ticket). */
-const firstBusyHour = (): number =>
-  [1, 2, 3, 4].find((h) => puzzle.jobs.some((j) => j.arrives === h)) ?? 1;
-
-/** The hour with the most strings and stamps on the map. */
-const busiest = (): number =>
-  [2, 3, 4, 5, 6]
-    .map((h) => {
-      const as = playUpTo(h);
-      const strings = as.filter((a) => {
-        const job = puzzle.jobs.find((j) => j.id === a.jobId);
-        return job !== undefined && a.hour + job.duration > h;
-      }).length;
-      const stamps = as.filter((a) => {
-        const job = puzzle.jobs.find((j) => j.id === a.jobId);
-        return job !== undefined && a.hour + job.duration === h;
-      }).length;
-      return { h, score: strings * 2 + stamps };
-    })
-    .sort((a, b) => b.score - a.score)[0]?.h ?? 4;
+/**
+ * The scripted shift's result. Until the engine applies chemistry, one
+ * made-up hit is added to the first post two people were sent to, so the
+ * chemistry line can be looked at. Dev preview only.
+ */
+const previewResult = (): ShiftResult => {
+  const result = scoreShift(puzzle, MOVES);
+  if (live || result.jobs.some((j) => j.chemistry.length > 0)) return result;
+  const target = result.jobs.find((j) => j.workerIds.length >= 2);
+  const [a, b] = target?.workerIds ?? [];
+  if (target === undefined || a === undefined || b === undefined) return result;
+  const bonus = 10;
+  const line = stress
+    ? '{a} and {b} both hate meetings. The interview took six minutes. The client called it aura and paid extra.'
+    : '{a} and {b} both hate meetings. The interview took 6 minutes. The client called it aura.';
+  return {
+    ...result,
+    score: result.score + bonus,
+    perfectScore: Math.max(result.perfectScore, result.score + bonus),
+    jobs: result.jobs.map((j) =>
+      j === target
+        ? { ...j, earned: j.earned + bonus, chemistry: [{ ruleId: 'preview', workerIds: [a, b], bonus, line }] }
+        : j
+    ),
+  };
+};
 
 const view = () => {
+  const cardScene = CARD_SCENES[scene];
+  if (cardScene !== undefined) {
+    // The report moment: "Next hour" brings results back.
+    const { hour, index } = findCard(cardScene);
+    pressNext(150);
+    for (let i = 0; i < index; i++) click('.report-layer', 400 + i * 150);
+    return play(hour, hour);
+  }
   switch (scene) {
-    case 'sheet':
-      click('.slip[data-state="open"]', 150);
+    case 'post':
+      // An ordinary post, one person picked.
+      click('.post-slip[data-state="open"][data-team="false"]', 150);
       click('.pick[data-away="false"]', 450);
+      return play(postHour());
+    case 'postteam':
+      // The team post, two of three picked: Send says what is missing.
+      click('.post-slip[data-state="open"][data-team="true"]', 150);
+      click('.pick[data-away="false"][aria-pressed="false"]', 450);
       click('.pick[data-away="false"][aria-pressed="false"]', 600);
-      return play(firstBusyHour());
-    case 'sheetlow':
-      // A slip low on the map: the map slides up to keep it in view.
-      click('.slip[data-state="open"]', 150, true);
-      return play(3);
+      return play(teamHour());
+    case 'applicant':
+      click('.badge', 150);
+      return play(0);
+    case 'applicantrevealed':
+      click('.badge:has(.badge-known)', 150);
+      return play(revealedHour());
     case 'tips2':
-      click('.slip[data-state="open"]', 150);
+      click('.post-slip[data-state="open"]', 150);
       return play(0);
     case 'tips3':
-      click('.slip[data-state="open"]', 150);
+      click('.post-slip[data-state="open"]', 150);
       click('.pick[data-away="false"]', 450);
       return play(0);
+    case 'tips4':
+      click('.post-slip[data-state="open"]', 150);
+      click('.pick[data-away="false"]', 450);
+      click('.send-btn', 600);
+      return play(0);
     case 'mid':
-      return play(busiest(), busiest());
+      return play(busiest());
     case 'sent':
-      click('.slip[data-state="sent"]', 150);
-      return play(busiest(), busiest());
-    case 'reports':
-      click('.reports-tab', 150);
-      return play(5);
-    case 'report':
-      // The report moment: "Next hour" brings teams back.
-      pressNext(150);
-      return play(reportHour(), reportHour());
-    case 'reportbad': {
-      // The same hour, moved on to its first disaster or missed job.
-      pressNext(150);
-      const skips = firstBadCard();
-      for (let i = 0; i < skips; i++) click('.report-layer', 400 + i * 150);
-      return play(reportHour(), reportHour());
-    }
-    case 'pace':
-      return play(5, 4);
-    case 'worker':
-      click('.badge', 150);
-      return play(3);
+      click('.post-slip[data-state="sent"]', 150);
+      return play(sentHour(), sentHour());
+    case 'done':
+      click('.post-slip[data-state="done"]', 150);
+      return play(busiest());
+    case 'emptyseat':
+      return play(emptySeatHour());
+    case 'lasthour':
+      return play(7);
     case 'archive':
       return play(2, 1, true);
     case 'result':
     case 'resultfew':
+    case 'resultlocal':
     case 'resultarchive': {
-      const result = scoreShift(puzzle, playUpTo(7));
+      const result = previewResult();
+      const local = scene === 'resultlocal';
       return (
         <ResultScreen
           puzzle={puzzle}
           view={{
             result,
-            player: {
-              username: 'preview',
-              streak: 3,
-              bestStreak: 5,
-              result,
-              assignments: null,
-            },
-            community: community(scene === 'resultfew' ? 3 : 132),
-            local: false,
+            player: local ? null : { username: 'preview', streak: 3, bestStreak: 5, result, assignments: null },
+            community: local ? null : community(scene === 'resultfew' ? 3 : 132),
+            local,
             fresh: true,
           }}
           archive={
             scene === 'resultarchive'
-              ? { todayPostUrl: 'https://reddit.com/r/oddjobsdaily/comments/abc' }
+              ? { todayPostUrl: 'https://reddit.com/r/nowhiring/comments/abc' }
               : null
           }
           onRefresh={() => Promise.resolve(true)}
@@ -302,14 +357,18 @@ const view = () => {
     case 'loaderror':
       return (
         <LoadingScreen
-          error="Could not reach the office. Check your connection."
+          error="Could not reach the agency. Check your connection."
           onRetry={() => undefined}
         />
       );
     case 'tips':
-    case 'map':
+      return play(0);
+    case 'start':
+      return play(0);
+    case 'board':
     default:
-      return play(scene === 'map' ? 1 : 0);
+      // The board with the team post on it.
+      return play(teamHour());
   }
 };
 
@@ -319,7 +378,7 @@ if (root && frame) {
   createRoot(root).render(
     <iframe
       title="preview"
-      src={`preview.html?scene=${scene}&still${fonts === null ? '' : `&fonts=${fonts}`}${params.has('stress') ? '&stress' : ''}`}
+      src={`preview.html?scene=${scene}&still${fonts === null ? '' : `&fonts=${fonts}`}${stress ? '&stress' : ''}${live ? '&live' : ''}`}
       width={Number(frame[1])}
       height={Number(frame[2])}
       style={{ border: 0, display: 'block' }}

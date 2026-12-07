@@ -4,13 +4,16 @@
 //
 // Run from the repo root:
 //   npx vite --config src/client/dev/vite.config.ts
-// then open http://localhost:5199/dev/preview.html?scene=map
-// Scenes: map, tips, tips2, tips3, sheet, sheetlow, mid, sent, reports,
-// report, reportbad, pace, worker, archive, result, resultfew,
-// resultarchive, splash, loading, loaderror.
-// Add &fonts=fallback (generic families only) or &fonts=wide (Verdana,
-// Courier New, Georgia) to check the layout without the bundled fonts, and
-// &stress for the widest content (longest names, quirks, titles, pay).
+// then open http://localhost:5199/dev/preview.html?scene=board
+// Scenes: board, start, post, postteam, applicant, applicantrevealed, mid,
+// sent, done, emptyseat, lasthour, archive, reports, reportrejected,
+// reportteam, reportmissed, result, resultfew, resultlocal, resultarchive,
+// tips, tips2, tips3, tips4, splash, loading, loaderror.
+// Add &still (no motion, for screenshots), &fonts=fallback (generic
+// families only) or &fonts=wide (Verdana, Courier New, Georgia) to check
+// the layout without the bundled fonts, &stress for the longest texts the
+// spec allows, and &live for the day's real generated puzzle instead of
+// the scripted fixture shift.
 import tailwind from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
