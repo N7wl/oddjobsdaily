@@ -60,7 +60,7 @@ export const MAX_POSTS_PER_SHIFT = 14;
 export const TEAM_SIZE = 3;
 /** Arrivals per hour are capped; hour 0 always gets 2 or 3 posts. */
 export const MAX_ARRIVALS_PER_HOUR = 3;
-export const MAX_GENERATION_TRIES = 40;
+export const MAX_GENERATION_TRIES = 24;
 /** R2: generated applicants' skills are 1-5 and sum to this. */
 export const GENERATED_SKILL_SUM = 9;
 
@@ -635,30 +635,29 @@ const payTables = (applicants: readonly ShiftWorker[], jobs: readonly ShiftJob[]
 };
 
 /**
- * Sends worth making on post j from the free applicants: on a normal post any
+ * Every send worth making on each post, best first: on a normal post any
  * 1..slots applicants who are each hired (a rejected applicant adds nothing:
  * 0 pay and no walk-in, so leaving them in the lobby is never worse); on the
- * team post any hired triple. Best first.
+ * team post any hired triple. Filter by the free applicants at use.
  */
-const optionsFor = (tables: PayTables, jobs: readonly ShiftJob[], j: number, free: number): Option[] => {
-  const job = jobs[j];
-  if (job === undefined) return [];
-  if (job.team) return (tables.triples[j] ?? []).filter((o) => (o.mask & ~free) === 0);
-  const row = tables.single[j] ?? [];
-  const avail = (tables.ranked[j] ?? []).filter((a) => (free & (1 << a)) !== 0);
-  const out: Option[] = [];
-  for (let x = 0; x < avail.length; x++) {
-    const a = avail[x] ?? 0;
-    if (job.slots >= 2) {
-      for (let y = x + 1; y < avail.length; y++) {
-        const b = avail[y] ?? 0;
-        out.push({ mask: (1 << a) | (1 << b), gain: (row[a] ?? 0) + (row[b] ?? 0), hires: 2 });
+const allOptions = (tables: PayTables, jobs: readonly ShiftJob[]): Option[][] =>
+  jobs.map((job, j) => {
+    if (job.team) return tables.triples[j] ?? [];
+    const row = tables.single[j] ?? [];
+    const avail = tables.ranked[j] ?? [];
+    const out: Option[] = [];
+    for (let x = 0; x < avail.length; x++) {
+      const a = avail[x] ?? 0;
+      if (job.slots >= 2) {
+        for (let y = x + 1; y < avail.length; y++) {
+          const b = avail[y] ?? 0;
+          out.push({ mask: (1 << a) | (1 << b), gain: (row[a] ?? 0) + (row[b] ?? 0), hires: 2 });
+        }
       }
+      out.push({ mask: 1 << a, gain: row[a] ?? 0, hires: 1 });
     }
-    out.push({ mask: 1 << a, gain: row[a] ?? 0, hires: 1 });
-  }
-  return out.sort((p, q) => q.gain - p.gain || p.hires - q.hires || p.mask - q.mask);
-};
+    return out.sort((p, q) => q.gain - p.gain || p.hires - q.hires || p.mask - q.mask);
+  });
 
 const idsOf = (applicants: readonly ShiftWorker[], mask: number): string[] => {
   const ids: string[] = [];
@@ -703,7 +702,7 @@ export const greedyPlan = (
       if (hour < job.arrives || hour >= job.arrives + job.patience) return;
       let mask = 0;
       if (job.team) {
-        mask = optionsFor(tables, jobs, j, free)[0]?.mask ?? 0;
+        mask = (tables.triples[j] ?? []).find((o) => (o.mask & ~free) === 0)?.mask ?? 0;
       } else {
         const take = (tables.ranked[j] ?? []).filter((a) => (free & (1 << a)) !== 0).slice(0, job.slots);
         for (const a of take) mask |= 1 << a;
@@ -767,9 +766,10 @@ export type SolveResult = { score: number; plan: Assignment[] };
  *
  * Inside an hour it tries every set of disjoint sends on the open posts
  * (each open post gets a useful send or waits / expires). Branch and bound:
- * a partial set is dropped when its pay plus the best pay of every post still
- * reachable cannot beat the best already found for this state, so each
- * state's value stays exact.
+ * a partial set is dropped when its pay plus an upper bound on the rest (the
+ * best slot values of the posts still reachable, one per applicant who could
+ * still be hired: free now or still in the queue) cannot beat the best
+ * already found for this state, so each state's value stays exact.
  *
  * `chemistry` is accepted for phase B2 (C1) and ignored for now.
  */
@@ -790,7 +790,19 @@ export const solvePlan = (
   if (jobCount === 0 || lobby === 0) return { score: 0, plan: [] };
 
   const tables = payTables(applicants, jobs);
+  const options = allOptions(tables, jobs);
   const { maxGain } = tables;
+  // usefulOn[a]: posts on which applicant a can be part of a paying send.
+  const usefulOn = applicants.map((_, a) => {
+    let posts = 0;
+    options.forEach((list, j) => {
+      if (list.some((o) => (o.mask & (1 << a)) !== 0)) posts |= 1 << j;
+    });
+    return posts;
+  });
+  // futureUseful[k]: posts some applicant at queue position k or later can earn on.
+  const futureUseful = new Array<number>(applicants.length + 1).fill(0);
+  for (let a = applicants.length - 1; a >= 0; a--) futureUseful[a] = (futureUseful[a + 1] ?? 0) | (usefulOn[a] ?? 0);
   const durations = jobs.map((job) => job.duration);
   const lastHour = jobs.map((job) => Math.min(HOURS_PER_SHIFT - 1, job.arrives + job.patience - 1));
 
@@ -814,9 +826,28 @@ export const solvePlan = (
   for (let hour = HOURS_PER_SHIFT - 1; hour >= 0; hour--) {
     futureAt[hour] = (futureAt[hour + 1] ?? 0) | (openAt[hour] ?? 0);
   }
-  const gainOf = (mask: number): number => {
+  // Capacity bound: every hire uses a different applicant, so the pay still
+  // to come is at most the best `capacity` slot values of the posts still
+  // reachable. A normal post has one value per slot (its best single pays),
+  // the team post three values of a third of its best pay each.
+  const slotValues: { j: number; value: number }[] = [];
+  jobs.forEach((job, j) => {
+    if (job.team) {
+      for (let k = 0; k < TEAM_SIZE; k++) slotValues.push({ j, value: (maxGain[j] ?? 0) / TEAM_SIZE });
+    } else {
+      for (const a of (tables.ranked[j] ?? []).slice(0, job.slots)) slotValues.push({ j, value: tables.single[j]?.[a] ?? 0 });
+    }
+  });
+  slotValues.sort((x, y) => y.value - x.value);
+  const boundOf = (remaining: number, capacity: number): number => {
     let total = 0;
-    for (let rest = mask; rest !== 0; rest &= rest - 1) total += maxGain[lowestBitIndex(rest)] ?? 0;
+    let left = capacity;
+    for (const { j, value } of slotValues) {
+      if (left <= 0) break;
+      if ((remaining & (1 << j)) === 0) continue;
+      total += value;
+      left--;
+    }
     return total;
   };
 
@@ -842,12 +873,26 @@ export const solvePlan = (
     const arriving = Math.min(p0, queue - queued);
     for (let k = 0; k < arriving; k++) present |= 1 << (lobby + queued + k);
     queued += arriving;
-    const mask = handled | (goneAt[hour] ?? 0);
-    const reachable = (futureAt[hour] ?? 0) & ~mask;
-    if (reachable === 0) return null;
     const c1 = Math.min(p1, queue - queued);
     const c2 = Math.min(p2, queue - queued - c1);
-    if (present === 0 && c1 === 0 && c2 === 0) return null;
+    // Posts nobody left (in the lobby or still queued) can earn on are as
+    // good as gone, and an applicant who cannot earn on any post still
+    // reachable never matters again (without chemistry): drop both so
+    // equivalent states merge.
+    let earnable = 0;
+    for (let rest = present; rest !== 0; rest &= rest - 1) earnable |= usefulOn[lowestBitIndex(rest)] ?? 0;
+    earnable &= futureAt[hour] ?? 0;
+    // Nobody can be hired any more and nobody is on the way: nothing left.
+    if (earnable === 0 && c1 + c2 === 0) return null;
+    // Any hire (or a pending one) can bring the rest of the queue.
+    earnable |= futureUseful[lobby + queued] ?? 0;
+    const mask = handled | (goneAt[hour] ?? 0) | ((futureAt[hour] ?? 0) & ~earnable);
+    const reachable = (futureAt[hour] ?? 0) & ~mask;
+    if (reachable === 0) return null;
+    for (let rest = present; rest !== 0; rest &= rest - 1) {
+      const a = lowestBitIndex(rest);
+      if (((usefulOn[a] ?? 0) & reachable) === 0) present &= ~(1 << a);
+    }
     return { hour, mask, reachable, queued, p1: c1, p2: c2, present };
   };
 
@@ -875,17 +920,19 @@ export const solvePlan = (
     let best = 0;
     let bestChoice: Placement[] = [];
     const stack: Placement[] = [];
+    const queueLeft = queue - queued;
+    // remaining: posts still reachable after this hour's decisions so far.
     const place = (
       index: number,
       free: number,
       gain: number,
-      bound: number,
+      remaining: number,
       placed: number,
       e1: number,
       e2: number,
       e3: number
     ): void => {
-      if (gain + bound <= best) return;
+      if (gain + boundOf(remaining, bitCount(free) + queueLeft) <= best) return;
       const j = open[index];
       if (j === undefined) {
         const next = enter(hour + 1, mask | placed, queued, s.p1 + e1, s.p2 + e2, e3, free);
@@ -896,17 +943,18 @@ export const solvePlan = (
         }
         return;
       }
-      const jobGain = maxGain[j] ?? 0;
       const duration = durations[j] ?? 1;
+      const rest = remaining & ~(1 << j);
       const pulls = hour + duration < HOURS_PER_SHIFT;
-      for (const option of optionsFor(tables, jobs, j, free)) {
+      for (const option of options[j] ?? []) {
+        if ((option.mask & ~free) !== 0) continue;
         const add = pulls ? option.hires : 0;
         stack.push({ j, mask: option.mask });
         place(
           index + 1,
           free & ~option.mask,
           gain + option.gain,
-          bound - jobGain,
+          rest,
           placed | (1 << j),
           e1 + (duration === 1 ? add : 0),
           e2 + (duration === 2 ? add : 0),
@@ -915,10 +963,9 @@ export const solvePlan = (
         stack.pop();
       }
       // Leave it waiting (or let it expire after its last hour).
-      const lost = (lastHour[j] ?? 0) <= hour ? jobGain : 0;
-      place(index + 1, free, gain, bound - lost, placed, e1, e2, e3);
+      place(index + 1, free, gain, (lastHour[j] ?? 0) <= hour ? rest : remaining, placed, e1, e2, e3);
     };
-    place(0, present, 0, gainOf(s.reachable), 0, 0, 0, 0);
+    place(0, present, 0, s.reachable, 0, 0, 0, 0);
     memo.set(key, best);
     choices.set(key, bestChoice);
     return best;
@@ -964,10 +1011,10 @@ export const solvePerfect = (
 // ---------------------------------------------------------------------------
 
 /** perfectScore must be at least this share of the posts' total pay. */
-export const MIN_PERFECT_SHARE = 0.55;
+export const MIN_PERFECT_SHARE = 0.6;
 /** The greedy player must land in this share of perfect. */
 export const MIN_GREEDY_SHARE = 0.45;
-export const MAX_GREEDY_SHARE = 0.85;
+export const MAX_GREEDY_SHARE = 0.82;
 
 export type GateStats = {
   /** Sum of maxPayOf over the posts. */
