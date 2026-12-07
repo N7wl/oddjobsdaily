@@ -1,5 +1,5 @@
 import { redis } from '@devvit/web/server';
-import { computeModifiers } from '../../shared/engine';
+import { allApplicants, computeModifiers } from '../../shared/engine';
 import type {
   CommunityStats,
   Puzzle,
@@ -8,7 +8,11 @@ import type {
 import { toCount } from './guards';
 import { parsePickField, pickField, picksKey, statsKey, useKey } from './keys';
 
-/** Usage counts for exactly the given workers (0 when never used). */
+/** Ids of the day's regulars: the only applicants community modifiers touch. */
+export const regularIdsOf = (puzzle: Puzzle): string[] =>
+  puzzle.workers.filter((w) => w.regular).map((w) => w.id);
+
+/** Usage counts for exactly the given applicants (0 when never sent). */
 export const loadWorkerUse = async (
   day: string,
   workerIds: string[]
@@ -21,8 +25,8 @@ export const loadWorkerUse = async (
 
 /**
  * Rebuilds picks[jobId][teamKey or 'missed'] from every field of the picks
- * hash. Every puzzle job gets an entry (possibly empty); fields for other job
- * ids are ignored.
+ * hash. Every puzzle post gets an entry (possibly empty); fields for other
+ * post ids are ignored.
  */
 const buildPicks = (
   puzzle: Puzzle,
@@ -42,11 +46,11 @@ const buildPicks = (
 
 export const getCommunity = async (puzzle: Puzzle): Promise<CommunityStats> => {
   const { day } = puzzle;
-  const workerIds = puzzle.workers.map((w) => w.id);
+  const applicantIds = allApplicants(puzzle).map((w) => w.id);
   const [stats, rawPicks, workerUse] = await Promise.all([
     redis.hGetAll(statsKey(day)),
     redis.hGetAll(picksKey(day)),
-    loadWorkerUse(day, workerIds),
+    loadWorkerUse(day, applicantIds),
   ]);
 
   const players = toCount(stats.players);
@@ -56,14 +60,14 @@ export const getCommunity = async (puzzle: Puzzle): Promise<CommunityStats> => {
     avgScore: players > 0 ? Math.round(toCount(stats.scoreSum) / players) : 0,
     picks: buildPicks(puzzle, rawPicks),
     workerUse,
-    tomorrow: computeModifiers(workerIds, workerUse),
+    tomorrow: computeModifiers(regularIdsOf(puzzle), workerUse),
   };
 };
 
 /**
  * Adds one finished shift to the day's totals. Call once per player.
- * Each job adds one pick for its team (or 'missed'), and each team member's
- * use count goes up by one.
+ * Each post adds one pick for who was sent (or 'missed'), and each applicant
+ * sent goes up by one use.
  */
 export const recordPlay = async (
   day: string,

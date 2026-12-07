@@ -1,4 +1,5 @@
 import { context, reddit, redis } from '@devvit/web/server';
+import { GAME_NAME } from '../../shared/config';
 import { shortDate, todayUtc } from './day';
 import { dayPostKey, postDayKey, postLockKey } from './keys';
 import { getOrCreatePuzzle } from './puzzle';
@@ -6,7 +7,7 @@ import { getOrCreatePuzzle } from './puzzle';
 const LOCK_SECONDS = 60;
 
 export const postTitle = (day: string, shiftNumber: number): string =>
-  `Odd Jobs Daily #${shiftNumber} - ${shortDate(day)}`;
+  `${GAME_NAME} #${shiftNumber} - ${shortDate(day)}`;
 
 export const postUrl = (postId: string): string =>
   `https://reddit.com/r/${context.subredditName}/comments/${postId.replace(/^t3_/, '')}`;
