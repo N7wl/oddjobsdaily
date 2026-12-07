@@ -6,6 +6,7 @@ import { mulberry32, randomInt, weightedIndex } from './rng.ts';
 import type { Rng } from './rng.ts';
 import type {
   Assignment,
+  ChemistryRule,
   DayModifiers,
   JobDef,
   Puzzle,
@@ -93,19 +94,35 @@ export const post = (id: string, needs: Partial<Record<Skill, number>>, o: PostO
   return { ...def, arrives: o.arrives ?? 0, patience: o.patience ?? 2 };
 };
 
-/** A puzzle with perfectScore filled in by the solver. */
+/** A puzzle with perfectScore filled in by the solver (chemistry rules included). */
 export const puzzleOf = (
   workers: ShiftWorker[],
   walkIns: ShiftWorker[],
   jobs: ShiftJob[],
-  day = '2026-12-07'
+  day = '2026-12-07',
+  chemistry: ChemistryRule[] = []
 ): Puzzle => ({
   day,
   shiftNumber: 1,
   workers,
   walkIns,
   jobs,
-  perfectScore: solvePerfect(workers, walkIns, jobs),
+  chemistry,
+  perfectScore: solvePerfect(workers, walkIns, jobs, chemistry),
+});
+
+/** The same applicant with another trait id (chemistry rules match on quirk.id). */
+export const withTrait = (worker: ShiftWorker, traitId: string): ShiftWorker => ({
+  ...worker,
+  quirk: { ...worker.quirk, id: traitId },
+});
+
+export const rule = (id: string, a: string, b: string, bonus: number): ChemistryRule => ({
+  id,
+  a,
+  b,
+  bonus,
+  line: `{a} and {b}: ${id}.`,
 });
 
 // ---------------------------------------------------------------------------

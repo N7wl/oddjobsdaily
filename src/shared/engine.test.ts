@@ -470,7 +470,7 @@ void test('generation shape: 3 regulars + a01-a02 in the lobby, a03-a12 queued, 
     }
     for (const j of p.jobs) assert.ok(j.patience === 1 || j.patience === 2);
     assert.deepEqual(p.jobs.map((j) => j.arrives), [...p.jobs].map((j) => j.arrives).sort((x, y) => x - y));
-    assert.equal(p.perfectScore, solvePerfect(p.workers, p.walkIns, p.jobs));
+    assert.equal(p.perfectScore, solvePerfect(p.workers, p.walkIns, p.jobs, p.chemistry));
   }
 });
 
