@@ -65,6 +65,7 @@ export const job = (
   title: `Job ${id}`,
   client: `Client ${id}`,
   blurb: `Blurb ${id}`,
+  why: `Why ${id}`,
   tags,
   needs,
   teamMax,
@@ -109,9 +110,10 @@ export const ROSTER: WorkerDef[] = [
 
 // ---------------------------------------------------------------------------
 // Realistic job pool (SPEC rule 5): 45 solo jobs, 18 teamMax 2, 12 teamMax 3.
-// Team jobs are mostly 1-2 hours. Every team job can be done great by some
-// roster team of size <= teamMax and by no single normal worker; every solo
-// job can be done great by some worker.
+// teamMax is the intended crew size (not a limit in play). Team jobs are
+// mostly 1-2 hours. Every team job can be done great by some roster team of
+// its intended size or less and by no single normal worker; every solo job can
+// be done great by some worker.
 // ---------------------------------------------------------------------------
 
 const normalRoster = ROSTER.map((def) => staffed(def));

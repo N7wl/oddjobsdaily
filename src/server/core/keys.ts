@@ -3,41 +3,42 @@ import { teamKey } from '../../shared/engine';
 /*
  * REDIS KEY LAYOUT (every key in the app is built here)
  *
- * Per-day game data carries a schema version (v2 = team assignments), so no
- * v1 (one worker per job) data is ever read back or mixed into v2 counts.
+ * Per-day game data carries a schema version (v3 = hidden needs, free team
+ * size), so no v1 (one worker) or v2 (teams capped at teamMax, puzzles
+ * without why lines) data is ever read back or mixed into v3 counts.
  *
- *   puzzle:v2:{day}            string  frozen Puzzle JSON. Written once with
+ *   puzzle:v3:{day}            string  frozen Puzzle JSON. Written once with
  *                                      set-if-not-exists, then always re-read.
- *   stats:v2:{day}             hash    players -> count, scoreSum -> sum of scores.
- *   picks:v2:{day}             hash    `${jobId}|${teamKey}` -> count, where
+ *   stats:v3:{day}             hash    players -> count, scoreSum -> sum of scores.
+ *   picks:v3:{day}             hash    `${jobId}|${teamKey}` -> count, where
  *                                      teamKey is the team's sorted worker ids
  *                                      joined with "+" (e.g. "bruno+pip"), or
  *                                      `${jobId}|missed` for a missed job. Job
  *                                      ids are kebab-case and never contain "|".
- *   use:v2:{day}               hash    workerId -> number of jobs worked. Each
+ *   use:v3:{day}               hash    workerId -> number of jobs worked. Each
  *                                      team member counts once per job.
- *   played:v2:{day}:{userId}   hash    single field `data` -> JSON
+ *   played:v3:{day}:{userId}   hash    single field `data` -> JSON
  *                                      { result, assignments }. Written with
  *                                      hSetNX, so the first submission wins and
  *                                      doubles as the double-submit guard.
- *   shared:v2:{day}:{userId}   string  counter; 1 = share comment claimed/posted.
+ *   shared:v3:{day}:{userId}   string  counter; 1 = share comment claimed/posted.
  *
- * Unversioned (the same in v1 and v2):
+ * Unversioned (the same in every version):
  *
  *   post:day:{postId}          string  day (YYYY-MM-DD) a post belongs to.
  *   day:post:{day}             string  post id (t3_...) of that day's post.
  *   lock:post:{day}            string  counter used as a short-lived lock while
  *                                      the day's post is being created (60 s TTL).
  *   user:{userId}              hash    streak, bestStreak, lastDay. A second
- *                                      play on the same day (v1 then v2) does
+ *                                      play on the same day (v2 then v3) does
  *                                      not move the streak.
  *
  * {day} is the UTC date string, {userId} is context.userId (t2_...).
- * Modifiers for day D come from D-1's v2 puzzle and v2 use counts only; with
- * no v2 puzzle for D-1 (the first v2 day) there are no modifiers.
+ * Modifiers for day D come from D-1's v3 puzzle and v3 use counts only; with
+ * no v3 puzzle for D-1 (the first v3 day) there are no modifiers.
  */
 
-const V = 'v2';
+const V = 'v3';
 
 export const PLAYED_FIELD = 'data';
 export const MISSED = 'missed';

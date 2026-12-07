@@ -1,22 +1,23 @@
+import { showToast } from '@devvit/web/client';
 import { useEffect, useMemo, useReducer, useState } from 'react';
-import { previewRating, teamSkills, workerFreeAt } from '../../shared/engine';
-import type {
-  Assignment,
-  Puzzle,
-  Rating,
-  ShiftWorker,
-} from '../../shared/types';
-import { hourLabel, money, needList, signed } from '../lib/format';
+import { canAssign, workerFreeAt } from '../../shared/engine';
+import type { Assignment, Puzzle, ShiftWorker } from '../../shared/types';
+import { hourLabel, money, signed } from '../lib/format';
 import {
+  CLOSING_HOUR,
   LAST_HOUR,
   type SavedProgress,
+  awayJobs,
   boardJobs,
+  draftAssignment,
   earnedSoFar,
+  hoursLeft,
   initialPlayState,
   isFree,
   makePlayReducer,
   previewJobs,
-  savableExpiring,
+  returnedJobs,
+  unstaffedExpiring,
 } from '../lib/shiftState';
 import { coachSeen, markCoachSeen, saveProgress } from '../lib/storage';
 import { COACH_STEPS, CoachMark } from './CoachMarks';
@@ -71,19 +72,16 @@ export const PlayScreen = ({
   const selectedJob = jobs.find((j) => j.id === selectedJobId) ?? null;
   const inspected =
     puzzle.workers.find((w) => w.id === inspectedWorkerId) ?? null;
-  const atRisk = useMemo(
-    () => savableExpiring(puzzle, hour, assignments).length,
+  // Only teams that are back are scored on the board (rule 15).
+  const returned = useMemo(
+    () => returnedJobs(puzzle, hour, assignments),
     [puzzle, hour, assignments]
   );
+  const away = awayJobs(puzzle, hour, assignments);
+  const atRisk = unstaffedExpiring(puzzle, hour, assignments).length;
   const lastHour = hour >= LAST_HOUR;
-  const earned = earnedSoFar(puzzle, assignments);
-
-  const sentRatings: Record<string, Rating> = {};
-  for (const a of assignments) {
-    if (a.hour === hour) {
-      sentRatings[a.jobId] = previewRating(puzzle, a.workerIds, a.jobId);
-    }
-  }
+  const earned = earnedSoFar(returned);
+  const backThisHour = returned.filter((r) => r.backAt === hour).length;
 
   const stepCoach = (from: number) => {
     if (coach !== from) return;
@@ -111,7 +109,6 @@ export const PlayScreen = ({
     if (
       selectedJob &&
       !draftWorkerIds.includes(workerId) &&
-      draftWorkerIds.length < selectedJob.teamMax &&
       isFree(puzzle, assignments, workerId, hour)
     ) {
       stepCoach(1);
@@ -120,7 +117,14 @@ export const PlayScreen = ({
   };
 
   const sendTeam = () => {
-    if (submitting || draftWorkerIds.length === 0) return;
+    if (submitting) return;
+    const next = draftAssignment(state);
+    if (next === null) return;
+    // A legality check only (window, busy workers); fit is never checked.
+    if (!canAssign(puzzle, assignments, next)) {
+      showToast('That team cannot go out on this job right now.');
+      return;
+    }
     stepCoach(2);
     dispatch({ type: 'sendTeam' });
   };
@@ -138,7 +142,7 @@ export const PlayScreen = ({
 
   const detail = inspected
     ? workerDetail(inspected)
-    : 'Tap a ticket to build its crew. Tap a badge to read its quirk.';
+    : 'Read a job and tap it to pick a team. Tap a badge to read its quirk.';
 
   const nextLabel = submitting
     ? 'Clocking out...'
@@ -147,8 +151,6 @@ export const PlayScreen = ({
       : lastHour
         ? 'End shift'
         : `Next hour · ${hourLabel(hour + 1)}`;
-
-  const needs = selectedJob ? needList(selectedJob.needs) : [];
 
   return (
     <div className="screen cork overflow-hidden">
@@ -161,9 +163,15 @@ export const PlayScreen = ({
             </p>
             <p
               className="m-0 text-[16px] leading-[20px] font-bold whitespace-nowrap"
-              aria-label={`${money(earned)} earned so far`}
+              aria-live="polite"
             >
-              {money(earned)}{' '}
+              {/* Re-keyed so the total thunks when a team brings pay back. */}
+              <span
+                key={earned}
+                className={`inline-block ${backThisHour > 0 ? 'anim-thunk' : ''}`}
+              >
+                {money(earned)}
+              </span>{' '}
               <span className="font-label text-[11px] tracking-wide uppercase">
                 earned
               </span>
@@ -192,9 +200,11 @@ export const PlayScreen = ({
             jobs={jobs}
             assignments={assignments}
             hour={hour}
+            closingHour={CLOSING_HOUR}
             selectedJobId={selectedJobId}
             workers={puzzle.workers}
-            sentRatings={sentRatings}
+            away={away}
+            returned={returned}
             expiredCount={state.expiredCount}
             onSelectJob={selectJob}
             onUndoJob={undoJob}
@@ -208,6 +218,7 @@ export const PlayScreen = ({
           <TeamPanel
             puzzle={puzzle}
             job={selectedJob}
+            hoursLeft={hoursLeft(selectedJob, hour)}
             draftWorkerIds={draftWorkerIds}
             onSend={sendTeam}
             onClose={() => selectJob(selectedJob.id)}
@@ -235,28 +246,13 @@ export const PlayScreen = ({
               const until = workerFreeAt(puzzle, assignments, w.id);
               const free = until <= hour;
               const index = draftWorkerIds.indexOf(w.id);
-              const solo = selectedJob
-                ? teamSkills(puzzle, [w.id], selectedJob.id)
-                : null;
               return (
                 <WorkerBadge
                   key={w.id}
                   worker={w}
                   awayUntil={free ? null : until}
                   draftIndex={index >= 0 ? index : null}
-                  adds={
-                    solo && free
-                      ? needs.map(({ skill }) => ({ skill, n: solo[skill] }))
-                      : null
-                  }
-                  crewFull={
-                    selectedJob !== null &&
-                    draftWorkerIds.length >= selectedJob.teamMax
-                  }
-                  quirkHit={
-                    selectedJob !== null &&
-                    selectedJob.tags.includes(w.quirk.tag)
-                  }
+                  picking={selectedJob !== null}
                   inspected={w.id === inspectedWorkerId}
                   onTap={() => toggleWorker(w.id)}
                 />

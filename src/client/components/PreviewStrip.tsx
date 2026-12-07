@@ -1,5 +1,5 @@
 import type { ShiftJob } from '../../shared/types';
-import { hourLabel, money, needsText } from '../lib/format';
+import { hourLabel } from '../lib/format';
 
 type PreviewStripProps = {
   /** The hour the previewed jobs arrive at. */
@@ -7,7 +7,7 @@ type PreviewStripProps = {
   jobs: ShiftJob[];
 };
 
-/** Next hour's arrivals: readable, but clearly not on the board yet. */
+/** Next hour's arrivals, titles only (rule 10): clearly not on the board yet. */
 export const PreviewStrip = ({ hour, jobs }: PreviewStripProps) => (
   <section
     aria-label={`Coming at ${hourLabel(hour)}, not available yet`}
@@ -17,8 +17,7 @@ export const PreviewStrip = ({ hour, jobs }: PreviewStripProps) => (
     <ul className="m-0 no-scrollbar flex list-none gap-2 overflow-x-auto p-0">
       {jobs.map((job) => (
         <li key={job.id} className="preview-slip">
-          {job.title} · {job.teamMax > 1 ? `crew ${job.teamMax} · ` : ''}
-          {needsText(job.needs)} · {money(job.pay)}
+          {job.title}
         </li>
       ))}
     </ul>

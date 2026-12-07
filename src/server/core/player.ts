@@ -96,8 +96,8 @@ export const getPlayerState = async (
 };
 
 /**
- * Re-scores on the server. scoreShift is the legality check (team size up to
- * teamMax, known and free members, inside the job's window) and throws on any
+ * Re-scores on the server. scoreShift is the legality check (1 or more
+ * distinct, known and free members, inside the job's window) and throws on any
  * illegal team; that message goes back to the player as a 400.
  */
 const score = (puzzle: Puzzle, assignments: Assignment[]): ShiftResult => {

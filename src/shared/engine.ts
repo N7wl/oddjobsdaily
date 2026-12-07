@@ -1,5 +1,5 @@
 // Pure game engine. No Devvit imports. Used by client and server. See SPEC.md
-// (v2: teams).
+// (v3: hidden needs, free team size).
 // NOTE: relative imports inside src/shared must keep the explicit `.ts`
 // extension so `node --test` can load these files directly.
 import { JOBS, WORKERS } from './content/index.ts';
@@ -27,8 +27,12 @@ export const HOURS_PER_SHIFT = 8;
 export const WORKERS_PER_SHIFT = 5;
 export const MIN_JOBS_PER_SHIFT = 12;
 export const MAX_JOBS_PER_SHIFT = 14;
-/** The biggest team any job accepts (SPEC rule 5). */
-export const MAX_TEAM_SIZE = 3;
+/**
+ * The biggest team (SPEC rule 7): any 1 to 5 distinct workers of the shift,
+ * on any job. A shift has exactly 5 workers, so in play this is "everyone".
+ * A job's teamMax is only its intended crew size and never limits a team.
+ */
+export const MAX_TEAM_SIZE = 5;
 /** Arrivals per hour are capped; hour 0 always gets 2 or 3 jobs. */
 export const MAX_ARRIVALS_PER_HOUR = 3;
 export const MAX_GENERATION_TRIES = 60;
@@ -146,10 +150,10 @@ export const earnedFor = (pay: number, rating: Rating): number =>
 /** Stars for a score against the perfect score. 0 when perfectScore is 0. */
 export const starsFor = (score: number, perfectScore: number): 0 | 1 | 2 | 3 => {
   if (perfectScore <= 0) return 0;
-  // Integer comparison of score / perfectScore against 90%, 70%, 40%.
-  if (score * 10 >= perfectScore * 9) return 3;
-  if (score * 10 >= perfectScore * 7) return 2;
-  if (score * 10 >= perfectScore * 4) return 1;
+  // Whole-number comparison of score / perfectScore against 85%, 60%, 35%.
+  if (score * 20 >= perfectScore * 17) return 3;
+  if (score * 5 >= perfectScore * 3) return 2;
+  if (score * 20 >= perfectScore * 7) return 1;
   return 0;
 };
 
@@ -197,7 +201,7 @@ const membersOrThrow = (puzzle: Puzzle, workerIds: readonly string[]): ShiftWork
 /**
  * Rule 8 team skill for every skill (drives the client's need bars). A
  * repeated id counts once; [] gives zeros. Throws on unknown ids. Does not
- * check teamMax or availability: use canAssign for that.
+ * check team size or availability: use canAssign for that.
  */
 export const teamSkills = (
   puzzle: Puzzle,
@@ -210,7 +214,8 @@ export const teamSkills = (
 
 /**
  * The rating this team would get on this job. [] is rated by zero team skill.
- * Throws on unknown ids. Does not check teamMax or availability.
+ * Throws on unknown ids. Does not check team size or availability. Never
+ * shown during play (needs are hidden); kept for the server and tests.
  */
 export const previewRating = (
   puzzle: Puzzle,
@@ -255,8 +260,8 @@ const assignProblem = (
   if (job === undefined) return `Unknown job "${next.jobId}"`;
   if (!Array.isArray(next.workerIds)) return 'workerIds must be a list';
   const team = next.workerIds;
-  if (team.length < 1 || team.length > job.teamMax) {
-    return `Job "${next.jobId}" takes 1 to ${job.teamMax} workers, got ${team.length}`;
+  if (team.length < 1 || team.length > MAX_TEAM_SIZE) {
+    return `A team has 1 to ${MAX_TEAM_SIZE} workers, got ${team.length} for "${next.jobId}"`;
   }
   for (const id of team) {
     if (findWorker(puzzle, id) === undefined) return `Unknown worker "${id}"`;
@@ -292,9 +297,9 @@ const assignProblem = (
 
 /**
  * True when the job exists and is not already in `current`, the team is 1 to
- * teamMax distinct known workers, `next.hour` is a whole hour 0-7 inside the
- * job's window, and every member is free for the whole of the job. A job may
- * run past the end of the shift.
+ * MAX_TEAM_SIZE (5) distinct known workers (whatever the job's teamMax),
+ * `next.hour` is a whole hour 0-7 inside the job's window, and every member is
+ * free for the whole of the job. A job may run past the end of the shift.
  */
 export const canAssign = (
   puzzle: Puzzle,
@@ -378,7 +383,7 @@ const lowestBitIndex = (mask: number): number => 31 - Math.clz32(mask & -mask);
 
 /**
  * Shortfall of every subset of `workers` on `job`, indexed by bitmask
- * (teamMax is not applied here). Built incrementally: a subset's team skill
+ * (no size limit is applied here). Built incrementally: a subset's team skill
  * is the subset without its lowest member, plus that member.
  */
 const shortfallTable = (workers: readonly ShiftWorker[], job: JobDef): number[] => {
@@ -409,10 +414,13 @@ const shortfallTable = (workers: readonly ShiftWorker[], job: JobDef): number[] 
   return table;
 };
 
-/** Pay of every subset on `job`; 0 for the empty team and teams over teamMax. */
+/**
+ * Pay of every subset on `job`; 0 for the empty team and for teams over
+ * MAX_TEAM_SIZE (only possible with more than 5 workers). teamMax plays no part.
+ */
 const earnedTable = (workers: readonly ShiftWorker[], job: JobDef): number[] =>
   shortfallTable(workers, job).map((s, mask) =>
-    mask === 0 || bitCount(mask) > job.teamMax ? 0 : earnedFor(job.pay, ratingFor(s))
+    mask === 0 || bitCount(mask) > MAX_TEAM_SIZE ? 0 : earnedFor(job.pay, ratingFor(s))
   );
 
 /**
@@ -438,11 +446,12 @@ const teamsInOrder = (count: number, maxSize: number): number[] => {
 // ---------------------------------------------------------------------------
 
 /**
- * The plan of a simple greedy player. Each hour, each waiting job in puzzle
- * (arrival) order takes the free team (1..teamMax workers) with the lowest
- * shortfall; ties go to the smaller team, then roster order. So it takes the
- * smallest team that rates great when there is one. If even that team would
- * earn 0, it sends nobody and the job keeps waiting.
+ * The plan of a simple greedy player with full knowledge (quality gate only).
+ * Each hour, each waiting job in puzzle (arrival) order takes the free team
+ * of any size (1 to MAX_TEAM_SIZE workers, whatever the job's teamMax) with
+ * the lowest shortfall; ties go to the smaller team, then roster order. So it
+ * takes the smallest team that rates great when there is one. If even that
+ * team would earn 0, it sends nobody and the job keeps waiting.
  */
 export const greedyPlan = (
   workers: ShiftWorker[],
@@ -466,7 +475,6 @@ export const greedyPlan = (
       let bestTeam = 0;
       let bestShortfall = Infinity;
       for (const team of order) {
-        if (bitCount(team) > job.teamMax) break;
         if ((team & ~freeMask) !== 0) continue;
         const s = table[team] ?? Infinity;
         if (s < bestShortfall) {
@@ -512,11 +520,12 @@ const MAX_SOLVER_WORKERS = 12;
 type Team = { mask: number; gain: number };
 
 /**
- * Teams worth sending to a job: size <= teamMax, pay > 0, and minimal (no
- * member can be dropped without the pay going down). Skipping the others is
- * exact: a member who adds nothing can always be left at home, which earns
- * the same and ties up fewer workers. Best pay first, so branch and bound
- * finds good schedules early.
+ * Teams worth sending to a job: any size up to MAX_TEAM_SIZE, pay > 0, and
+ * minimal (no member can be dropped without the pay going down). Skipping
+ * the others is exact: a member who adds nothing can always be left at home,
+ * which earns the same and ties up fewer workers. (Pay never drops when a
+ * worker joins, so checking single drops finds every smaller team that pays
+ * as much.) Best pay first, so branch and bound finds good schedules early.
  */
 const usefulTeams = (earned: readonly number[]): Team[] => {
   const teams: Team[] = [];
@@ -541,7 +550,8 @@ const swapBits = (mask: number, a: number, b: number): number =>
  * DFS over hours. A state is (hour, jobs handled or gone, each worker's
  * free-at hour relative to the hour), memoized with its exact value. Inside an
  * hour it places every set of disjoint teams on the open jobs (each open job
- * gets a useful team of free workers, or waits / expires).
+ * gets a useful team of free workers of any size, whatever its teamMax, or
+ * waits / expires).
  *
  * Branch and bound: a partial placement is dropped when its pay so far plus
  * an optimistic bound (the best pay of every job still reachable) cannot beat

@@ -3,9 +3,10 @@ import type { Assignment, Puzzle } from '../../shared/types';
 import { isAssignment } from './api';
 import { LAST_HOUR, type SavedProgress } from './shiftState';
 
-// v2 (teams): v1 progress used a single workerId and is ignored. The tips
-// key moves too, so returning players see the new team tips once.
-const PREFIX = 'ojd:v2:';
+// v3 (hidden needs, free team size): v1 and v2 progress is ignored, since it
+// was played against puzzles with visible needs and capped crews. The tips
+// key moves too, so returning players see the new tips once.
+const PREFIX = 'ojd:v3:';
 const COACH_KEY = `${PREFIX}coach`;
 
 const isRec = (v: unknown): v is Record<string, unknown> =>

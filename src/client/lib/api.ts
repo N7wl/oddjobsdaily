@@ -33,13 +33,19 @@ const isRating = (v: unknown): v is Rating => isStr(v) && RATINGS.includes(v);
 
 const isStrArray = (v: unknown): v is string[] => isArrayOf(v, isStr);
 
+// teamMax is the intended crew size only; the client never uses it as a limit.
 const TEAM_MAX: unknown[] = [1, 2, 3];
+
+/** A team is 1 to 5 workers (rule 7); a shift has five workers. */
+const MAX_TEAM = 5;
+
+const isTeam = (v: unknown, min: number): v is string[] =>
+  isStrArray(v) && v.length >= min && v.length <= MAX_TEAM;
 
 export const isAssignment = (v: unknown): v is Assignment =>
   isRec(v) &&
   isStr(v.jobId) &&
-  isStrArray(v.workerIds) &&
-  v.workerIds.length > 0 &&
+  isTeam(v.workerIds, 1) &&
   isNum(v.hour) &&
   Number.isInteger(v.hour);
 
@@ -64,8 +70,10 @@ const isJob = (v: unknown): v is ShiftJob =>
   isStr(v.title) &&
   isStr(v.client) &&
   isStr(v.blurb) &&
+  isStr(v.why) &&
   isStrArray(v.tags) &&
   isRec(v.needs) &&
+  Object.values(v.needs).every(isNum) &&
   TEAM_MAX.includes(v.teamMax) &&
   isNum(v.duration) &&
   isNum(v.pay) &&
@@ -83,7 +91,7 @@ const isPuzzle = (v: unknown): v is Puzzle =>
 const isJobResult = (v: unknown): v is JobResult =>
   isRec(v) &&
   isStr(v.jobId) &&
-  isStrArray(v.workerIds) &&
+  isTeam(v.workerIds, 0) &&
   (v.hour === null || isNum(v.hour)) &&
   isRating(v.rating) &&
   isNum(v.earned) &&
