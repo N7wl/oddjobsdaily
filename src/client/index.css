@@ -964,6 +964,34 @@
     white-space: nowrap;
   }
 
+  /* the job's full pay beside what was earned: "+$27 of $90" */
+  .report-of {
+    color: var(--color-ink-soft);
+    font-size: 16px;
+  }
+
+  /* a long press is for reading: no text selection or callout menu */
+  .report-card {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    /* nothing on the card pans, so a held finger is never taken over */
+    touch-action: none;
+  }
+
+  /* the time left before the card moves on, along its top edge */
+  .report-countdown {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--color-ink);
+    opacity: 0.45;
+    transform-origin: left center;
+    pointer-events: none;
+  }
+
   .report-skip {
     flex: none;
     min-width: 88px;
@@ -1664,6 +1692,27 @@
 
   .anim-fade {
     animation: fade-in 300ms ease-out both;
+  }
+
+  /* not decoration: a timer, so it runs as long as the card stays up
+     (duration set inline). Paused while the card is held. */
+  .report-countdown {
+    animation-name: countdown;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+  }
+
+  .report-card[data-held] .report-countdown {
+    animation-play-state: paused;
+  }
+
+  @keyframes countdown {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
   }
 
   .pace-fill {

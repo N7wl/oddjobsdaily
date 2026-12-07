@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 import { canAssign, workerFreeAt } from '../../shared/engine';
 import type { Assignment, Puzzle } from '../../shared/types';
 import { useCountUp, useReducedMotion } from '../hooks/useMotion';
-import { REPORT_CARD_MS, cardsFor, minusPace, paceOf, plusMoney, toneFor, withheld } from '../lib/feedback';
+import { cardMoney, cardMoneyText, cardsFor, minusPace, paceOf, toneFor, withheld } from '../lib/feedback';
 import { hourLabel } from '../lib/format';
 import { type MapItem, mapItems } from '../lib/mapLayout';
 import {
@@ -37,6 +37,12 @@ type PlayScreenProps = {
   /** An old day's post (labelled "Archive shift"). */
   archive: boolean;
   onFinish: (assignments: Assignment[]) => void;
+  /**
+   * Whether report cards move on by themselves. By default they do, unless
+   * the player asked for reduced motion. The dev preview turns it on for
+   * its still screenshots, which fake reduced motion.
+   */
+  timedCards?: boolean;
 };
 
 /** The one sheet that may be open. */
@@ -53,7 +59,7 @@ const COUNT_MS = 600;
 /** How long a called-back team's string takes to wind back (see CSS). */
 const RECALL_MS = 420;
 
-export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: PlayScreenProps) => {
+export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timedCards }: PlayScreenProps) => {
   const reducer = useMemo(() => makePlayReducer(puzzle), [puzzle]);
   const [state, dispatch] = useReducer(reducer, saved, initialPlayState);
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -90,15 +96,10 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: Pla
   const shownEarned = useCountUp(pace.earned, COUNT_MS, !reduced);
   const flash = card ? toneFor(card.result.rating) : null;
 
-  // Cards move on by themselves after a while; a tap moves them on sooner.
+  // A tap, "Next report" or the card's own countdown moves on.
   const nextCard = useCallback(() => {
     setCards((c) => (c && c.index + 1 < c.list.length ? { ...c, index: c.index + 1 } : null));
   }, []);
-  useEffect(() => {
-    if (cards === null) return;
-    const id = window.setTimeout(nextCard, REPORT_CARD_MS);
-    return () => window.clearTimeout(id);
-  }, [cards, nextCard]);
 
   useEffect(() => {
     if (recall === null) return;
@@ -285,6 +286,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: Pla
               cards={cards.list}
               index={cards.index}
               workers={puzzle.workers}
+              timed={timedCards ?? !reduced}
               onNext={nextCard}
               onSkip={() => setCards(null)}
             />
@@ -387,7 +389,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish }: Pla
         )}
         <p className="sr-only" aria-live="polite">
           {card
-            ? `Report: ${card.job.title}, ${card.result.rating}, ${plusMoney(card.result.earned)}. ${card.result.line}`
+            ? `Report: ${card.job.title}, ${card.result.rating}, ${cardMoneyText(cardMoney(card.result.earned, card.job.pay, card.result.rating))}. ${card.result.line}`
             : ''}
         </p>
 

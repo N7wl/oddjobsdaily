@@ -115,6 +115,17 @@ const firstBadCard = (): number => {
   );
 };
 
+/**
+ * The report scenes keep the card's countdown line, which ?still would
+ * hide (it fakes reduced motion), and freeze it part-way down.
+ */
+const timedCards = (scene === 'report' || scene === 'reportbad') && params.has('still');
+if (timedCards) {
+  const style = document.createElement('style');
+  style.textContent = '.report-countdown{transform:scaleX(0.6)!important}';
+  document.head.append(style);
+}
+
 /** The play screen at `hour`, with moves made up to hour `upTo`. */
 const play = (hour: number, upTo = hour - 1, archive = false) => {
   const assignments = playUpTo(upTo);
@@ -125,6 +136,7 @@ const play = (hour: number, upTo = hour - 1, archive = false) => {
       submitting={false}
       archive={archive}
       onFinish={() => undefined}
+      {...(timedCards ? { timedCards: true } : {})}
     />
   );
 };

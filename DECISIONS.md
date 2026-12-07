@@ -500,3 +500,58 @@ and rules are untouched. Pure helpers live in `src/client/lib/feedback.ts`
   All play screens and the result screens were re-shot for the pace strip.
 - Untracked sound files in `docs/sound-takes/` and `src/client/assets/` were left out of this
   commit: they are not part of this pass.
+
+## v7: report timing, card money, pace percent (2026-12-07)
+
+Branch `report-timing`, merged into `main` with `--no-ff`. Client only. This replaces the
+2.5 s card timer (v6 §1) and the "$74 of $210 so far" label (v6 §3).
+
+### 1. Report card timing
+
+- Each card stays up for 1.5 s plus 250 ms per word of its title and outcome line, from 3.5 s
+  to 8 s (`reportCardMs` in `feedback.ts`). Words are runs of non-space characters. The
+  shortest text (8 words or fewer) gets 3.5 s; 26 words or more get 8 s.
+- A 3 px ink line (45% opacity) runs along the card's top edge, just under the rating-coloured
+  border, and shrinks from right to left over the card's time (a linear CSS animation, duration
+  set inline). It is a timer, not decoration, so it is the one CSS animation over 600 ms.
+- The timer lives with the card now (`useCountdown`, `hooks/useCountdown.ts`), not in
+  PlayScreen. Each card gets a fresh layer (keyed by hour and job), so its countdown starts
+  over. The JS timer and the line pause together and resume from where they stopped.
+- "Held" means pressed: a finger down, or the left mouse button down, on the card (not on the
+  scrim around it). Hovering does not pause. The press is captured on the card, so a finger
+  that drifts off still lets go cleanly; a press that starts on a button is not captured, so
+  the button's own click still lands. `touch-action: none` on the card keeps the browser from
+  cancelling a held finger, and text selection and the long-press menu are off on the card.
+- A press held 350 ms or longer is for reading: letting go resumes the countdown and does not
+  move on. A shorter press is a tap and moves on at once, as before. "Next report", "Done" and
+  "Skip" always act, however long they were held.
+- With reduced motion the cards never move on by themselves and show no line; tap, "Next
+  report" and "Skip" still work.
+- Checked with real mouse and touch input over the Chrome DevTools protocol against the dev
+  preview: a 7.5 s card moved on at 7.53 s; a card held past its time stayed, did not move on
+  when let go, and moved on after the rest of its time; a quick tap moved on at once; with
+  reduced motion there was no line and no move-on after 9 s.
+
+### 2. Report card money
+
+- The card shows what was earned and the job's full pay: "+$27 of $90". A great result shows
+  just "+$90". Missed and disaster show "+$0 of $90". The rule is by rating (great earns the
+  full pay, see `earnedFor`), in `cardMoney`.
+- "of $90" is smaller (16 px) and in soft ink beside the 24 px coloured amount, so what was
+  earned still reads first. The screen-reader announcement says the same text.
+- The rising chip to the counter still reads just "+$27": it is money joining the total.
+
+### 3. Pace label
+
+- The label reads "37% of the pay so far". The percent is rounded down with integer maths, so
+  100% only shows when every dollar was earned and 29 of 100 is 29%, not 28%.
+- The meter's `aria-valuetext` keeps the exact amounts: "$149 of $400 so far, 37%".
+  "No jobs over yet" is unchanged for both.
+
+### Preview and screens
+
+- `PlayScreen` takes an optional `timedCards`, which defaults to "not reduced motion". The
+  preview sets it for the `report` and `reportbad` stills only (which fake reduced motion) and
+  freezes the line at 60%, so the screenshots show it.
+- Re-shot: `report-card-360x640`, `report-card-390x844`, `report-card-missed-360x640`,
+  `pace-meter-360x640`, `pace-meter-390x844`.

@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef } from 'react';
+import { type PointerEvent, useLayoutEffect, useRef, useState } from 'react';
 import { teamLabel } from '../../shared/engine';
 import type { ShiftWorker } from '../../shared/types';
+import { useCountdown } from '../hooks/useCountdown';
 import { hourLabel } from '../lib/format';
-import { plusMoney, toneFor } from '../lib/feedback';
+import { cardMoney, reportCardMs, toneFor } from '../lib/feedback';
 import type { ReturnedJob } from '../lib/shiftState';
 import { RatingStamp } from './RatingStamp';
 import { WorkerPortrait } from './WorkerPortrait';
@@ -12,6 +13,8 @@ type ReportCardsProps = {
   cards: ReturnedJob[];
   index: number;
   workers: ShiftWorker[];
+  /** Move on by themselves after a while (off with reduced motion). */
+  timed: boolean;
   onNext: () => void;
   onSkip: () => void;
 };
@@ -19,21 +22,47 @@ type ReportCardsProps = {
 const teamOf = (workers: ShiftWorker[], ids: string[]): ShiftWorker[] =>
   ids.flatMap((id) => workers.filter((w) => w.id === id));
 
+/** A press held this long is for reading: letting go does not move on. */
+const HOLD_MS = 350;
+
 /**
  * The report moment after "Next hour": one paper report per team that came
  * back or job that left with no team, laid over the map one at a time. A
  * tap anywhere on the map (or Next) shows the next one; Skip drops them
- * all. The timer that moves them on lives in PlayScreen.
+ * all. When timed, each card moves on by itself once it has been up long
+ * enough to read, and a line along its top edge counts that down; a finger
+ * or the pointer held on the card stops the count.
  */
-export const ReportCards = ({ cards, index, workers, onNext, onSkip }: ReportCardsProps) => {
+export const ReportCards = (props: ReportCardsProps) => {
+  const card = props.cards[props.index];
+  if (!card) return null;
+  // A fresh layer per card, so its countdown and hold start over.
+  return <ReportLayer key={`${card.backAt}-${card.job.id}`} {...props} card={card} />;
+};
+
+const ReportLayer = ({
+  card,
+  cards,
+  index,
+  workers,
+  timed,
+  onNext,
+  onSkip,
+}: ReportCardsProps & { card: ReturnedJob }) => {
   const layerRef = useRef<HTMLDivElement>(null);
-  const card = cards[index];
-  const jobId = card?.job.id ?? null;
+  const { job, result, backAt } = card;
+  const jobId = job.id;
+  const ms = reportCardMs(job.title, result.line);
+  const [held, setHeld] = useState(false);
+  const heldSince = useRef<number | null>(null);
+  const swallowClick = useRef(false);
+
+  useCountdown(ms, timed && !held, onNext);
 
   // Sit the card away from its slip, so the stamped slip stays in sight.
   useLayoutEffect(() => {
     const layer = layerRef.current;
-    if (!layer || jobId === null) return;
+    if (!layer) return;
     const slip = layer.parentElement?.querySelector(`.slip[data-job-id="${jobId}"]`);
     let place = 'high';
     if (slip) {
@@ -44,26 +73,71 @@ export const ReportCards = ({ cards, index, workers, onNext, onSkip }: ReportCar
     layer.dataset.place = place;
   }, [jobId]);
 
-  if (!card) return null;
-  const { job, result, backAt } = card;
+  const hold = (e: PointerEvent<HTMLElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    heldSince.current = performance.now();
+    swallowClick.current = false;
+    setHeld(true);
+    // Keep the press on the card even if it drifts off, so letting go is
+    // always seen. Not on a button: its own click must still land.
+    const onButton = e.target instanceof Element && e.target.closest('button') !== null;
+    if (onButton) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // The pointer is already gone; letting go will still be seen.
+    }
+  };
+  const letGo = (cancelled: boolean) => {
+    if (heldSince.current === null) return;
+    // After a long hold the click that follows is not a tap to move on.
+    swallowClick.current = !cancelled && performance.now() - heldSince.current >= HOLD_MS;
+    heldSince.current = null;
+    setHeld(false);
+    if (swallowClick.current) {
+      window.setTimeout(() => {
+        swallowClick.current = false;
+      }, 0);
+    }
+  };
+
   const tone = toneFor(result.rating);
   const team = teamOf(workers, result.workerIds);
   const last = index >= cards.length - 1;
   const who = team.length > 0 ? teamLabel(team.map((w) => w.name)) : null;
+  const pay = cardMoney(result.earned, job.pay, result.rating);
 
   return (
     <div
       ref={layerRef}
       className="report-layer"
       data-place="high"
-      onClick={onNext}
+      onClick={() => {
+        if (swallowClick.current) {
+          swallowClick.current = false;
+          return;
+        }
+        onNext();
+      }}
     >
       <section
-        key={job.id}
         className={`report-card paper anim-drop ${team.length === 0 ? 'anim-shake-card' : ''}`}
         aria-label={`Report ${index + 1} of ${cards.length}`}
         data-tone={tone}
+        data-held={held ? 'true' : undefined}
+        onPointerDown={hold}
+        onPointerUp={() => letGo(false)}
+        onPointerCancel={() => letGo(true)}
+        onPointerLeave={() => letGo(false)}
+        onContextMenu={(e) => e.preventDefault()}
       >
+        {timed && (
+          <span
+            className="report-countdown"
+            style={{ animationDuration: `${ms}ms` }}
+            aria-hidden="true"
+          />
+        )}
         <div className="flex items-center justify-between gap-2">
           <p className="label m-0 text-ink-soft">Report · {hourLabel(backAt)}</p>
           <p className="label m-0 text-ink-soft">
@@ -74,7 +148,8 @@ export const ReportCards = ({ cards, index, workers, onNext, onSkip }: ReportCar
           <RatingStamp rating={result.rating} variant="card" />
           <p className={`report-money m-0 rate-${result.rating}`}>
             <span className="sr-only">Earned </span>
-            {plusMoney(result.earned)}
+            {pay.earned}
+            {pay.of !== null && <span className="report-of"> {pay.of}</span>}
           </p>
         </div>
         <h3 className="m-0 mt-[6px] font-sign text-[17px] leading-[21px] font-bold">{job.title}</h3>

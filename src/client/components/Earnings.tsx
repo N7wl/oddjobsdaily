@@ -1,5 +1,5 @@
 import { type RefObject, useLayoutEffect, useRef } from 'react';
-import { type Pace, type Tone, paceFraction, paceLabel, plusMoney } from '../lib/feedback';
+import { type Pace, type Tone, paceFraction, paceLabel, paceValueText, plusMoney } from '../lib/feedback';
 import { money } from '../lib/format';
 
 type EarnedCounterProps = {
@@ -50,7 +50,7 @@ export const PaceMeter = ({ pace }: { pace: Pace }) => {
         aria-valuemin={0}
         aria-valuemax={Math.max(1, pace.possible)}
         aria-valuenow={pace.earned}
-        aria-valuetext={label}
+        aria-valuetext={paceValueText(pace)}
       >
         <span className="pace-fill" style={{ width: `${paceFraction(pace) * 100}%` }} />
       </div>
