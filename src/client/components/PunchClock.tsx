@@ -67,19 +67,18 @@ export const ClockFace = ({ hour, size, sweeping }: ClockFaceProps) => {
 
 type PunchClockProps = { hour: number };
 
+/** The slim header's clock: face, time card and which hour of the shift. */
 export const PunchClock = ({ hour }: PunchClockProps) => (
-  <div className="flex items-center gap-2">
-    <ClockFace hour={hour} size={42} sweeping={false} />
-    <div>
+  <div className="flex min-w-0 items-center gap-[6px]">
+    <ClockFace hour={hour} size={34} sweeping={false} />
+    <div className="min-w-0">
       <p
-        className="clock-card m-0 px-2 font-type text-[19px] leading-[26px] font-bold whitespace-nowrap"
+        className="clock-card m-0 px-[6px] font-type text-[15px] leading-[20px] font-bold whitespace-nowrap"
         aria-live="polite"
       >
         {clockLabel(hour)}
       </p>
-      <p className="label m-0 mt-[3px] whitespace-nowrap">
-        Hour {hour + 1} of 8
-      </p>
+      <p className="label m-0 mt-[1px] whitespace-nowrap">Hour {hour + 1} of 8</p>
     </div>
   </div>
 );

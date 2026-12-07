@@ -219,3 +219,95 @@ v2 is tagged `v2-teams`. Work was done on branch `hidden-needs`, then merged int
 - The result screen reveals per job: team, stamp, line, tag chips, need bars against engine
   `teamSkills` (overshoot as "11/9", zeros when missed) and the why line.
 - localStorage moved to `ojd:v3:`, so v2 progress is dropped and the new tips show once.
+
+## v4 UI: the town map (2026-12-07)
+
+The v3 job board is tagged `v3-board`. Work was done on branch `town-map`, then merged into
+`main` with `--no-ff`. Only `src/client/**` changed (plus this file and `docs/screens/`);
+rules, server, content and SPEC.md are untouched.
+
+### Map
+
+- **The town is Pennywick**, an invented name, drawn as inline SVG in ink on the paper sheet
+  with a small seeded wobble so lines look hand-drawn and render the same everywhere. No
+  external assets.
+- **Layout is a 6 x 8 grid** (`src/client/lib/mapLayout.ts`). Landmarks sit in the outer two
+  columns, each with its drawing in one cell and its 3 pin spots in the three cells next to
+  it. The middle two columns hold the agency, the streets, the town name and the compass.
+  Sea top left (lighthouse, harbour), hills top right (old mill), fields bottom right (farm).
+- **Positions are fractions of the sheet**, so the drawing stretches to any phone; slips and
+  drawings keep a fixed pixel size. The grid is sized for the smallest sheet a 360 x 640
+  phone gives (348 x 432); a unit test checks that no slip footprint (pin and tilt included),
+  drawing or the agency overlap at that size. On a smaller sheet everything shrinks by
+  `mapScale`, so it still never overlaps (text can then drop below 12px, only on screens under
+  360 x 640).
+- **Pin spots are handed out by replaying the shift from 9am.** A job keeps the spot it got
+  when it first showed up (as a pencil circle or a slip) until it leaves the map, so slips
+  never jump. A job takes the first free spot on the landmark of its first tag; if all three
+  are taken (more than three jobs of one tag on the map at once) it borrows the nearest free
+  spot on another landmark, so slips never overlap.
+- **A slip stays on the map** while open, while its team is out (red string from the agency,
+  team portraits hanging along the slip's foot; 5 portraits show as 3 plus "+2"), and for the
+  hour its team comes back (rating stamp and pay earned). After that it is only in Reports.
+  Expired slips leave; a short "N jobs left with no team" note shows on the map.
+- **Time ring.** Patience is 1 or 2 hours, so the ring is full with 2 hours left and half in
+  the last hour. It has a stopwatch button on top so it never reads as a letter O. Last call
+  adds a red outline and a "LAST CALL" strip.
+- **Pencil circles** show next hour's arrivals with the hour written inside. They replace the
+  preview strip, so next hour's titles are no longer shown (SPEC rule 10 still says "title
+  only"; the map shows where, not what). Screen readers get "Coming at 11am: 2 jobs, at the
+  harbour and the farm".
+- **Colours.** Teal stays the one accent (buttons, selection, the agency's awning and door,
+  the sea wash). The red string is a physical thing on the board, like the brass pins, so it
+  has its own colour (`--color-string`). Rating colours stay functional and always come
+  with a word.
+
+### Play screen
+
+- Header (48px): punch clock with time and "Hour N of 8", money earned, the Reports tab with
+  its count (teal when a team came back this hour), and the tips button.
+- The worker row shows portrait, name (up to two lines, never split mid-word) and "free" or
+  "back at 2pm". Below about 68px of badge width it reads "back 2pm" so it stays on one line
+  at 360px.
+- **One sheet at a time** (`Sheet` in PlayScreen): a ticket, a worker card or Reports. Tap
+  the dimmed area above it, swipe its header down, press × or Escape to close. Focus moves
+  into the sheet and back to the opener.
+- **The map slides up** under an open ticket so the chosen slip stays visible above the sheet.
+- The ticket sheet shows title, client, blurb, duration, pay and time left, the five workers
+  as larger badges (skills as they count today, quirk tag and modifier, burnt-out or fired-up
+  ribbon, "back 12pm" when away) and Send. A slip whose team is out opens the same ticket with
+  who went and when they are due; this hour's team can be called back from there.
+- Tapping a stamped slip opens Reports with that report marked. Reports lists teams that are
+  back and jobs that left with no team (MISSED and the missed line), newest first.
+- **Tips**: tap a slip, pick who you think fits, press Send, press Next hour. Tips 2 and 3 sit
+  inside the ticket sheet in the flow, so they never hide the job's story; the sheet may grow
+  to 80% of the screen while one shows. Tips over the map and the footer let taps through.
+- "Next hour" still asks for a second tap when an expiring job has no team and someone is
+  free; the label now says the jobs "will leave".
+- No text below 12px anywhere in the client (`.label`, chips and stamps went from 10px to 12px).
+
+### Result screen
+
+- Each job is one row (stamp, title, team portraits, pay earned) that opens on tap to show the
+  outcome line, who was sent and when, the tags, the need bars and the why line. The first row
+  starts open. Rows are buttons with `aria-expanded`.
+
+### Removed
+
+- `JobBoard`, `BoardSlips`, `JobTicket`, `TeamPanel`, `PreviewStrip` and their styles;
+  `boardJobs`, `awayJobs`, `previewJobs` and the reducer's `inspectedWorkerId` (the worker
+  card is a sheet now). The reducer gained `closeJob`.
+
+### Dev preview (not shipped)
+
+- `src/client/dev/` holds a preview page with mock states built from the real generator
+  (day 2026-12-08, Big Bruno burnt out, Pip fired up) and a simple legal planner. Run
+  `npx vite --config src/client/dev/vite.config.ts` and open
+  `http://localhost:5199/dev/preview.html?scene=map`. The real build only bundles the
+  entrypoints in `devvit.json`, so none of it ships.
+- Headless Chrome cannot make a window narrower than about 500px, so `&frame=360x640` shows a
+  scene in an iframe of that size; `&still` turns off animations so a capture never catches
+  a sheet mid-slide. Final captures are in `docs/screens/`.
+- `src/client/lib/mapLayout.test.ts` runs with `npm run test:unit`. It references Node types
+  with a triple-slash directive, because the client tsconfig (in `tools/`, which this change
+  did not touch) has no Node types.
