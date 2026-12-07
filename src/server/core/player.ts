@@ -9,7 +9,14 @@ import type {
 } from '../../shared/types';
 import { previousDay, todayUtc } from './day';
 import { HttpError } from './errors';
-import { isStoredPlay, parseJson, toCount, type StoredPlay } from './guards';
+import {
+  cleanAssignments,
+  hasDistinctJobs,
+  isStoredPlay,
+  parseJson,
+  toCount,
+  type StoredPlay,
+} from './guards';
 import { PLAYED_FIELD, playedKey, userKey } from './keys';
 import { getCommunity, recordPlay } from './stats';
 
@@ -88,7 +95,15 @@ export const getPlayerState = async (
   };
 };
 
+/**
+ * Re-scores on the server. scoreShift is the legality check (team size up to
+ * teamMax, known and free members, inside the job's window) and throws on any
+ * illegal team; that message goes back to the player as a 400.
+ */
 const score = (puzzle: Puzzle, assignments: Assignment[]): ShiftResult => {
+  if (!hasDistinctJobs(assignments)) {
+    throw new HttpError(400, 'A job can only take one team');
+  }
   try {
     return scoreShift(puzzle, assignments);
   } catch (error) {
@@ -111,7 +126,11 @@ export const submitShift = async (
 
   let play = await getStoredPlay(day, userId);
   if (!play) {
-    const fresh: StoredPlay = { result: score(puzzle, assignments), assignments };
+    const clean = cleanAssignments(assignments);
+    const fresh: StoredPlay = {
+      result: score(puzzle, clean),
+      assignments: clean,
+    };
     // hSetNX is atomic: only one request per player per day gets 1 back, and
     // only that request counts towards stats and the streak.
     const won = await redis.hSetNX(

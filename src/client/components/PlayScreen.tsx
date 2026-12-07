@@ -1,25 +1,29 @@
 import { useEffect, useMemo, useReducer, useState } from 'react';
-import { previewRating } from '../../shared/engine';
-import type { Assignment, Puzzle, ShiftWorker } from '../../shared/types';
-import { hourLabel, money, signed } from '../lib/format';
+import { previewRating, teamSkills, workerFreeAt } from '../../shared/engine';
+import type {
+  Assignment,
+  Puzzle,
+  Rating,
+  ShiftWorker,
+} from '../../shared/types';
+import { hourLabel, money, needList, signed } from '../lib/format';
 import {
   LAST_HOUR,
   type SavedProgress,
   boardJobs,
-  busyUntil,
   earnedSoFar,
-  findAssignment,
-  hoursLeft,
   initialPlayState,
+  isFree,
   makePlayReducer,
   previewJobs,
   savableExpiring,
 } from '../lib/shiftState';
 import { coachSeen, markCoachSeen, saveProgress } from '../lib/storage';
-import { CoachMark } from './CoachMarks';
-import { JobTicket } from './JobTicket';
+import { COACH_STEPS, CoachMark } from './CoachMarks';
+import { JobBoard } from './JobBoard';
 import { PreviewStrip } from './PreviewStrip';
 import { PunchClock } from './PunchClock';
+import { TeamPanel } from './TeamPanel';
 import { WorkerBadge } from './WorkerBadge';
 
 type PlayScreenProps = {
@@ -49,7 +53,14 @@ export const PlayScreen = ({
   const [coach, setCoach] = useState<number | null>(() =>
     coachSeen() ? null : 0
   );
-  const { hour, assignments, selectedJobId, inspectedWorkerId, armed } = state;
+  const {
+    hour,
+    assignments,
+    selectedJobId,
+    draftWorkerIds,
+    inspectedWorkerId,
+    armed,
+  } = state;
 
   useEffect(() => {
     saveProgress(puzzle.day, { hour, assignments });
@@ -60,13 +71,23 @@ export const PlayScreen = ({
   const selectedJob = jobs.find((j) => j.id === selectedJobId) ?? null;
   const inspected =
     puzzle.workers.find((w) => w.id === inspectedWorkerId) ?? null;
-  const atRisk = savableExpiring(puzzle, hour, assignments).length;
+  const atRisk = useMemo(
+    () => savableExpiring(puzzle, hour, assignments).length,
+    [puzzle, hour, assignments]
+  );
   const lastHour = hour >= LAST_HOUR;
   const earned = earnedSoFar(puzzle, assignments);
 
+  const sentRatings: Record<string, Rating> = {};
+  for (const a of assignments) {
+    if (a.hour === hour) {
+      sentRatings[a.jobId] = previewRating(puzzle, a.workerIds, a.jobId);
+    }
+  }
+
   const stepCoach = (from: number) => {
     if (coach !== from) return;
-    if (from >= 2) {
+    if (from >= COACH_STEPS - 1) {
       markCoachSeen();
       setCoach(null);
     } else {
@@ -74,16 +95,34 @@ export const PlayScreen = ({
     }
   };
 
-  const tapJob = (jobId: string) => {
+  const selectJob = (jobId: string) => {
     if (submitting) return;
-    if (!findAssignment(assignments, jobId)) stepCoach(0);
-    dispatch({ type: 'tapJob', jobId });
+    if (jobId !== selectedJobId) stepCoach(0);
+    dispatch({ type: 'selectJob', jobId });
   };
 
-  const tapWorker = (workerId: string, free: boolean) => {
+  const undoJob = (jobId: string) => {
     if (submitting) return;
-    if (selectedJob && free) stepCoach(1);
-    dispatch({ type: 'tapWorker', workerId });
+    dispatch({ type: 'undoJob', jobId });
+  };
+
+  const toggleWorker = (workerId: string) => {
+    if (submitting) return;
+    if (
+      selectedJob &&
+      !draftWorkerIds.includes(workerId) &&
+      draftWorkerIds.length < selectedJob.teamMax &&
+      isFree(puzzle, assignments, workerId, hour)
+    ) {
+      stepCoach(1);
+    }
+    dispatch({ type: 'toggleWorker', workerId });
+  };
+
+  const sendTeam = () => {
+    if (submitting || draftWorkerIds.length === 0) return;
+    stepCoach(2);
+    dispatch({ type: 'sendTeam' });
   };
 
   const pressNext = () => {
@@ -92,16 +131,14 @@ export const PlayScreen = ({
       dispatch({ type: 'arm' });
       return;
     }
-    stepCoach(2);
+    stepCoach(3);
     if (lastHour) onFinish(assignments);
-    else dispatch({ type: 'advance' });
+    else dispatch({ type: 'nextHour' });
   };
 
   const detail = inspected
     ? workerDetail(inspected)
-    : selectedJob
-      ? selectedJob.blurb
-      : 'Tap a ticket, then a badge. Tap a badge alone to read its quirk.';
+    : 'Tap a ticket to build its crew. Tap a badge to read its quirk.';
 
   const nextLabel = submitting
     ? 'Clocking out...'
@@ -110,6 +147,8 @@ export const PlayScreen = ({
       : lastHour
         ? 'End shift'
         : `Next hour · ${hourLabel(hour + 1)}`;
+
+  const needs = selectedJob ? needList(selectedJob.needs) : [];
 
   return (
     <div className="screen cork overflow-hidden">
@@ -149,63 +188,43 @@ export const PlayScreen = ({
           aria-label="Job board"
           className="relative flex min-h-0 flex-1 flex-col"
         >
-          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-[10px] pt-[14px] pb-3">
-            {state.expiredCount > 0 && (
-              <p
-                role="status"
-                className="label mx-auto mt-0 mb-3 w-fit bg-ink px-2 py-[3px] text-paper"
-              >
-                {state.expiredCount} {state.expiredCount === 1 ? 'job' : 'jobs'}{' '}
-                expired at {hourLabel(hour)}
-              </p>
-            )}
-            {jobs.length === 0 ? (
-              <p className="paper mx-auto mt-6 max-w-[260px] rounded-[3px] px-4 py-3 text-center text-[13px] leading-[20px]">
-                Nothing on the board. Quiet hour.
-              </p>
-            ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-x-[10px] gap-y-[14px]">
-                {jobs.map((job) => {
-                  const a = findAssignment(assignments, job.id);
-                  const worker = a
-                    ? puzzle.workers.find((w) => w.id === a.workerId)
-                    : undefined;
-                  return (
-                    <JobTicket
-                      key={job.id}
-                      job={job}
-                      hoursLeft={hoursLeft(job, hour)}
-                      selected={job.id === selectedJobId}
-                      sent={
-                        a && worker
-                          ? {
-                              workerName: worker.name,
-                              rating: previewRating(puzzle, worker.id, job.id),
-                            }
-                          : null
-                      }
-                      onTap={() => tapJob(job.id)}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </div>
-          {(coach === 0 || coach === 1) && (
+          <JobBoard
+            jobs={jobs}
+            assignments={assignments}
+            hour={hour}
+            selectedJobId={selectedJobId}
+            workers={puzzle.workers}
+            sentRatings={sentRatings}
+            expiredCount={state.expiredCount}
+            onSelectJob={selectJob}
+            onUndoJob={undoJob}
+          />
+          {coach !== null && coach < COACH_STEPS - 1 && (
             <CoachMark step={coach} onDismiss={() => stepCoach(coach)} />
           )}
         </section>
 
-        {upcoming.length > 0 && (
-          <PreviewStrip hour={hour + 1} jobs={upcoming} />
+        {selectedJob ? (
+          <TeamPanel
+            puzzle={puzzle}
+            job={selectedJob}
+            draftWorkerIds={draftWorkerIds}
+            onSend={sendTeam}
+            onClose={() => selectJob(selectedJob.id)}
+          />
+        ) : (
+          <>
+            {upcoming.length > 0 && (
+              <PreviewStrip hour={hour + 1} jobs={upcoming} />
+            )}
+            <p
+              aria-live="polite"
+              className="m-0 flex h-[36px] shrink-0 items-center bg-paper-dim px-2 text-[11px] leading-[14px] text-ink"
+            >
+              <span className="line-clamp-2">{detail}</span>
+            </p>
+          </>
         )}
-
-        <p
-          aria-live="polite"
-          className="m-0 flex h-[36px] shrink-0 items-center bg-paper-dim px-2 text-[11px] leading-[14px] text-ink"
-        >
-          <span className="line-clamp-2">{detail}</span>
-        </p>
 
         <section
           aria-label="Your workers"
@@ -213,27 +232,33 @@ export const PlayScreen = ({
         >
           <div className="grid min-w-[336px] grid-cols-5 gap-1 px-[6px] py-[6px]">
             {puzzle.workers.map((w) => {
-              const until = busyUntil(puzzle, assignments, w.id);
+              const until = workerFreeAt(puzzle, assignments, w.id);
               const free = until <= hour;
+              const index = draftWorkerIds.indexOf(w.id);
+              const solo = selectedJob
+                ? teamSkills(puzzle, [w.id], selectedJob.id)
+                : null;
               return (
                 <WorkerBadge
                   key={w.id}
                   worker={w}
                   awayUntil={free ? null : until}
-                  sentThisHour={assignments.some(
-                    (a) => a.workerId === w.id && a.hour === hour
-                  )}
-                  rating={
-                    selectedJob && free
-                      ? previewRating(puzzle, w.id, selectedJob.id)
+                  draftIndex={index >= 0 ? index : null}
+                  adds={
+                    solo && free
+                      ? needs.map(({ skill }) => ({ skill, n: solo[skill] }))
                       : null
+                  }
+                  crewFull={
+                    selectedJob !== null &&
+                    draftWorkerIds.length >= selectedJob.teamMax
                   }
                   quirkHit={
                     selectedJob !== null &&
                     selectedJob.tags.includes(w.quirk.tag)
                   }
                   inspected={w.id === inspectedWorkerId}
-                  onTap={() => tapWorker(w.id, free)}
+                  onTap={() => toggleWorker(w.id)}
                 />
               );
             })}
@@ -241,7 +266,12 @@ export const PlayScreen = ({
         </section>
 
         <footer className="relative shrink-0 bg-wood px-2 pt-2 pb-[10px]">
-          {coach === 2 && <CoachMark step={2} onDismiss={() => stepCoach(2)} />}
+          {coach === COACH_STEPS - 1 && (
+            <CoachMark
+              step={COACH_STEPS - 1}
+              onDismiss={() => stepCoach(COACH_STEPS - 1)}
+            />
+          )}
           <button
             type="button"
             className="btn-primary on-dark w-full"

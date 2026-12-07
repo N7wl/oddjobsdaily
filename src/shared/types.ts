@@ -26,7 +26,12 @@ export type WorkerDef = {
   quirk: { text: string; tag: Tag; mod: 2 | -2 };
 };
 
-/** `lines` use the placeholder `{worker}`. */
+/**
+ * `teamMax` is the most workers the job accepts (1, 2 or 3).
+ * `lines` may use `{worker}` (the team leader's name: the first id in the
+ * assignment's `workerIds`) and `{team}` (every member's name, e.g.
+ * "Big Bruno and Pip"). The `missed` line uses neither.
+ */
 export type JobDef = {
   id: string;
   title: string;
@@ -34,7 +39,8 @@ export type JobDef = {
   blurb: string;
   tags: Tag[];
   needs: Partial<Record<Skill, number>>;
-  duration: 1 | 2 | 3;
+  teamMax: 1 | 2 | 3;
+  duration: 1 | 2 | 3 | 4;
   pay: number;
   lines: Record<Rating, string>;
 };
@@ -56,11 +62,13 @@ export type Puzzle = {
   perfectScore: number;
 };
 
-export type Assignment = { jobId: string; workerId: string; hour: number };
+/** A whole team is sent in one go. `workerIds[0]` is the team leader. */
+export type Assignment = { jobId: string; workerIds: string[]; hour: number };
 
+/** `workerIds` is empty when the job was missed. */
 export type JobResult = {
   jobId: string;
-  workerId: string | null;
+  workerIds: string[];
   hour: number | null;
   rating: Rating;
   earned: number;
@@ -74,7 +82,11 @@ export type ShiftResult = {
   jobs: JobResult[];
 };
 
-/** `picks[jobId][workerId or 'missed']` = count. */
+/**
+ * `picks[jobId][teamKey]` = count, where teamKey is the team's sorted worker
+ * ids joined with "+" (e.g. "bruno+pip"), or 'missed'.
+ * `workerUse[workerId]` counts each team member once per job.
+ */
 export type CommunityStats = {
   day: string;
   players: number;

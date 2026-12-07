@@ -276,6 +276,136 @@
     padding-top: 4px;
   }
 
+  /* crew size: little ink figures, one per place */
+  .crew-mark {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 1px;
+    margin-left: auto;
+    color: var(--color-ink);
+    font-family: var(--font-label);
+    font-size: 10px;
+    line-height: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .crew-mark > span {
+    margin-right: 3px;
+  }
+
+  .mini-portrait {
+    display: block;
+    border: 1.5px solid var(--color-paper);
+    border-radius: 5px;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgb(42 33 26 / 0.4);
+  }
+
+  /* ---------- team panel (crew sheet) ---------- */
+
+  .team-panel {
+    position: relative;
+    z-index: 5;
+    color: var(--color-ink);
+    background-color: var(--color-paper);
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0 17px,
+      rgb(42 33 26 / 0.055) 17px 18px
+    );
+    border-top: 2px solid var(--color-ink);
+    box-shadow: 0 -4px 8px rgb(42 33 26 / 0.35);
+  }
+
+  .need-track {
+    position: relative;
+    flex: 1;
+    height: 11px;
+    border: 1.5px solid var(--color-ink);
+    border-radius: 2px;
+    background: var(--color-laminate);
+    overflow: hidden;
+  }
+
+  /* graphite shading, like a pencilled-in bar on a form */
+  .need-fill {
+    display: block;
+    height: 100%;
+    background-image: repeating-linear-gradient(
+      -55deg,
+      var(--color-ink-soft) 0 1.6px,
+      transparent 1.6px 4px
+    );
+    border-right: 1.5px solid var(--color-ink-soft);
+  }
+
+  .need-track[data-met='true'] {
+    border-color: var(--color-great);
+  }
+
+  .need-track[data-met='true'] .need-fill {
+    background-image: repeating-linear-gradient(
+      -55deg,
+      var(--color-great) 0 2px,
+      transparent 2px 4px
+    );
+    border-right: 0;
+  }
+
+  .need-count {
+    font-size: 12px;
+    line-height: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .need-count[data-met='true'] {
+    color: var(--color-great);
+  }
+
+  .crew-slot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border: 1.5px dashed var(--color-ink-soft);
+    border-radius: 6px;
+    background: rgb(255 253 246 / 0.6);
+  }
+
+  .crew-slot[data-filled='true'] {
+    border-style: solid;
+    border-color: var(--color-ink);
+  }
+
+  .crew-lead {
+    position: absolute;
+    bottom: -5px;
+    left: 50%;
+    translate: -50% 0;
+    padding: 0 3px;
+    border-radius: 2px;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-family: var(--font-label);
+    font-size: 8px;
+    line-height: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .btn-primary.btn-send {
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 16px;
+  }
+
   /* ---------- stamps and rating chips ---------- */
 
   .rate-great {
@@ -410,17 +540,55 @@
     opacity: 0.6;
   }
 
+  /* free and able to join the selected job's crew */
   .badge[data-pick='true'] {
-    border-color: var(--color-accent);
-    box-shadow:
-      0 0 0 2px var(--color-accent),
-      0 3px 6px rgb(0 0 0 / 0.45);
+    border: 2px dashed var(--color-accent);
   }
 
+  .badge[data-inspected='true'] {
+    border-color: var(--color-ink);
+    box-shadow: 0 0 0 2px var(--color-ink);
+  }
+
+  /* in the team being built */
   .badge[aria-pressed='true'] {
     border-color: var(--color-accent);
-    box-shadow: 0 0 0 2px var(--color-accent);
+    box-shadow: 0 0 0 3px var(--color-accent);
     background: var(--color-accent-wash);
+  }
+
+  .badge[data-full='true'] {
+    background: var(--color-paper-dim);
+  }
+
+  .draft-tag {
+    position: absolute;
+    z-index: 1;
+    top: 2px;
+    left: 2px;
+    padding: 0 3px;
+    border-radius: 2px;
+    background: var(--color-accent);
+    color: #fff;
+    font-family: var(--font-label);
+    font-size: 9px;
+    line-height: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .adds-line {
+    font-family: var(--font-label);
+    font-size: 11px;
+    line-height: 12px;
+    font-weight: 700;
+    color: var(--color-accent-deep);
+    white-space: nowrap;
+  }
+
+  .adds-line[data-zero='true'] {
+    color: var(--color-ink-soft);
   }
 
   .badge:focus-visible {
@@ -539,6 +707,13 @@
   .coach[data-arrow='down']::after {
     top: 100%;
     border-top-color: var(--color-ink);
+  }
+
+  /* points at the Send button, which sits at the right of the crew sheet */
+  .coach[data-arrow-x='right']::after {
+    left: auto;
+    right: 56px;
+    margin-left: 0;
   }
 
   .coach-ok {

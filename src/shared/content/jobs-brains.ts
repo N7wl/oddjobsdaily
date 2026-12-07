@@ -4,17 +4,18 @@ import type { JobDef } from '../types.ts';
 export const BRAINS_JOBS: JobDef[] = [
   {
     id: 'quiz-night-ringer',
-    title: 'Quiz Night Ringer',
+    title: 'Quiz Night Ringers',
     client: 'Dabble Village Hall',
-    blurb: 'The Hall team has lost to the allotment society eleven years running. Sit in and know things.',
+    blurb: 'The Hall team has lost to the allotment society eleven years running. Fill three chairs and know things.',
     tags: ['crowds'],
-    needs: { brains: 5 },
-    duration: 3,
-    pay: 60,
+    needs: { brains: 12 },
+    teamMax: 3,
+    duration: 2,
+    pay: 100,
     lines: {
-      great: '{worker} got every question right, including the one about soil. The allotment society left in silence.',
-      ok: '{worker} won it on the tie-break by naming four kinds of knot. The trophy is smaller than expected.',
-      messy: '{worker} was strong on capitals and weak on everything else. The Hall came second. Out of two.',
+      great: '{team} got every question right, including the one about soil. The allotment society left in silence.',
+      ok: '{team} won it on the tie-break by naming four kinds of knot. The trophy is smaller than expected.',
+      messy: 'With {team} in, the Hall was strong on capitals and weak on everything else. It came second. Of two.',
       disaster: "{worker} confidently answered 'a kind of heron' nine times. One question was about soup. Twelve years now.",
       missed: 'Nobody came. The Hall team lost again, and the allotment society brought their own trophy cabinet.',
     },
@@ -26,6 +27,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: "The library printer prints only the word 'soon'. Make it stop, or find out when.",
     tags: ['tech', 'spooky'],
     needs: { brains: 4 },
+    teamMax: 1,
     duration: 1,
     pay: 30,
     lines: {
@@ -43,6 +45,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: 'The lighthouse wants internet. The walls are two metres thick and the keeper is suspicious of all of it.',
     tags: ['tech', 'heights'],
     needs: { brains: 6 },
+    teamMax: 1,
     duration: 2,
     pay: 50,
     lines: {
@@ -60,6 +63,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: 'Every noon the clock strikes thirteen. Climb up, find out why, and have a word with it.',
     tags: ['heights', 'spooky'],
     needs: { brains: 6 },
+    teamMax: 1,
     duration: 3,
     pay: 60,
     lines: {
@@ -77,6 +81,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: 'Twenty-eight children need long division explained. One has a follow-up question about infinity.',
     tags: ['kids'],
     needs: { brains: 3 },
+    teamMax: 1,
     duration: 1,
     pay: 20,
     lines: {
@@ -91,16 +96,17 @@ export const BRAINS_JOBS: JobDef[] = [
     id: 'maize-maze-rescue',
     title: 'Rescue Party, Maize Maze',
     client: 'Bramblewick Farm Park',
-    blurb: 'Three families are somewhere in the maize maze. The official map was drawn from memory.',
+    blurb: 'Three families are somewhere in the maize maze. The official map was drawn from memory. Send a search party.',
     tags: ['kids'],
-    needs: { brains: 3, muscle: 2 },
+    needs: { brains: 6, muscle: 6 },
+    teamMax: 2,
     duration: 2,
-    pay: 40,
+    pay: 80,
     lines: {
-      great: '{worker} solved the maze, collected all three families, and led them out in time for ice cream.',
-      ok: '{worker} found everyone and got them out through a gap that is now, officially, an exit.',
-      messy: '{worker} found two families. The third found their own way out and would like that noted.',
-      disaster: '{worker} is in the maze as well now. The families have made {worker} their leader. Morale is high.',
+      great: '{team} solved the maze, collected all three families, and led them out in time for ice cream.',
+      ok: '{team} found everyone and got them out through a gap that is now, officially, an exit.',
+      messy: '{team} found two families. The third found their own way out and would like that noted.',
+      disaster: '{team} got lost in the maze as well. The families have made {worker} their leader. Morale is high.',
       missed: 'Nobody came. The families walked out at dusk, having founded a small and happy society.',
     },
   },
@@ -111,6 +117,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: "The famous trifle recipe survives only in Great-Aunt Vi's handwriting, and in her private shorthand.",
     tags: ['food'],
     needs: { brains: 4 },
+    teamMax: 1,
     duration: 2,
     pay: 40,
     lines: {
@@ -128,6 +135,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: "The parrot learned all its phrases from daytime television. The captain's guests arrive on Friday.",
     tags: ['animals'],
     needs: { brains: 3, charm: 3 },
+    teamMax: 1,
     duration: 2,
     pay: 50,
     lines: {
@@ -145,6 +153,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: 'The smart cat flap lets in every cat in the village except hers.',
     tags: ['animals', 'tech'],
     needs: { brains: 4 },
+    teamMax: 1,
     duration: 1,
     pay: 20,
     lines: {
@@ -162,6 +171,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: 'The ghost tour claims nine hauntings. The council would like sources, and a gentle word with the guide.',
     tags: ['spooky'],
     needs: { brains: 3, charm: 2 },
+    teamMax: 1,
     duration: 1,
     pay: 30,
     lines: {
@@ -179,6 +189,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: 'The printed tide table turns out to be for a different sea. The regatta starts at noon.',
     tags: ['water'],
     needs: { brains: 5 },
+    teamMax: 1,
     duration: 1,
     pay: 30,
     lines: {
@@ -196,6 +207,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: 'Her ladyship believes a heron owes her three koi. Count the pond. The fish will not hold still.',
     tags: ['water', 'animals'],
     needs: { brains: 3 },
+    teamMax: 1,
     duration: 2,
     pay: 30,
     lines: {
@@ -213,6 +225,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: 'The electric scoreboard shows only sevens. The match is close and the back panel is heavy.',
     tags: ['tech'],
     needs: { brains: 4, muscle: 2 },
+    teamMax: 1,
     duration: 2,
     pay: 40,
     lines: {
@@ -230,6 +243,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: 'A full-size gingerbread cottage must hold one seated judge. Work out whether it will.',
     tags: ['food'],
     needs: { brains: 5 },
+    teamMax: 1,
     duration: 2,
     pay: 50,
     lines: {
@@ -247,6 +261,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: 'Fourteen baking-soda volcanoes share one table. Advise on eruption order and stand well back.',
     tags: ['kids'],
     needs: { brains: 3, charm: 2 },
+    teamMax: 1,
     duration: 1,
     pay: 30,
     lines: {
@@ -264,6 +279,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: 'Two eight-year-olds want a treasure hunt with riddles. They have already finished three puzzle books today.',
     tags: ['kids'],
     needs: { brains: 4, charm: 3 },
+    teamMax: 1,
     duration: 3,
     pay: 60,
     lines: {
@@ -281,6 +297,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: 'Forty years of lost property: a crate of goggles and a crate of single flip-flops. Match what you can.',
     tags: ['water'],
     needs: { brains: 3 },
+    teamMax: 1,
     duration: 3,
     pay: 40,
     lines: {
@@ -298,6 +315,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: 'The mechanical fortune teller has started giving very specific advice. Customers find it unsettling.',
     tags: ['spooky', 'tech'],
     needs: { brains: 5 },
+    teamMax: 1,
     duration: 2,
     pay: 40,
     lines: {
@@ -312,16 +330,17 @@ export const BRAINS_JOBS: JobDef[] = [
     id: 'rubber-duck-race',
     title: 'Rubber Duck Race Adjudication',
     client: 'Dabble River Carnival',
-    blurb: 'Two thousand rubber ducks, one finish line, and a heated dispute about duck 1,407.',
+    blurb: 'Two thousand rubber ducks, one finish line, and a heated dispute about duck 1,407. Send a judging panel.',
     tags: ['water', 'crowds'],
-    needs: { brains: 4, charm: 2 },
+    needs: { brains: 7, charm: 6 },
+    teamMax: 2,
     duration: 1,
-    pay: 40,
+    pay: 80,
     lines: {
-      great: '{worker} reviewed the footage, ruled for duck 1,407, and explained it so well that the losers clapped.',
-      ok: '{worker} declared a dead heat between two ducks. Both owners accepted half a hamper.',
-      messy: '{worker} gave the right ruling in the wrong tone. The result stands. So does the petition.',
-      disaster: '{worker} disqualified every duck for drifting. The hamper was awarded to the river.',
+      great: '{team} reviewed the footage, ruled for duck 1,407, and explained it so well that the losers clapped.',
+      ok: '{team} declared a dead heat between two ducks. Both owners accepted half a hamper.',
+      messy: '{team} gave the right ruling in the wrong tone. The result stands. So does the petition.',
+      disaster: '{team} disqualified every duck for drifting. The hamper was awarded to the river.',
       missed: 'Nobody came. Duck 1,407 was last seen heading out to sea, undefeated in its own mind.',
     },
   },
@@ -332,6 +351,7 @@ export const BRAINS_JOBS: JobDef[] = [
     blurb: 'Count the hedgehogs using the new hedgehog crossing. The hedgehogs have not been briefed.',
     tags: ['animals'],
     needs: { brains: 3 },
+    teamMax: 1,
     duration: 3,
     pay: 40,
     lines: {

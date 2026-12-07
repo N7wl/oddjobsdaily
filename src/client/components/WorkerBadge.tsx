@@ -1,4 +1,4 @@
-import type { Rating, ShiftWorker } from '../../shared/types';
+import type { ShiftWorker, Skill } from '../../shared/types';
 import {
   SKILL_LABEL,
   SKILL_SHORT,
@@ -7,17 +7,23 @@ import {
   hourLabel,
   signed,
 } from '../lib/format';
-import { RatingStamp } from './RatingStamp';
 import { WorkerPortrait } from './WorkerPortrait';
+
+export type SkillAdd = { skill: Skill; n: number };
 
 type WorkerBadgeProps = {
   worker: ShiftWorker;
   /** First hour the worker is free again; null when free now. */
   awayUntil: number | null;
-  /** Sent during the current hour, so tapping undoes it. */
-  sentThisHour: boolean;
-  /** Predicted rating for the selected job (free workers only). */
-  rating: Rating | null;
+  /** Place in the team being built: 0 is the leader, null when not in it. */
+  draftIndex: number | null;
+  /**
+   * What the worker brings to each skill the selected job needs, or null
+   * when no job is selected or the worker is away.
+   */
+  adds: SkillAdd[] | null;
+  /** The selected job's crew is full and this worker is not in it. */
+  crewFull: boolean;
   /** Whether the worker's quirk tag is on the selected job. */
   quirkHit: boolean;
   inspected: boolean;
@@ -39,8 +45,9 @@ const STATUS_SPOKEN = {
 export const WorkerBadge = ({
   worker,
   awayUntil,
-  sentThisHour,
-  rating,
+  draftIndex,
+  adds,
+  crewFull,
   quirkHit,
   inspected,
   onTap,
@@ -48,14 +55,23 @@ export const WorkerBadge = ({
   const mod = STATUS_MOD[worker.status];
   const flag = STATUS_FLAG[worker.status];
   const away = awayUntil !== null;
+  const inDraft = draftIndex !== null;
   const skillsSpoken = SKILLS.map(
     (s) => `${SKILL_LABEL[s].toLowerCase()} ${worker.skills[s] + mod}`
   ).join(', ');
+  const addsSpoken =
+    adds === null
+      ? ''
+      : ` Adds ${adds.map((a) => `${a.n} ${SKILL_LABEL[a.skill].toLowerCase()}`).join(', ')}.`;
   const stateSpoken = away
-    ? `Away until ${hourLabel(awayUntil)}.${sentThisHour ? ' Tap to undo.' : ''}`
-    : rating
-      ? `Free. Predicted ${rating}. Tap to send.`
-      : 'Free.';
+    ? `Away until ${hourLabel(awayUntil)}.`
+    : inDraft
+      ? `In the team.${addsSpoken} Tap to take them off.`
+      : adds === null
+        ? 'Free.'
+        : crewFull
+          ? `Free, but the crew is full.${addsSpoken}`
+          : `Free.${addsSpoken} Tap to add to the team.`;
   const label = `${worker.name}, ${worker.role}. ${skillsSpoken}. Quirk: ${worker.quirk.tag} ${signed(worker.quirk.mod)}.${STATUS_SPOKEN[worker.status]} ${stateSpoken}`;
 
   return (
@@ -63,13 +79,20 @@ export const WorkerBadge = ({
       type="button"
       className="badge"
       aria-label={label}
-      aria-pressed={inspected}
+      aria-pressed={inDraft}
       data-away={away}
-      data-pick={rating !== null}
+      data-inspected={inspected}
+      data-pick={adds !== null && !inDraft && !crewFull}
+      data-full={crewFull && !inDraft}
       onClick={onTap}
     >
+      {inDraft && (
+        <span className="draft-tag anim-thunk" aria-hidden="true">
+          {draftIndex === 0 ? 'Lead' : `#${draftIndex + 1}`}
+        </span>
+      )}
       <span className="relative flex w-full justify-center">
-        <WorkerPortrait workerId={worker.id} size={38} />
+        <WorkerPortrait workerId={worker.id} size={36} />
         {flag !== null && (
           <span className="status-flag" data-kind={worker.status}>
             {flag}
@@ -101,18 +124,35 @@ export const WorkerBadge = ({
       >
         {worker.quirk.tag} {signed(worker.quirk.mod)}
       </span>
-      <span className="flex h-[26px] w-full flex-col items-center justify-center">
+      <span
+        className="flex h-[26px] w-full flex-col items-center justify-center"
+        aria-hidden="true"
+      >
         {away ? (
           <>
             <span className="label text-[9px]! leading-[11px]! text-ink-soft">
-              {sentThisHour ? 'Sent · undo' : 'Away'}
+              Away until
             </span>
-            <span className="font-label text-[10px] leading-[12px] font-bold whitespace-nowrap">
-              until {hourLabel(awayUntil)}
+            <span className="font-label text-[11px] leading-[13px] font-bold whitespace-nowrap">
+              {hourLabel(awayUntil)}
             </span>
           </>
-        ) : rating ? (
-          <RatingStamp rating={rating} variant="chip" />
+        ) : adds !== null ? (
+          crewFull && !inDraft ? (
+            <span className="label text-[9px]! leading-[11px]! text-ink-soft">
+              Crew full
+            </span>
+          ) : (
+            adds.map((a) => (
+              <span
+                key={a.skill}
+                className="adds-line"
+                data-zero={a.n <= 0}
+              >
+                +{a.n} {SKILL_SHORT[a.skill]}
+              </span>
+            ))
+          )
         ) : (
           <span className="label text-accent-deep">Free</span>
         )}

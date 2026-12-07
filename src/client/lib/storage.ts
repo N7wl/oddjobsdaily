@@ -1,8 +1,11 @@
 import { canAssign } from '../../shared/engine';
 import type { Assignment, Puzzle } from '../../shared/types';
+import { isAssignment } from './api';
 import { LAST_HOUR, type SavedProgress } from './shiftState';
 
-const PREFIX = 'ojd:v1:';
+// v2 (teams): v1 progress used a single workerId and is ignored. The tips
+// key moves too, so returning players see the new team tips once.
+const PREFIX = 'ojd:v2:';
 const COACH_KEY = `${PREFIX}coach`;
 
 const isRec = (v: unknown): v is Record<string, unknown> =>
@@ -10,12 +13,6 @@ const isRec = (v: unknown): v is Record<string, unknown> =>
 
 const isHour = (v: unknown): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= LAST_HOUR;
-
-const isAssignment = (v: unknown): v is Assignment =>
-  isRec(v) &&
-  typeof v.jobId === 'string' &&
-  typeof v.workerId === 'string' &&
-  isHour(v.hour);
 
 /**
  * Reads the saved progress for the puzzle's day and replays it through the
@@ -33,7 +30,11 @@ export const loadProgress = (puzzle: Puzzle): SavedProgress | null => {
     const replayed: Assignment[] = [];
     for (const a of ordered) {
       if (a.hour > parsed.hour) return null;
-      const next = { jobId: a.jobId, workerId: a.workerId, hour: a.hour };
+      const next: Assignment = {
+        jobId: a.jobId,
+        workerIds: [...a.workerIds],
+        hour: a.hour,
+      };
       if (!canAssign(puzzle, replayed, next)) return null;
       replayed.push(next);
     }
