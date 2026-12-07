@@ -95,6 +95,38 @@ resultsUpTo(puzzle, assignments, hour): JobResult[]         (posts whose intervi
 scoreShift(puzzle, assignments): ShiftResult                (throws on illegal input)
 solvePerfect / greedyScore as needed by the gate.
 
+## Binding names and signatures (added 8 Dec 01:10; engine, content and client all code against these)
+Content exports (each from its own file, all re-exported by src/shared/content/index.ts):
+  NAMES: string[]                       (names.ts)
+  TRAITS: TraitDef[]                    (traits.ts)
+  CV_LINES: CvLineDef[]                 (cvLines.ts)
+  ROLES: Record<Skill, string[]>        (roles.ts; applicant role text by top skill)
+  REGULARS: RegularDef[]                (regulars.ts)
+  POSTS: JobDef[]                       (posts.ts; team false)
+  TEAM_POSTS: JobDef[]                  (teamPosts.ts; team true, slots 3)
+  CHEMISTRY: ChemistryRule[]            (chemistry.ts)
+  CONTENT: ContentPack                  (index.ts; the eight above as one object)
+Engine (src/shared/engine.ts):
+  type ContentPack = { names: string[]; traits: TraitDef[]; cvLines: CvLineDef[];
+    roles: Record<Skill, string[]>; regulars: RegularDef[]; posts: JobDef[];
+    teamPosts: JobDef[]; chemistry: ChemistryRule[] }
+  dayString(date: Date): string
+  shiftNumberFor(day: string): number
+  hourLabel(hour: number): string
+  teamKey(workerIds: readonly string[]): string
+  teamLabel(names: readonly string[]): string
+  generatePuzzle(day: string, mods: DayModifiers): Puzzle
+  generatePuzzleFrom(day: string, mods: DayModifiers, content: ContentPack): Puzzle
+  allApplicants(puzzle: Puzzle): ShiftWorker[]
+  applicantStates(puzzle: Puzzle, assignments: readonly Assignment[], hour: number): ApplicantState[]
+  canAssign(puzzle: Puzzle, current: readonly Assignment[], next: Assignment): boolean
+  visibleSkills(worker: ShiftWorker): Record<Skill, number>
+  effectiveSkills(puzzle: Puzzle, workerIds: readonly string[], jobId: string): Record<Skill, number>
+  resultsUpTo(puzzle: Puzzle, assignments: readonly Assignment[], hour: number): JobResult[]
+  scoreShift(puzzle: Puzzle, assignments: readonly Assignment[]): ShiftResult
+  computeModifiers(prevWorkerIds: readonly string[], use: Record<string, number>): DayModifiers
+  buildShareText(puzzle: Puzzle, result: ShiftResult): string
+
 ## Ownership (agents edit only their paths; no devvit commands)
 - B (engine + server + tests): src/shared/engine.ts, src/shared/*.test.ts, src/shared/rng.ts,
   src/server/**. Phase B1 writes PLACEHOLDER content so the game runs; phase B2 = chemistry.
