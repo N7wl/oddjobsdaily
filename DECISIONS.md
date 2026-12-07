@@ -24,3 +24,33 @@ Choices made without asking, newest last.
   with Node types, so non-test shared code stays free of Node globals.
 - **`src/shared/api.ts` (template counter types) removed** in Step 1; `src/shared/types.ts`
   replaces it.
+
+## Game rules where the spec was silent
+
+- **Job order.** `puzzle.jobs` is sorted by arrival hour. `ShiftResult.jobs` has one entry per
+  job in the same order.
+- **Outcome lines.** great/ok/messy/disaster lines must contain `{worker}`. The `missed` line
+  must not (nobody was sent); the engine swaps any stray `{worker}` there for "Nobody".
+- **Jobs running past 5pm.** A job only has to be assigned inside its window. A long job
+  started late still pays in full.
+- **No clamping.** Effective skill can go below 1 or above 5 after quirk and status.
+- **Greedy player (quality gate).** Each hour, each waiting job in puzzle order takes the free
+  worker with the lowest shortfall (first in the worker list on ties), even if the result is poor.
+- **"Closest" puzzle.** When no try passes the gate, keep the try with the smallest total
+  distance outside the allowed ranges.
+- **Share text stars.** Shown as filled and empty stars out of three, e.g. `★★☆`.
+- **Testable generator.** `generatePuzzleFrom(day, mods, roster, jobPool)` holds the logic so
+  tests can use fixtures; `generatePuzzle` calls it with the real content.
+- **Content size.** Target is 60 jobs (spec minimum is 48).
+
+## Server
+
+- **Logged-out players** cannot submit (401 "Log in to clock in"); the client still shows a
+  locally scored result without community data.
+- **Broken streaks** display as 0 without a write: the streak counts only if the last played
+  day is today or yesterday (UTC).
+- **Users are keyed by Reddit user id**, not username.
+- **One share comment per player per day.**
+- **No commits by agents.** Agents edit only their own paths; the orchestrator commits and pushes.
+- **Fonts.** System font stacks only, so nothing is fetched from the network and no font
+  packages are added.
