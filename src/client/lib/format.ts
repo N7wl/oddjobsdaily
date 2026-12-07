@@ -50,10 +50,22 @@ export const percentOf = (part: number, whole: number): number =>
 export const signed = (n: number): string => (n > 0 ? `+${n}` : `${n}`);
 
 export const needsText = (needs: Partial<Record<Skill, number>>): string =>
-  SKILLS.flatMap((s) => {
-    const n = needs[s];
-    return n === undefined ? [] : [`${SKILL_LABEL[s]} ${n}`];
-  }).join('  ');
+  needList(needs)
+    .map(({ skill, need }) => `${SKILL_LABEL[skill]} ${need}`)
+    .join('  ');
+
+export type Need = { skill: Skill; need: number };
+
+/** The job's needed skills, in MUSCLE, BRAINS, CHARM order. */
+export const needList = (needs: Partial<Record<Skill, number>>): Need[] =>
+  SKILLS.flatMap((skill) => {
+    const need = needs[skill];
+    return need === undefined ? [] : [{ skill, need }];
+  });
+
+/** 1 -> "Solo job", 3 -> "Crew of up to 3". */
+export const crewText = (teamMax: number): string =>
+  teamMax <= 1 ? 'Solo job' : `Crew of up to ${teamMax}`;
 
 /** FNV-1a, 32-bit, unsigned. Used only for cosmetic variety. */
 export const hashId = (s: string): number => {

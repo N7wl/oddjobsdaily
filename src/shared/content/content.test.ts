@@ -3,13 +3,31 @@ import { test } from 'node:test';
 
 import type { JobDef, Rating, Skill, Tag, WorkerDef } from '../types.ts';
 import { JOBS, WORKERS } from './index.ts';
+import { CREW_JOBS } from './jobs-crew.ts';
 
 const SKILLS: Skill[] = ['muscle', 'brains', 'charm'];
 const TAGS: Tag[] = ['animals', 'water', 'heights', 'kids', 'tech', 'food', 'spooky', 'crowds'];
 const RATINGS: Rating[] = ['great', 'ok', 'messy', 'disaster', 'missed'];
-const PAY_LEVELS = [20, 30, 40, 50, 60];
-const PLACEHOLDER = '{worker}';
+const WORKED: Rating[] = ['great', 'ok', 'messy', 'disaster'];
+const SOLO_PAY_LEVELS = [20, 30, 40, 50, 60];
+const WORKER = '{worker}';
+const TEAM = '{team}';
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+const TEAM_MAXES: (1 | 2 | 3)[] = [1, 2, 3];
+
+/** SPEC rule 5: [min, max] team-total need per skill, for team jobs. */
+const needRange = (teamMax: 2 | 3): [number, number] => (teamMax === 2 ? [6, 9] : [9, 13]);
+
+/** SPEC rule 5: [min, max] pay per teamMax. */
+const payRange = (teamMax: 1 | 2 | 3): [number, number] => {
+  if (teamMax === 1) return [20, 60];
+  return teamMax === 2 ? [50, 90] : [80, 120];
+};
+
+const SOLO = JOBS.filter((j) => j.teamMax === 1);
+const TEAM_JOBS = JOBS.filter((j) => j.teamMax > 1);
+const NEW_IDS = new Set(CREW_JOBS.map((j) => j.id));
 
 type Need = { skill: Skill; level: number };
 
@@ -39,26 +57,80 @@ const mainSkill = (job: JobDef): Skill => {
 const difficulty = (job: JobDef): number =>
   needsOf(job).reduce((sum, n) => sum + n.level, 0) + 2 * (job.duration - 1);
 
-/** Monotone pay rule: [min, max] pay allowed for a difficulty. */
-const payBand = (diff: number): [number, number] => {
-  if (diff <= 4) return [20, 30];
-  if (diff <= 6) return [30, 40];
-  if (diff <= 8) return [40, 50];
-  return [50, 60];
+/** Monotone pay rule per teamMax: [min, max] pay allowed for a difficulty. */
+const payBand = (teamMax: 1 | 2 | 3, diff: number): [number, number] => {
+  if (teamMax === 1) {
+    if (diff <= 4) return [20, 30];
+    if (diff <= 6) return [30, 40];
+    if (diff <= 8) return [40, 50];
+    return [50, 60];
+  }
+  if (teamMax === 2) {
+    if (diff <= 7) return [50, 60];
+    if (diff <= 9) return [60, 70];
+    if (diff <= 12) return [70, 80];
+    if (diff <= 15) return [80, 90];
+    return [90, 90];
+  }
+  if (diff <= 12) return [80, 90];
+  if (diff <= 16) return [90, 110];
+  if (diff <= 22) return [100, 110];
+  return [110, 120];
 };
 
-/** SPEC rule 8 with status normal. */
-const shortfall = (worker: WorkerDef, job: JobDef): number => {
-  const mod = job.tags.includes(worker.quirk.tag) ? worker.quirk.mod : 0;
-  return needsOf(job).reduce(
-    (sum, n) => sum + Math.max(0, n.level - (worker.skills[n.skill] + mod)),
-    0
-  );
+/**
+ * SPEC rule 8 at normal status, written here on purpose (the engine is being
+ * rewritten in parallel): each member's effective skill is base + quirk mod
+ * (if the job has the quirk tag), floored at 0; team skill is the sum.
+ */
+const teamShortfall = (team: WorkerDef[], job: JobDef): number =>
+  needsOf(job).reduce((sum, n) => {
+    let total = 0;
+    for (const w of team) {
+      const mod = job.tags.includes(w.quirk.tag) ? w.quirk.mod : 0;
+      total += Math.max(0, w.skills[n.skill] + mod);
+    }
+    return sum + Math.max(0, n.level - total);
+  }, 0);
+
+const shortfall = (worker: WorkerDef, job: JobDef): number => teamShortfall([worker], job);
+
+/** Every set of exactly k distinct roster workers. */
+const teamsOfSize = (k: number): WorkerDef[][] => {
+  const out: WorkerDef[][] = [];
+  const pick = (from: number, current: WorkerDef[]): void => {
+    if (current.length === k) {
+      out.push(current);
+      return;
+    }
+    for (let i = from; i < WORKERS.length; i++) {
+      const w = WORKERS[i];
+      if (w) pick(i + 1, [...current, w]);
+    }
+  };
+  pick(0, []);
+  return out;
 };
+
+const PAIRS = teamsOfSize(2);
+const TEAMS_UP_TO: Record<1 | 2 | 3, WorkerDef[][]> = {
+  1: teamsOfSize(1),
+  2: [...teamsOfSize(1), ...PAIRS],
+  3: [...teamsOfSize(1), ...PAIRS, ...teamsOfSize(3)],
+};
+
+/** Great teams of size <= teamMax where every member is needed for great. */
+const minimalGreatTeams = (job: JobDef): WorkerDef[][] =>
+  TEAMS_UP_TO[job.teamMax].filter(
+    (team) =>
+      teamShortfall(team, job) === 0 &&
+      team.every((_, i) => teamShortfall(team.filter((__, j) => j !== i), job) > 0)
+  );
 
 const countOf = (text: string, piece: string): number => text.split(piece).length - 1;
 
-const share = (count: number): number => count / JOBS.length;
+const shareOf = (jobs: JobDef[], pred: (j: JobDef) => boolean): number =>
+  jobs.filter(pred).length / jobs.length;
 
 // ---------------------------------------------------------------- workers
 
@@ -137,10 +209,32 @@ void test('quirk text makes the direction obvious', () => {
 
 // ------------------------------------------------------------------- jobs
 
-void test('there are at least 48 jobs with unique kebab-case ids', () => {
-  assert.ok(JOBS.length >= 48, `only ${JOBS.length} jobs`);
+void test('job ids are unique kebab-case', () => {
   assert.equal(new Set(JOBS.map((j) => j.id)).size, JOBS.length, 'duplicate job id');
   for (const job of JOBS) assert.match(job.id, KEBAB, `${job.id}: id format`);
+});
+
+void test('teamMax is 1, 2 or 3 on every job', () => {
+  for (const job of JOBS) {
+    assert.ok([1, 2, 3].includes(job.teamMax), `${job.id}: teamMax ${String(job.teamMax)}`);
+  }
+});
+
+void test('job counts: about 45 solo, about 30 team (18 x2, 12 x3), about 15 new', () => {
+  const t2 = JOBS.filter((j) => j.teamMax === 2).length;
+  const t3 = JOBS.filter((j) => j.teamMax === 3).length;
+  assert.ok(SOLO.length >= 42 && SOLO.length <= 48, `${SOLO.length} solo jobs`);
+  assert.ok(TEAM_JOBS.length >= 27 && TEAM_JOBS.length <= 33, `${TEAM_JOBS.length} team jobs`);
+  assert.ok(t2 >= 15 && t2 <= 21, `${t2} teamMax 2 jobs`);
+  assert.ok(t3 >= 10 && t3 <= 14, `${t3} teamMax 3 jobs`);
+  // jobs-crew.ts holds the new v2 jobs; converted v1 jobs stay in their skill files.
+  assert.ok(CREW_JOBS.length >= 13 && CREW_JOBS.length <= 17, `${CREW_JOBS.length} new jobs`);
+  for (const job of CREW_JOBS) {
+    assert.ok(job.teamMax > 1, `${job.id}: new crew job must be a team job`);
+    assert.ok(JOBS.includes(job), `${job.id}: not wired into JOBS`);
+  }
+  const converted = TEAM_JOBS.filter((j) => !NEW_IDS.has(j.id)).length;
+  assert.ok(converted >= 13 && converted <= 17, `${converted} converted jobs`);
 });
 
 void test('job text fields respect their limits', () => {
@@ -162,8 +256,8 @@ void test('titles are unique and no client appears more than twice', () => {
   for (const [client, n] of clients) assert.ok(n <= 2, `client "${client}" used ${n} times`);
 });
 
-void test('needs are one skill at 3-6 or two skills at 2-4 each', () => {
-  for (const job of JOBS) {
+void test('solo needs are one skill at 3-6 or two skills at 2-4 each', () => {
+  for (const job of SOLO) {
     const needs = needsOf(job);
     assert.ok(needs.length === 1 || needs.length === 2, `${job.id}: ${needs.length} needs`);
     for (const need of needs) {
@@ -177,6 +271,19 @@ void test('needs are one skill at 3-6 or two skills at 2-4 each', () => {
   }
 });
 
+void test('team needs are one or two skills, each at 6-9 (teamMax 2) or 9-13 (teamMax 3)', () => {
+  for (const job of TEAM_JOBS) {
+    if (job.teamMax === 1) continue;
+    const needs = needsOf(job);
+    assert.ok(needs.length === 1 || needs.length === 2, `${job.id}: ${needs.length} needs`);
+    const [min, max] = needRange(job.teamMax);
+    for (const need of needs) {
+      assert.ok(Number.isInteger(need.level), `${job.id}: ${need.skill} not an integer`);
+      assert.ok(need.level >= min && need.level <= max, `${job.id}: ${need.skill} ${need.level} outside ${min}-${max}`);
+    }
+  }
+});
+
 void test('tags are 1 or 2 distinct known tags', () => {
   for (const job of JOBS) {
     assert.ok(job.tags.length === 1 || job.tags.length === 2, `${job.id}: ${job.tags.length} tags`);
@@ -185,60 +292,86 @@ void test('tags are 1 or 2 distinct known tags', () => {
   }
 });
 
-void test('duration and pay are legal, and pay rises with difficulty', () => {
+void test('duration is 1-4 and pay sits in its teamMax range, in steps of 10', () => {
   for (const job of JOBS) {
-    assert.ok([1, 2, 3].includes(job.duration), `${job.id}: duration ${job.duration}`);
-    assert.ok(PAY_LEVELS.includes(job.pay), `${job.id}: pay ${job.pay}`);
-    const diff = difficulty(job);
-    const [min, max] = payBand(diff);
-    assert.ok(job.pay >= min && job.pay <= max, `${job.id}: difficulty ${diff} wants ${min}-${max}, pays ${job.pay}`);
+    assert.ok([1, 2, 3, 4].includes(job.duration), `${job.id}: duration ${job.duration}`);
+    const [min, max] = payRange(job.teamMax);
+    assert.ok(job.pay % 10 === 0, `${job.id}: pay ${job.pay} not a step of 10`);
+    assert.ok(job.pay >= min && job.pay <= max, `${job.id}: teamMax ${job.teamMax} pays ${job.pay}, wants ${min}-${max}`);
   }
-  // The band rule itself is monotone.
-  for (let d = 3; d < 12; d++) {
-    assert.ok(payBand(d + 1)[0] >= payBand(d)[0] && payBand(d + 1)[1] >= payBand(d)[1]);
-  }
-  // And so is the content: average pay never drops as difficulty rises.
-  const avgPay = new Map<number, number>();
-  for (const d of new Set(JOBS.map(difficulty))) {
-    const group = JOBS.filter((j) => difficulty(j) === d);
-    avgPay.set(d, group.reduce((sum, j) => sum + j.pay, 0) / group.length);
-  }
-  const ordered = [...avgPay.entries()].sort((a, b) => a[0] - b[0]);
-  for (let i = 1; i < ordered.length; i++) {
-    const prev = ordered[i - 1];
-    const cur = ordered[i];
-    assert.ok(prev && cur);
-    assert.ok(cur[1] >= prev[1], `average pay drops from difficulty ${prev[0]} to ${cur[0]}`);
+  for (const job of SOLO) assert.ok(SOLO_PAY_LEVELS.includes(job.pay), `${job.id}: pay ${job.pay}`);
+});
+
+void test('pay rises with difficulty within each teamMax', () => {
+  for (const teamMax of TEAM_MAXES) {
+    const group = JOBS.filter((j) => j.teamMax === teamMax);
+    for (const job of group) {
+      const diff = difficulty(job);
+      const [min, max] = payBand(teamMax, diff);
+      assert.ok(job.pay >= min && job.pay <= max, `${job.id}: difficulty ${diff} wants ${min}-${max}, pays ${job.pay}`);
+    }
+    // The band rule itself is monotone.
+    for (let d = 3; d < 30; d++) {
+      const a = payBand(teamMax, d);
+      const b = payBand(teamMax, d + 1);
+      assert.ok(b[0] >= a[0] && b[1] >= a[1], `teamMax ${teamMax} band drops at ${d}`);
+    }
+    // And so is the content: average pay never drops as difficulty rises.
+    const avgPay = new Map<number, number>();
+    for (const d of new Set(group.map(difficulty))) {
+      const same = group.filter((j) => difficulty(j) === d);
+      avgPay.set(d, same.reduce((sum, j) => sum + j.pay, 0) / same.length);
+    }
+    const ordered = [...avgPay.entries()].sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < ordered.length; i++) {
+      const prev = ordered[i - 1];
+      const cur = ordered[i];
+      assert.ok(prev && cur);
+      assert.ok(cur[1] >= prev[1], `teamMax ${teamMax}: average pay drops from difficulty ${prev[0]} to ${cur[0]}`);
+    }
   }
 });
 
-void test('durations and pay levels are well spread', () => {
-  const d1 = share(JOBS.filter((j) => j.duration === 1).length);
-  const d2 = share(JOBS.filter((j) => j.duration === 2).length);
-  const d3 = share(JOBS.filter((j) => j.duration === 3).length);
-  assert.ok(d1 >= 0.3 && d1 <= 0.5, `duration 1 share ${d1}`);
-  assert.ok(d2 >= 0.3 && d2 <= 0.5, `duration 2 share ${d2}`);
-  assert.ok(d3 >= 0.12 && d3 <= 0.28, `duration 3 share ${d3}`);
-  for (const pay of PAY_LEVELS) {
-    const n = JOBS.filter((j) => j.pay === pay).length;
-    assert.ok(n >= 4, `pay ${pay} used only ${n} times`);
+void test('solo durations and pay levels are well spread', () => {
+  const d1 = shareOf(SOLO, (j) => j.duration === 1);
+  const d2 = shareOf(SOLO, (j) => j.duration === 2);
+  const d3 = shareOf(SOLO, (j) => j.duration === 3);
+  assert.ok(d1 >= 0.3 && d1 <= 0.5, `solo duration 1 share ${d1}`);
+  assert.ok(d2 >= 0.3 && d2 <= 0.5, `solo duration 2 share ${d2}`);
+  assert.ok(d3 >= 0.12 && d3 <= 0.28, `solo duration 3 share ${d3}`);
+  for (const pay of SOLO_PAY_LEVELS) {
+    const n = SOLO.filter((j) => j.pay === pay).length;
+    assert.ok(n >= 4, `solo pay ${pay} used only ${n} times`);
   }
 });
 
-void test('outcome lines: five ratings, at most 120 chars, placeholder rules', () => {
+void test('team jobs mostly last 1-2 hours; 4 hours is rare everywhere', () => {
+  const short = shareOf(TEAM_JOBS, (j) => j.duration <= 2);
+  assert.ok(short >= 0.8, `only ${(short * 100).toFixed(0)}% of team jobs last 1-2 hours`);
+  const d1 = TEAM_JOBS.filter((j) => j.duration === 1).length;
+  const d2 = TEAM_JOBS.filter((j) => j.duration === 2).length;
+  assert.ok(d1 >= 6 && d2 >= 6, `team durations 1h=${d1}, 2h=${d2}`);
+  const d4 = JOBS.filter((j) => j.duration === 4).length;
+  assert.ok(d4 <= 3, `${d4} jobs last 4 hours`);
+});
+
+void test('outcome lines: five ratings, length limits, placeholder rules', () => {
   for (const job of JOBS) {
     assert.deepEqual(Object.keys(job.lines).sort(), [...RATINGS].sort(), `${job.id}: line keys`);
     for (const rating of RATINGS) {
       const line = job.lines[rating];
       assert.ok(line.trim().length > 0, `${job.id}.${rating}: empty`);
       assert.equal(line, line.trim(), `${job.id}.${rating}: stray whitespace`);
+      // Measured with placeholders in place. {team} can be three names, so it gets more room.
       assert.ok(line.length <= 120, `${job.id}.${rating}: ${line.length} chars`);
-      const filled = line.split(PLACEHOLDER).join('Grandma Doris');
+      if (line.includes(TEAM)) assert.ok(line.length <= 105, `${job.id}.${rating}: ${line.length} chars with {team}`);
+      const filled = line.split(WORKER).join('Grandma Doris').split(TEAM).join('Grandma Doris, Dazzling Dave and Big Bruno');
       assert.ok(!filled.includes('{') && !filled.includes('}'), `${job.id}.${rating}: malformed placeholder`);
+      const mentions = countOf(line, WORKER) + countOf(line, TEAM);
       if (rating === 'missed') {
-        assert.equal(countOf(line, PLACEHOLDER), 0, `${job.id}.missed must not mention the worker`);
+        assert.equal(mentions, 0, `${job.id}.missed must not mention the worker or team`);
       } else {
-        assert.ok(countOf(line, PLACEHOLDER) >= 1, `${job.id}.${rating}: needs ${PLACEHOLDER}`);
+        assert.ok(mentions >= 1, `${job.id}.${rating}: needs ${WORKER} or ${TEAM}`);
       }
     }
     const distinct = new Set(RATINGS.map((r) => job.lines[r]));
@@ -246,9 +379,16 @@ void test('outcome lines: five ratings, at most 120 chars, placeholder rules', (
   }
 });
 
+void test('team job lines mostly name the whole team', () => {
+  for (const job of TEAM_JOBS) {
+    const withTeam = WORKED.filter((r) => job.lines[r].includes(TEAM)).length;
+    assert.ok(withTeam >= 3, `${job.id}: only ${withTeam} of 4 worked lines use ${TEAM}`);
+  }
+});
+
 void test('no banned content', () => {
   const banned =
-    /\b(reddit|subreddit|upvote|karma|beer|wine|pub|whisky|whiskey|cider|drunk|vodka|gin|cigarette|church|vicar|priest|chapel|god|jesus|election|damn|hell|crap|bloody)\b/i;
+    /\b(reddit|subreddit|upvote|karma|beer|wine|pub|whisky|whiskey|cider|drunk|vodka|gin|cigarette|church|vicar|priest|chapel|god|jesus|election|damn|hell|crap|bloody|superheroe?s?)\b/i;
   const texts: string[] = [];
   for (const w of WORKERS) texts.push(w.name, w.role, w.bio, w.quirk.text);
   for (const job of JOBS) {
@@ -262,35 +402,48 @@ void test('no banned content', () => {
 });
 
 // ---------------------------------------------------------------- balance
+// The v1 spread tests below now apply to solo (teamMax 1) jobs only: team
+// needs live on a different scale. Team jobs get their own spread tests.
 
-void test('each skill is the main need in 28%-39% of jobs', () => {
+void test('each skill is the main need in 28%-39% of solo jobs', () => {
   for (const skill of SKILLS) {
-    const s = share(JOBS.filter((j) => mainSkill(j) === skill).length);
-    assert.ok(s >= 0.28 && s <= 0.39, `${skill} main share ${s.toFixed(3)}`);
+    const s = shareOf(SOLO, (j) => mainSkill(j) === skill);
+    assert.ok(s >= 0.28 && s <= 0.39, `${skill} solo main share ${s.toFixed(3)}`);
   }
 });
 
-void test('35%-45% of jobs need two skills', () => {
-  const s = share(JOBS.filter((j) => needsOf(j).length === 2).length);
-  assert.ok(s >= 0.35 && s <= 0.45, `two-skill share ${s.toFixed(3)}`);
+void test('35%-45% of solo jobs need two skills', () => {
+  const s = shareOf(SOLO, (j) => needsOf(j).length === 2);
+  assert.ok(s >= 0.35 && s <= 0.45, `solo two-skill share ${s.toFixed(3)}`);
 });
 
-void test('single-skill levels spread over 3-6, with 4-6 level-6 jobs', () => {
-  const singles = JOBS.filter((j) => needsOf(j).length === 1);
+void test('solo single-skill levels spread over 3-6, with 4-6 level-6 jobs', () => {
+  const singles = SOLO.filter((j) => needsOf(j).length === 1);
   const at = (level: number): number => singles.filter((j) => needsOf(j)[0]?.level === level).length;
-  for (const level of [3, 4, 5]) assert.ok(at(level) >= 6, `only ${at(level)} single jobs at level ${level}`);
-  assert.ok(at(6) >= 4 && at(6) <= 6, `${at(6)} level-6 jobs`);
+  for (const level of [3, 4, 5]) assert.ok(at(level) >= 6, `only ${at(level)} solo jobs at level ${level}`);
+  assert.ok(at(6) >= 4 && at(6) <= 6, `${at(6)} level-6 solo jobs`);
 });
 
-void test('each tag appears on at least 8 jobs', () => {
+void test('team jobs mix the main skill and need one or two skills', () => {
+  for (const skill of SKILLS) {
+    const s = shareOf(TEAM_JOBS, (j) => mainSkill(j) === skill);
+    assert.ok(s >= 0.25 && s <= 0.42, `${skill} team main share ${s.toFixed(3)}`);
+  }
+  const two = shareOf(TEAM_JOBS, (j) => needsOf(j).length === 2);
+  assert.ok(two >= 0.3 && two <= 0.6, `team two-skill share ${two.toFixed(3)}`);
+});
+
+void test('each tag appears on at least 8 jobs, and on at least 2 team jobs', () => {
   for (const tag of TAGS) {
     const n = JOBS.filter((j) => j.tags.includes(tag)).length;
     assert.ok(n >= 8, `tag ${tag} on only ${n} jobs`);
+    const t = TEAM_JOBS.filter((j) => j.tags.includes(tag)).length;
+    assert.ok(t >= 2, `tag ${tag} on only ${t} team jobs`);
   }
 });
 
-void test('every job can be done great by someone, and passably by at least 3', () => {
-  for (const job of JOBS) {
+void test('every solo job can be done great by someone, and passably by at least 3', () => {
+  for (const job of SOLO) {
     const falls = WORKERS.map((w) => shortfall(w, job));
     assert.ok(falls.some((f) => f === 0), `${job.id}: nobody can score great`);
     assert.ok(falls.filter((f) => f <= 2).length >= 3, `${job.id}: fewer than 3 workers within 2`);
@@ -298,11 +451,51 @@ void test('every job can be done great by someone, and passably by at least 3', 
   }
 });
 
-void test('every worker is the right pick somewhere and the wrong pick somewhere', () => {
+// Scaled from v1 (8 and 5 out of 60 jobs) to the 45 or so solo jobs.
+void test('every worker is the right solo pick somewhere and the wrong one somewhere', () => {
   for (const w of WORKERS) {
-    const great = JOBS.filter((j) => shortfall(w, j) === 0).length;
-    const bad = JOBS.filter((j) => shortfall(w, j) >= 3).length;
-    assert.ok(great >= 8, `${w.id}: great on only ${great} jobs`);
-    assert.ok(bad >= 5, `${w.id}: disaster on only ${bad} jobs`);
+    const great = SOLO.filter((j) => shortfall(w, j) === 0).length;
+    const bad = SOLO.filter((j) => shortfall(w, j) >= 3).length;
+    assert.ok(great >= 6, `${w.id}: great on only ${great} solo jobs`);
+    assert.ok(bad >= 4, `${w.id}: disaster on only ${bad} solo jobs`);
+  }
+});
+
+void test('teams are necessary: no single worker does a team job great', () => {
+  for (const job of TEAM_JOBS) {
+    for (const w of WORKERS) {
+      assert.ok(shortfall(w, job) > 0, `${job.id}: ${w.id} alone rates great`);
+    }
+  }
+});
+
+void test('teams are possible: every team job has at least 2 great teams of size <= teamMax', () => {
+  for (const job of TEAM_JOBS) {
+    const great = minimalGreatTeams(job);
+    assert.ok(great.length >= 1, `${job.id}: no team can score great`);
+    assert.ok(great.length >= 2, `${job.id}: only one team scores great`);
+  }
+});
+
+void test('several full-size teams can do each team job at least ok', () => {
+  for (const job of TEAM_JOBS) {
+    const full = TEAMS_UP_TO[job.teamMax].filter((t) => t.length === job.teamMax);
+    const ok = full.filter((t) => teamShortfall(t, job) <= 1).length;
+    assert.ok(ok >= 3, `${job.id}: only ${ok} teams of ${job.teamMax} rate ok or better`);
+    assert.ok(ok < full.length, `${job.id}: every team rates ok, no decision`);
+  }
+});
+
+void test('teamMax 3 jobs: pairs that rate great are rare (at most 15% of pairs)', () => {
+  for (const job of TEAM_JOBS.filter((j) => j.teamMax === 3)) {
+    const greatPairs = PAIRS.filter((p) => teamShortfall(p, job) === 0).length;
+    assert.ok(greatPairs / PAIRS.length <= 0.15, `${job.id}: ${greatPairs} of ${PAIRS.length} pairs rate great`);
+  }
+});
+
+void test('every worker belongs to a lean great team on at least 8 team jobs', () => {
+  for (const w of WORKERS) {
+    const n = TEAM_JOBS.filter((j) => minimalGreatTeams(j).some((t) => t.includes(w))).length;
+    assert.ok(n >= 8, `${w.id}: in a lean great team on only ${n} team jobs`);
   }
 });

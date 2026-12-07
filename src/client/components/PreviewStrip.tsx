@@ -17,7 +17,8 @@ export const PreviewStrip = ({ hour, jobs }: PreviewStripProps) => (
     <ul className="m-0 no-scrollbar flex list-none gap-2 overflow-x-auto p-0">
       {jobs.map((job) => (
         <li key={job.id} className="preview-slip">
-          {job.title} · {needsText(job.needs)} · {money(job.pay)}
+          {job.title} · {job.teamMax > 1 ? `crew ${job.teamMax} · ` : ''}
+          {needsText(job.needs)} · {money(job.pay)}
         </li>
       ))}
     </ul>

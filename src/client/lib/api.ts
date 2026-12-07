@@ -1,4 +1,5 @@
 import type {
+  Assignment,
   CommunityStats,
   JobResult,
   PlayerState,
@@ -30,6 +31,18 @@ const isArrayOf = <T>(v: unknown, guard: Guard<T>): v is T[] =>
 const RATINGS: string[] = ['great', 'ok', 'messy', 'disaster', 'missed'];
 const isRating = (v: unknown): v is Rating => isStr(v) && RATINGS.includes(v);
 
+const isStrArray = (v: unknown): v is string[] => isArrayOf(v, isStr);
+
+const TEAM_MAX: unknown[] = [1, 2, 3];
+
+export const isAssignment = (v: unknown): v is Assignment =>
+  isRec(v) &&
+  isStr(v.jobId) &&
+  isStrArray(v.workerIds) &&
+  v.workerIds.length > 0 &&
+  isNum(v.hour) &&
+  Number.isInteger(v.hour);
+
 const isWorker = (v: unknown): v is ShiftWorker =>
   isRec(v) &&
   isStr(v.id) &&
@@ -51,8 +64,9 @@ const isJob = (v: unknown): v is ShiftJob =>
   isStr(v.title) &&
   isStr(v.client) &&
   isStr(v.blurb) &&
-  isArrayOf(v.tags, isStr) &&
+  isStrArray(v.tags) &&
   isRec(v.needs) &&
+  TEAM_MAX.includes(v.teamMax) &&
   isNum(v.duration) &&
   isNum(v.pay) &&
   isNum(v.arrives) &&
@@ -69,7 +83,7 @@ const isPuzzle = (v: unknown): v is Puzzle =>
 const isJobResult = (v: unknown): v is JobResult =>
   isRec(v) &&
   isStr(v.jobId) &&
-  (v.workerId === null || isStr(v.workerId)) &&
+  isStrArray(v.workerIds) &&
   (v.hour === null || isNum(v.hour)) &&
   isRating(v.rating) &&
   isNum(v.earned) &&
@@ -88,7 +102,8 @@ const isPlayer = (v: unknown): v is PlayerState =>
   isRec(v) &&
   isNum(v.streak) &&
   isNum(v.bestStreak) &&
-  (v.result === null || isShiftResult(v.result));
+  (v.result === null || isShiftResult(v.result)) &&
+  (v.assignments === null || isArrayOf(v.assignments, isAssignment));
 
 const isCommunity = (v: unknown): v is CommunityStats =>
   isRec(v) &&

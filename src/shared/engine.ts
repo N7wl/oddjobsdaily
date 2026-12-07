@@ -1,4 +1,5 @@
-// Pure game engine. No Devvit imports. Used by client and server. See SPEC.md.
+// Pure game engine. No Devvit imports. Used by client and server. See SPEC.md
+// (v2: teams).
 // NOTE: relative imports inside src/shared must keep the explicit `.ts`
 // extension so `node --test` can load these files directly.
 import { JOBS, WORKERS } from './content/index.ts';
@@ -24,10 +25,15 @@ export const LAUNCH_DAY = '2026-12-07';
 /** Number of one-hour turns in a shift (hour indexes 0..7). */
 export const HOURS_PER_SHIFT = 8;
 export const WORKERS_PER_SHIFT = 5;
-export const JOBS_PER_SHIFT = 10;
-export const MAX_GENERATION_TRIES = 40;
+export const MIN_JOBS_PER_SHIFT = 12;
+export const MAX_JOBS_PER_SHIFT = 14;
+/** The biggest team any job accepts (SPEC rule 5). */
+export const MAX_TEAM_SIZE = 3;
+/** Arrivals per hour are capped; hour 0 always gets 2 or 3 jobs. */
+export const MAX_ARRIVALS_PER_HOUR = 3;
+export const MAX_GENERATION_TRIES = 60;
 
-/** A rating a worker can actually get on a job (everything but 'missed'). */
+/** A rating a team can actually get on a job (everything but 'missed'). */
 export type WorkedRating = Exclude<Rating, 'missed'>;
 
 const SKILLS: readonly Skill[] = ['muscle', 'brains', 'charm'];
@@ -70,7 +76,7 @@ export const hourLabel = (hour: number): string => {
 };
 
 // ---------------------------------------------------------------------------
-// Rules 6-9
+// Rules 8-9: skills, shortfall, rating, pay, stars
 // ---------------------------------------------------------------------------
 
 const statusMod = (status: WorkerStatus): number => {
@@ -89,13 +95,33 @@ export const effectiveSkill = (
   (job.tags.includes(worker.quirk.tag) ? worker.quirk.mod : 0) +
   statusMod(worker.status);
 
-/** Sum over needed skills of max(0, need - effective). */
-export const shortfall = (worker: ShiftWorker, job: JobDef): number => {
+/** What one member adds to a team skill: effective skill, at least 0. */
+export const memberSkill = (
+  worker: ShiftWorker,
+  job: JobDef,
+  skill: Skill
+): number => Math.max(0, effectiveSkill(worker, job, skill));
+
+/** Rule 8 team skill for every skill. An empty team is 0 everywhere. */
+export const teamSkillsOf = (
+  team: readonly ShiftWorker[],
+  job: JobDef
+): Record<Skill, number> => {
+  const totals: Record<Skill, number> = { muscle: 0, brains: 0, charm: 0 };
+  for (const member of team) {
+    for (const skill of SKILLS) totals[skill] += memberSkill(member, job, skill);
+  }
+  return totals;
+};
+
+/** Sum over needed skills of max(0, need - team skill). */
+export const shortfall = (team: readonly ShiftWorker[], job: JobDef): number => {
+  const totals = teamSkillsOf(team, job);
   let total = 0;
   for (const skill of SKILLS) {
     const need = job.needs[skill];
     if (need === undefined) continue;
-    total += Math.max(0, need - effectiveSkill(worker, job, skill));
+    total += Math.max(0, need - totals[skill]);
   }
   return total;
 };
@@ -127,27 +153,81 @@ export const starsFor = (score: number, perfectScore: number): 0 | 1 | 2 | 3 => 
   return 0;
 };
 
+// ---------------------------------------------------------------------------
+// Teams
+// ---------------------------------------------------------------------------
+
+const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Order-free team id for stats: sorted worker ids joined with "+". */
+export const teamKey = (workerIds: readonly string[]): string =>
+  [...workerIds].sort(byCodeUnit).join('+');
+
+/**
+ * Names joined for an outcome line, in the order given:
+ * "Pip", "Big Bruno and Pip", "Big Bruno, Pip and Kai". Empty gives "".
+ */
+export const teamLabel = (names: readonly string[]): string => {
+  const last = names[names.length - 1];
+  if (last === undefined) return '';
+  if (names.length === 1) return last;
+  return `${names.slice(0, -1).join(', ')} and ${last}`;
+};
+
 const findWorker = (puzzle: Puzzle, workerId: string): ShiftWorker | undefined =>
   puzzle.workers.find((w) => w.id === workerId);
 
 const findJob = (puzzle: Puzzle, jobId: string): ShiftJob | undefined =>
   puzzle.jobs.find((j) => j.id === jobId);
 
-/** The rating this worker would get on this job. Throws on unknown ids. */
-export const previewRating = (
-  puzzle: Puzzle,
-  workerId: string,
-  jobId: string
-): WorkedRating => {
-  const worker = findWorker(puzzle, workerId);
-  if (worker === undefined) throw new Error(`Unknown worker "${workerId}"`);
+const jobOrThrow = (puzzle: Puzzle, jobId: string): ShiftJob => {
   const job = findJob(puzzle, jobId);
   if (job === undefined) throw new Error(`Unknown job "${jobId}"`);
-  return ratingFor(shortfall(worker, job));
+  return job;
+};
+
+/** The distinct workers behind `workerIds`, in that order. Throws on unknown ids. */
+const membersOrThrow = (puzzle: Puzzle, workerIds: readonly string[]): ShiftWorker[] =>
+  [...new Set(workerIds)].map((id) => {
+    const worker = findWorker(puzzle, id);
+    if (worker === undefined) throw new Error(`Unknown worker "${id}"`);
+    return worker;
+  });
+
+/**
+ * Rule 8 team skill for every skill (drives the client's need bars). A
+ * repeated id counts once; [] gives zeros. Throws on unknown ids. Does not
+ * check teamMax or availability: use canAssign for that.
+ */
+export const teamSkills = (
+  puzzle: Puzzle,
+  workerIds: readonly string[],
+  jobId: string
+): Record<Skill, number> => {
+  const job = jobOrThrow(puzzle, jobId);
+  return teamSkillsOf(membersOrThrow(puzzle, workerIds), job);
 };
 
 /**
- * First hour at which the worker is free given `current` (0 if never used).
+ * The rating this team would get on this job. [] is rated by zero team skill.
+ * Throws on unknown ids. Does not check teamMax or availability.
+ */
+export const previewRating = (
+  puzzle: Puzzle,
+  workerIds: readonly string[],
+  jobId: string
+): WorkedRating => {
+  const job = jobOrThrow(puzzle, jobId);
+  return ratingFor(shortfall(membersOrThrow(puzzle, workerIds), job));
+};
+
+// ---------------------------------------------------------------------------
+// Rules 6-7: windows, teams and busy workers
+// ---------------------------------------------------------------------------
+
+/**
+ * First hour at which the worker is free given `current` (0 if never used):
+ * the latest end of any assignment whose team contains the worker.
  * Assignments that reference unknown jobs are ignored.
  */
 export const workerFreeAt = (
@@ -157,7 +237,7 @@ export const workerFreeAt = (
 ): number => {
   let freeAt = 0;
   for (const a of current) {
-    if (a.workerId !== workerId) continue;
+    if (!a.workerIds.includes(workerId)) continue;
     const job = findJob(puzzle, a.jobId);
     if (job === undefined) continue;
     freeAt = Math.max(freeAt, a.hour + job.duration);
@@ -173,8 +253,16 @@ const assignProblem = (
 ): string | null => {
   const job = findJob(puzzle, next.jobId);
   if (job === undefined) return `Unknown job "${next.jobId}"`;
-  if (findWorker(puzzle, next.workerId) === undefined) {
-    return `Unknown worker "${next.workerId}"`;
+  if (!Array.isArray(next.workerIds)) return 'workerIds must be a list';
+  const team = next.workerIds;
+  if (team.length < 1 || team.length > job.teamMax) {
+    return `Job "${next.jobId}" takes 1 to ${job.teamMax} workers, got ${team.length}`;
+  }
+  for (const id of team) {
+    if (findWorker(puzzle, id) === undefined) return `Unknown worker "${id}"`;
+  }
+  if (new Set(team).size !== team.length) {
+    return `A worker appears twice in the team for "${next.jobId}"`;
   }
   if (current.some((a) => a.jobId === next.jobId)) {
     return `Job "${next.jobId}" is assigned more than once`;
@@ -191,20 +279,22 @@ const assignProblem = (
   }
   const end = next.hour + job.duration;
   for (const a of current) {
-    if (a.workerId !== next.workerId) continue;
     const other = findJob(puzzle, a.jobId);
     if (other === undefined) continue;
-    if (a.hour < end && next.hour < a.hour + other.duration) {
-      return `Worker "${next.workerId}" is busy at hour ${next.hour}`;
+    if (a.hour >= end || next.hour >= a.hour + other.duration) continue;
+    const shared = team.find((id) => a.workerIds.includes(id));
+    if (shared !== undefined) {
+      return `Worker "${shared}" is busy at hour ${next.hour}`;
     }
   }
   return null;
 };
 
 /**
- * True when the job and worker exist, the job is not already in `current`,
- * `next.hour` is a whole hour 0-7 inside the job's window, and the worker is
- * free for the whole of the job. A job may run past the end of the shift.
+ * True when the job exists and is not already in `current`, the team is 1 to
+ * teamMax distinct known workers, `next.hour` is a whole hour 0-7 inside the
+ * job's window, and every member is free for the whole of the job. A job may
+ * run past the end of the shift.
  */
 export const canAssign = (
   puzzle: Puzzle,
@@ -212,8 +302,9 @@ export const canAssign = (
   next: Assignment
 ): boolean => assignProblem(puzzle, current, next) === null;
 
-const fillLine = (template: string, workerName: string): string =>
-  template.split('{worker}').join(workerName);
+/** {worker} is the leader's name, {team} every member's name (rule 13). */
+const fillLine = (template: string, leader: string, team: string): string =>
+  template.split('{worker}').join(leader).split('{team}').join(team);
 
 /** Throws on illegal input. The order of `assignments` does not matter. */
 export const scoreShift = (
@@ -235,30 +326,32 @@ export const scoreShift = (
   let score = 0;
   const jobs: JobResult[] = puzzle.jobs.map((job) => {
     const assignment = accepted.find((a) => a.jobId === job.id);
-    const worker =
-      assignment === undefined
-        ? undefined
-        : findWorker(puzzle, assignment.workerId);
-    if (assignment === undefined || worker === undefined) {
+    if (assignment === undefined) {
       return {
         jobId: job.id,
-        workerId: null,
+        workerIds: [],
         hour: null,
         rating: 'missed',
         earned: 0,
-        line: fillLine(job.lines.missed, 'Nobody'),
+        line: fillLine(job.lines.missed, 'Nobody', 'Nobody'),
       };
     }
-    const rating = ratingFor(shortfall(worker, job));
+    // Validated above: every id is known and distinct.
+    const members = membersOrThrow(puzzle, assignment.workerIds);
+    const rating = ratingFor(shortfall(members, job));
     const earned = earnedFor(job.pay, rating);
     score += earned;
     return {
       jobId: job.id,
-      workerId: worker.id,
+      workerIds: members.map((m) => m.id),
       hour: assignment.hour,
       rating,
       earned,
-      line: fillLine(job.lines[rating], worker.name),
+      line: fillLine(
+        job.lines[rating],
+        members[0]?.name ?? 'Nobody',
+        teamLabel(members.map((m) => m.name))
+      ),
     };
   });
 
@@ -271,77 +364,267 @@ export const scoreShift = (
 };
 
 // ---------------------------------------------------------------------------
-// Solver and greedy player
+// Team tables (shared by the solver and the greedy player)
 // ---------------------------------------------------------------------------
+// A team is a bitmask over the shift's workers: bit w is workers[w].
 
-const earnedTable = (workers: ShiftWorker[], jobs: ShiftJob[]): number[][] =>
-  workers.map((worker) =>
-    jobs.map((job) => earnedFor(job.pay, ratingFor(shortfall(worker, job))))
-  );
+const bitCount = (mask: number): number => {
+  let count = 0;
+  for (let m = mask; m !== 0; m &= m - 1) count++;
+  return count;
+};
 
-const MAX_SOLVER_JOBS = 30;
+const lowestBitIndex = (mask: number): number => 31 - Math.clz32(mask & -mask);
 
 /**
- * Exact best possible score. DFS over hours with memoization on
- * (hour, handled-jobs bitmask, each worker's free-at hour).
+ * Shortfall of every subset of `workers` on `job`, indexed by bitmask
+ * (teamMax is not applied here). Built incrementally: a subset's team skill
+ * is the subset without its lowest member, plus that member.
+ */
+const shortfallTable = (workers: readonly ShiftWorker[], job: JobDef): number[] => {
+  const size = 1 << workers.length;
+  const needed: [Skill, number][] = [];
+  for (const skill of SKILLS) {
+    const need = job.needs[skill];
+    if (need !== undefined) needed.push([skill, need]);
+  }
+  const sums = needed.map(([skill]) => {
+    const row = new Array<number>(size).fill(0);
+    for (let mask = 1; mask < size; mask++) {
+      const w = lowestBitIndex(mask);
+      const member = workers[w];
+      const add = member === undefined ? 0 : memberSkill(member, job, skill);
+      row[mask] = (row[mask & (mask - 1)] ?? 0) + add;
+    }
+    return row;
+  });
+  const table = new Array<number>(size).fill(0);
+  for (let mask = 0; mask < size; mask++) {
+    let total = 0;
+    needed.forEach(([, need], s) => {
+      total += Math.max(0, need - (sums[s]?.[mask] ?? 0));
+    });
+    table[mask] = total;
+  }
+  return table;
+};
+
+/** Pay of every subset on `job`; 0 for the empty team and teams over teamMax. */
+const earnedTable = (workers: readonly ShiftWorker[], job: JobDef): number[] =>
+  shortfallTable(workers, job).map((s, mask) =>
+    mask === 0 || bitCount(mask) > job.teamMax ? 0 : earnedFor(job.pay, ratingFor(s))
+  );
+
+/**
+ * Every team of 1..maxSize of `count` workers, ordered by size, then
+ * lexicographically on worker indexes (roster order): {0}, {1}, ..., {0,1},
+ * {0,2}, ..., {1,2}, ...
+ */
+const teamsInOrder = (count: number, maxSize: number): number[] => {
+  const out: number[] = [];
+  const build = (start: number, mask: number, left: number): void => {
+    if (left === 0) {
+      out.push(mask);
+      return;
+    }
+    for (let w = start; w < count; w++) build(w + 1, mask | (1 << w), left - 1);
+  };
+  for (let size = 1; size <= Math.min(maxSize, count); size++) build(0, 0, size);
+  return out;
+};
+
+// ---------------------------------------------------------------------------
+// Greedy player (quality gate)
+// ---------------------------------------------------------------------------
+
+/**
+ * The plan of a simple greedy player. Each hour, each waiting job in puzzle
+ * (arrival) order takes the free team (1..teamMax workers) with the lowest
+ * shortfall; ties go to the smaller team, then roster order. So it takes the
+ * smallest team that rates great when there is one. If even that team would
+ * earn 0, it sends nobody and the job keeps waiting.
+ */
+export const greedyPlan = (
+  workers: ShiftWorker[],
+  jobs: ShiftJob[]
+): Assignment[] => {
+  const order = teamsInOrder(workers.length, MAX_TEAM_SIZE);
+  const tables = jobs.map((job) => shortfallTable(workers, job));
+  const freeAt = workers.map(() => 0);
+  const done = jobs.map(() => false);
+  const plan: Assignment[] = [];
+  for (let hour = 0; hour < HOURS_PER_SHIFT; hour++) {
+    jobs.forEach((job, j) => {
+      if (done[j] === true) return;
+      if (hour < job.arrives || hour >= job.arrives + job.patience) return;
+      let freeMask = 0;
+      freeAt.forEach((f, w) => {
+        if (f <= hour) freeMask |= 1 << w;
+      });
+      if (freeMask === 0) return;
+      const table = tables[j] ?? [];
+      let bestTeam = 0;
+      let bestShortfall = Infinity;
+      for (const team of order) {
+        if (bitCount(team) > job.teamMax) break;
+        if ((team & ~freeMask) !== 0) continue;
+        const s = table[team] ?? Infinity;
+        if (s < bestShortfall) {
+          bestShortfall = s;
+          bestTeam = team;
+          if (s <= 0) break;
+        }
+      }
+      if (bestTeam === 0) return;
+      if (earnedFor(job.pay, ratingFor(bestShortfall)) <= 0) return;
+      const workerIds: string[] = [];
+      workers.forEach((worker, w) => {
+        if ((bestTeam & (1 << w)) === 0) return;
+        workerIds.push(worker.id);
+        freeAt[w] = hour + job.duration;
+      });
+      done[j] = true;
+      plan.push({ jobId: job.id, workerIds, hour });
+    });
+  }
+  return plan;
+};
+
+/** Score of the greedy player's plan (see greedyPlan). */
+export const greedyScore = (workers: ShiftWorker[], jobs: ShiftJob[]): number => {
+  let score = 0;
+  for (const a of greedyPlan(workers, jobs)) {
+    const job = jobs.find((j) => j.id === a.jobId);
+    if (job === undefined) continue;
+    const team = workers.filter((w) => a.workerIds.includes(w.id));
+    score += earnedFor(job.pay, ratingFor(shortfall(team, job)));
+  }
+  return score;
+};
+
+// ---------------------------------------------------------------------------
+// Exact solver
+// ---------------------------------------------------------------------------
+
+const MAX_SOLVER_JOBS = 30;
+const MAX_SOLVER_WORKERS = 12;
+
+type Team = { mask: number; gain: number };
+
+/**
+ * Teams worth sending to a job: size <= teamMax, pay > 0, and minimal (no
+ * member can be dropped without the pay going down). Skipping the others is
+ * exact: a member who adds nothing can always be left at home, which earns
+ * the same and ties up fewer workers. Best pay first, so branch and bound
+ * finds good schedules early.
+ */
+const usefulTeams = (earned: readonly number[]): Team[] => {
+  const teams: Team[] = [];
+  earned.forEach((gain, mask) => {
+    if (gain <= 0) return;
+    for (let rest = mask; rest !== 0; rest &= rest - 1) {
+      const bit = rest & -rest;
+      if ((earned[mask ^ bit] ?? 0) >= gain) return;
+    }
+    teams.push({ mask, gain });
+  });
+  return teams.sort((a, b) => b.gain - a.gain || a.mask - b.mask);
+};
+
+/** Swap bits a and b of mask. */
+const swapBits = (mask: number, a: number, b: number): number =>
+  ((mask >> a) & 1) === ((mask >> b) & 1) ? mask : mask ^ ((1 << a) | (1 << b));
+
+/**
+ * Exact best possible score (rule 9).
+ *
+ * DFS over hours. A state is (hour, jobs handled or gone, each worker's
+ * free-at hour relative to the hour), memoized with its exact value. Inside an
+ * hour it places every set of disjoint teams on the open jobs (each open job
+ * gets a useful team of free workers, or waits / expires).
+ *
+ * Branch and bound: a partial placement is dropped when its pay so far plus
+ * an optimistic bound (the best pay of every job still reachable) cannot beat
+ * the best already found for this state. Each state's own value stays exact,
+ * so the memo only ever holds exact values.
+ *
+ * Workers whose pay tables are symmetric on every job (swapping them never
+ * changes any team's pay) are interchangeable, so their free times are
+ * sorted within the group before the memo lookup.
  */
 export const solvePerfect = (
   workers: ShiftWorker[],
   jobs: ShiftJob[]
 ): number => {
   const jobCount = jobs.length;
+  const workerCount = workers.length;
   if (jobCount > MAX_SOLVER_JOBS) {
     throw new Error(`solvePerfect supports at most ${MAX_SOLVER_JOBS} jobs`);
   }
-  const earned = earnedTable(workers, jobs);
+  if (workerCount > MAX_SOLVER_WORKERS) {
+    throw new Error(`solvePerfect supports at most ${MAX_SOLVER_WORKERS} workers`);
+  }
+  if (jobCount === 0 || workerCount === 0) return 0;
 
-  // goneAt[h] = bitmask of jobs that can no longer be assigned at hour h.
-  const goneAt: number[] = [];
-  // openAt[h] = bitmask of jobs whose window contains hour h.
+  const earned = jobs.map((job) => earnedTable(workers, job));
+  const teams = earned.map(usefulTeams);
+  const maxGain = teams.map((list) => list[0]?.gain ?? 0);
+  const durations = jobs.map((job) => job.duration);
+  // Last hour each job can be started (inside the shift).
+  const lastHour = jobs.map((job) =>
+    Math.min(HOURS_PER_SHIFT - 1, job.arrives + job.patience - 1)
+  );
+
+  // openAt[h]: jobs that can be started at hour h and pay something.
+  // goneAt[h]: jobs whose window closed before hour h.
   const openAt: number[] = [];
+  const goneAt: number[] = [];
   for (let hour = 0; hour < HOURS_PER_SHIFT; hour++) {
-    let gone = 0;
     let open = 0;
+    let gone = 0;
     jobs.forEach((job, j) => {
+      if ((maxGain[j] ?? 0) <= 0) return;
       if (job.arrives + job.patience <= hour) gone |= 1 << j;
       else if (job.arrives <= hour) open |= 1 << j;
     });
-    goneAt.push(gone);
     openAt.push(open);
+    goneAt.push(gone);
   }
-  // Jobs that can still be assigned at this hour or later.
-  const futureAt: number[] = [];
-  let future = 0;
+  // futureAt[h]: jobs that can still be started at hour h or later.
+  const futureAt: number[] = new Array<number>(HOURS_PER_SHIFT + 1).fill(0);
   for (let hour = HOURS_PER_SHIFT - 1; hour >= 0; hour--) {
-    future |= openAt[hour] ?? 0;
-    futureAt[hour] = future;
+    futureAt[hour] = (futureAt[hour + 1] ?? 0) | (openAt[hour] ?? 0);
   }
+  const gainOf = (mask: number): number => {
+    let total = 0;
+    for (let rest = mask; rest !== 0; rest &= rest - 1) {
+      total += maxGain[lowestBitIndex(rest)] ?? 0;
+    }
+    return total;
+  };
 
-  // Workers who earn the same on every job are interchangeable. Each gets the
-  // index of the first such worker as its group, so states that differ only
-  // by swapping them can be merged.
-  const groupOf = earned.map((row, w) => {
-    const signature = row.join(',');
-    const first = earned.findIndex((other) => other.join(',') === signature);
-    return first < 0 ? w : first;
+  // Interchangeable workers: groupOf[w] is the first worker symmetric to w.
+  const symmetric = (a: number, b: number): boolean =>
+    earned.every((row) => row.every((gain, mask) => row[swapBits(mask, a, b)] === gain));
+  const groupOf = workers.map((_, w) => {
+    for (let v = 0; v < w; v++) if (symmetric(v, w)) return v;
+    return w;
   });
-  const groups = [...new Set(groupOf)].map((group) => {
-    const members: number[] = [];
-    groupOf.forEach((g, w) => {
-      if (g === group) members.push(w);
-    });
-    return members;
+  const sharedGroups: number[][] = [];
+  groupOf.forEach((group, w) => {
+    if (group === w) return;
+    const existing = sharedGroups.find((members) => members[0] === group);
+    if (existing === undefined) sharedGroups.push([group, w]);
+    else existing.push(w);
   });
-  const sharedGroups = groups.filter((members) => members.length > 1);
 
-  // Free-at hours are stored relative to the current hour (0..maxDuration),
-  // so a state packs into one safe integer whenever it is small enough.
+  // Free times relative to the hour are 0..maxDuration-1, so a state packs
+  // into one safe integer whenever it is small enough.
   let radix = 2;
-  for (const job of jobs) radix = Math.max(radix, job.duration + 1);
+  for (const d of durations) radix = Math.max(radix, d);
   const numericKeys =
-    2 ** jobCount * radix ** workers.length * HOURS_PER_SHIFT <
-    Number.MAX_SAFE_INTEGER;
-  const keyFor = (hour: number, mask: number, free: number[]): number | string => {
+    2 ** jobCount * radix ** workerCount * HOURS_PER_SHIFT < Number.MAX_SAFE_INTEGER;
+  const keyFor = (hour: number, mask: number, free: readonly number[]): number | string => {
     if (!numericKeys) return `${hour}|${mask}|${free.join(',')}`;
     let key = mask;
     for (const f of free) key = key * radix + (f - hour);
@@ -350,57 +633,73 @@ export const solvePerfect = (
 
   const memo = new Map<number | string, number>();
 
-  const solveHour = (hour: number, handled: number, free: number[]): number => {
+  const solveHour = (hour: number, handled: number, free: readonly number[]): number => {
     if (hour >= HOURS_PER_SHIFT) return 0;
     const mask = handled | (goneAt[hour] ?? 0);
-    if (((futureAt[hour] ?? 0) & ~mask) === 0) return 0;
-    const freeNow = free.map((f) => (f < hour ? hour : f));
+    const reachable = (futureAt[hour] ?? 0) & ~mask;
+    if (reachable === 0) return 0;
+
+    const now = free.map((f) => Math.max(f, hour));
     for (const members of sharedGroups) {
-      const sorted = members
-        .map((w) => freeNow[w] ?? hour)
-        .sort((a, b) => a - b);
+      const sorted = members.map((w) => now[w] ?? hour).sort((a, b) => a - b);
       members.forEach((w, i) => {
-        freeNow[w] = sorted[i] ?? hour;
+        now[w] = sorted[i] ?? hour;
       });
     }
-    const key = keyFor(hour, mask, freeNow);
+    const key = keyFor(hour, mask, now);
     const cached = memo.get(key);
     if (cached !== undefined) return cached;
 
-    const available: number[] = [];
-    const open = (openAt[hour] ?? 0) & ~mask;
-    for (let j = 0; j < jobCount; j++) {
-      if ((open & (1 << j)) !== 0) available.push(j);
+    let freeMask = 0;
+    now.forEach((f, w) => {
+      if (f <= hour) freeMask |= 1 << w;
+    });
+    const open: number[] = [];
+    const openMask = (openAt[hour] ?? 0) & ~mask;
+    for (let rest = openMask; rest !== 0; rest &= rest - 1) {
+      open.push(lowestBitIndex(rest));
     }
 
-    const place = (index: number, placedMask: number): number => {
-      const j = available[index];
-      if (j === undefined) return solveHour(hour + 1, placedMask, freeNow);
-      const duration = jobs[j]?.duration ?? 1;
-      // Option: leave this job waiting (or let it expire).
-      let best = place(index + 1, placedMask);
-      let triedGroups = 0;
-      for (let w = 0; w < freeNow.length; w++) {
-        const freeAt = freeNow[w];
-        if (freeAt === undefined || freeAt > hour) continue;
-        // Free interchangeable workers give the same result: try one.
-        const groupBit = 1 << (groupOf[w] ?? w);
-        if ((triedGroups & groupBit) !== 0) continue;
-        triedGroups |= groupBit;
-        const gain = earned[w]?.[j] ?? 0;
-        // A job that pays nothing only ties up the worker: never better.
-        if (gain <= 0) continue;
-        freeNow[w] = hour + duration;
-        const value = gain + place(index + 1, placedMask | (1 << j));
-        freeNow[w] = freeAt;
-        if (value > best) best = value;
-      }
-      return best;
-    };
-
-    const result = place(0, mask);
-    memo.set(key, result);
-    return result;
+    let best = 0;
+    if (freeMask === 0 || open.length === 0) {
+      best = solveHour(hour + 1, mask, now);
+    } else {
+      // index: next open job to decide. bound: best pay of every job still
+      // reachable after this hour's decisions so far.
+      const place = (
+        index: number,
+        freeNow: number,
+        gain: number,
+        bound: number,
+        placed: number
+      ): void => {
+        if (gain + bound <= best) return;
+        const j = open[index];
+        if (j === undefined) {
+          const value = gain + solveHour(hour + 1, mask | placed, now);
+          if (value > best) best = value;
+          return;
+        }
+        const jobGain = maxGain[j] ?? 0;
+        const end = hour + (durations[j] ?? 1);
+        for (const team of teams[j] ?? []) {
+          if ((team.mask & ~freeNow) !== 0) continue;
+          for (let rest = team.mask; rest !== 0; rest &= rest - 1) {
+            now[lowestBitIndex(rest)] = end;
+          }
+          place(index + 1, freeNow & ~team.mask, gain + team.gain, bound - jobGain, placed | (1 << j));
+          for (let rest = team.mask; rest !== 0; rest &= rest - 1) {
+            now[lowestBitIndex(rest)] = hour;
+          }
+        }
+        // Leave it waiting (or let it expire after its last hour).
+        const lost = (lastHour[j] ?? 0) <= hour ? jobGain : 0;
+        place(index + 1, freeNow, gain, bound - lost, placed);
+      };
+      place(0, freeMask, 0, gainOf(reachable), 0);
+    }
+    memo.set(key, best);
+    return best;
   };
 
   return solveHour(
@@ -410,72 +709,56 @@ export const solvePerfect = (
   );
 };
 
-/**
- * Score of a simple greedy player: at each hour, each waiting job (in list
- * order) takes the free worker with the lowest shortfall (ties go to the
- * earliest worker), even when the rating is poor.
- */
-export const greedyScore = (
-  workers: ShiftWorker[],
-  jobs: ShiftJob[]
-): number => {
-  const freeAt = workers.map(() => 0);
-  const done = jobs.map(() => false);
-  let score = 0;
-  for (let hour = 0; hour < HOURS_PER_SHIFT; hour++) {
-    jobs.forEach((job, j) => {
-      if (done[j] === true) return;
-      if (hour < job.arrives || hour >= job.arrives + job.patience) return;
-      let bestWorker = -1;
-      let bestShortfall = Infinity;
-      workers.forEach((worker, w) => {
-        if ((freeAt[w] ?? 0) > hour) return;
-        const s = shortfall(worker, job);
-        if (s < bestShortfall) {
-          bestShortfall = s;
-          bestWorker = w;
-        }
-      });
-      if (bestWorker < 0) return;
-      freeAt[bestWorker] = hour + job.duration;
-      done[j] = true;
-      score += earnedFor(job.pay, ratingFor(bestShortfall));
-    });
-  }
-  return score;
-};
-
 // ---------------------------------------------------------------------------
 // Daily generation
 // ---------------------------------------------------------------------------
 
-export const MIN_PERFECT_SHARE = 0.75;
-export const MIN_GREEDY_SHARE = 0.5;
-export const MAX_GREEDY_SHARE = 0.92;
+export const MIN_PERFECT_SHARE = 0.7;
+export const MIN_GREEDY_SHARE = 0.45;
+export const MAX_GREEDY_SHARE = 0.8;
+
+export type GateStats = {
+  totalPay: number;
+  perfectScore: number;
+  greedyScore: number;
+  /** perfectScore / totalPay (0 when there is no pay). */
+  perfectShare: number;
+  /** greedyScore / perfectScore (0 when perfectScore is 0). */
+  greedyShare: number;
+  /** 0 when the gate passes, larger is worse (see qualityPenalty). */
+  penalty: number;
+};
+
+/** The numbers behind the quality gate for one candidate. */
+export const gateStats = (
+  workers: ShiftWorker[],
+  jobs: ShiftJob[],
+  perfectScore: number
+): GateStats => {
+  let totalPay = 0;
+  for (const job of jobs) totalPay += job.pay;
+  const greedy = greedyScore(workers, jobs);
+  const perfectShare = totalPay > 0 ? perfectScore / totalPay : 0;
+  const greedyShare = perfectScore > 0 ? greedy / perfectScore : 0;
+  const penalty =
+    Math.max(0, MIN_PERFECT_SHARE - perfectShare) +
+    Math.max(0, MIN_GREEDY_SHARE - greedyShare) +
+    Math.max(0, greedyShare - MAX_GREEDY_SHARE);
+  return { totalPay, perfectScore, greedyScore: greedy, perfectShare, greedyShare, penalty };
+};
 
 /**
  * Quality gate as a number: 0 means the gate passes, larger is worse.
  * Sum of the distances outside the allowed ranges, measured as fractions:
- *   max(0, 0.75 - perfect/totalPay)
- * + max(0, 0.50 - greedy/perfect) + max(0, greedy/perfect - 0.92)
+ *   max(0, 0.70 - perfect/totalPay)
+ * + max(0, 0.45 - greedy/perfect) + max(0, greedy/perfect - 0.80)
  * A perfect score of 0 counts as greedy/perfect = 0.
  */
 export const qualityPenalty = (
   workers: ShiftWorker[],
   jobs: ShiftJob[],
   perfectScore: number
-): number => {
-  let totalPay = 0;
-  for (const job of jobs) totalPay += job.pay;
-  const perfectShare = totalPay > 0 ? perfectScore / totalPay : 0;
-  const greedyShare =
-    perfectScore > 0 ? greedyScore(workers, jobs) / perfectScore : 0;
-  return (
-    Math.max(0, MIN_PERFECT_SHARE - perfectShare) +
-    Math.max(0, MIN_GREEDY_SHARE - greedyShare) +
-    Math.max(0, greedyShare - MAX_GREEDY_SHARE)
-  );
-};
+): number => gateStats(workers, jobs, perfectScore).penalty;
 
 const statusFor = (workerId: string, mods: DayModifiers): WorkerStatus => {
   if (workerId === mods.burntOutId) return 'burntOut';
@@ -508,17 +791,44 @@ const pickWorkers = (
     .map((worker) => ({ ...worker, status: statusFor(worker.id, mods) }));
 };
 
-// Patience 1, 2, 3 with weights 25% / 50% / 25%.
-const PATIENCE_WEIGHTS = [1, 2, 1] as const;
+// Jobs per shift 12, 13, 14.
+const JOB_COUNT_WEIGHTS = [1, 1, 1] as const;
+// Patience 1 or 2.
+const PATIENCE_WEIGHTS = [1, 3] as const;
+// Jobs at hour 0: 2 or 3.
+const FIRST_HOUR_WEIGHTS = [1, 1] as const;
 
+/**
+ * 12-14 distinct jobs: ceil(n/2) with teamMax 1, the rest teamMax 2 or 3
+ * (topped up from the other kind if the pool runs short). Arrivals: 2-3 at
+ * hour 0, the rest spread over hours 1-6 with at most 3 per hour. Sorted by
+ * arrival (stable).
+ */
 const pickJobs = (rng: Rng, jobPool: JobDef[]): ShiftJob[] => {
-  const chosen = shuffled(rng, jobPool).slice(0, JOBS_PER_SHIFT);
-  // Two slots per hour for hours 1..6; hour 0 always gets exactly two jobs.
+  const count = Math.min(
+    jobPool.length,
+    MIN_JOBS_PER_SHIFT + weightedIndex(rng, JOB_COUNT_WEIGHTS)
+  );
+  const solos = shuffled(
+    rng,
+    jobPool.filter((job) => job.teamMax === 1)
+  );
+  const crews = shuffled(
+    rng,
+    jobPool.filter((job) => job.teamMax !== 1)
+  );
+  const crewCount = Math.min(crews.length, count - Math.min(solos.length, Math.ceil(count / 2)));
+  const soloCount = count - crewCount;
+  const chosen = shuffled(rng, [...solos.slice(0, soloCount), ...crews.slice(0, crewCount)]);
+
+  const firstHour = 2 + weightedIndex(rng, FIRST_HOUR_WEIGHTS);
   const slots: number[] = [];
-  for (let hour = 1; hour <= HOURS_PER_SHIFT - 2; hour++) slots.push(hour, hour);
+  for (let hour = 1; hour <= HOURS_PER_SHIFT - 2; hour++) {
+    for (let k = 0; k < MAX_ARRIVALS_PER_HOUR; k++) slots.push(hour);
+  }
   const laterHours = shuffled(rng, slots);
   const jobs = chosen.map((job, index): ShiftJob => {
-    const arrives = index < 2 ? 0 : (laterHours[index - 2] ?? 1);
+    const arrives = index < firstHour ? 0 : (laterHours[index - firstHour] ?? 1);
     const patience = 1 + weightedIndex(rng, PATIENCE_WEIGHTS);
     return { ...job, arrives, patience };
   });
@@ -528,7 +838,7 @@ const pickJobs = (rng: Rng, jobPool: JobDef[]): ShiftJob[] => {
 
 /**
  * One generation attempt for a given salt, with no quality gate.
- * Throws when the roster has fewer than 5 workers or the pool fewer than 10 jobs.
+ * Throws when the roster has fewer than 5 workers or the pool fewer than 12 jobs.
  */
 export const generateCandidate = (
   day: string,
@@ -542,9 +852,9 @@ export const generateCandidate = (
       `Need at least ${WORKERS_PER_SHIFT} workers to generate a shift, got ${roster.length}`
     );
   }
-  if (jobPool.length < JOBS_PER_SHIFT) {
+  if (jobPool.length < MIN_JOBS_PER_SHIFT) {
     throw new Error(
-      `Need at least ${JOBS_PER_SHIFT} jobs to generate a shift, got ${jobPool.length}`
+      `Need at least ${MIN_JOBS_PER_SHIFT} jobs to generate a shift, got ${jobPool.length}`
     );
   }
   const rng = mulberry32(hashString(`${day}:${salt}`));
@@ -559,35 +869,54 @@ export const generateCandidate = (
   };
 };
 
+export type GenerationReport = {
+  puzzle: Puzzle;
+  /** Salt of the kept candidate. */
+  salt: number;
+  /** Candidates generated. */
+  tries: number;
+  passed: boolean;
+  stats: GateStats;
+};
+
+/**
+ * generatePuzzleFrom with the gate numbers, for tests and balance reports.
+ * Tries salts 0..MAX_GENERATION_TRIES-1 and keeps the first candidate that
+ * passes the quality gate, else the one with the smallest penalty (earliest
+ * salt on ties).
+ */
+export const generateReport = (
+  day: string,
+  mods: DayModifiers,
+  roster: WorkerDef[],
+  jobPool: JobDef[]
+): GenerationReport => {
+  let best: GenerationReport | null = null;
+  let tries = 0;
+  while (tries < MAX_GENERATION_TRIES && (best === null || !best.passed)) {
+    const salt = tries;
+    tries++;
+    const puzzle = generateCandidate(day, salt, mods, roster, jobPool);
+    const stats = gateStats(puzzle.workers, puzzle.jobs, puzzle.perfectScore);
+    if (best === null || stats.penalty < best.stats.penalty) {
+      best = { puzzle, salt, tries, passed: stats.penalty <= 0, stats };
+    }
+  }
+  if (best === null) throw new Error('MAX_GENERATION_TRIES must be at least 1');
+  return { ...best, tries };
+};
+
 /**
  * All generation logic. Deterministic in (day, mods, roster, jobPool).
- * Tries salts 0..39 and returns the first candidate that passes the quality
- * gate, else the candidate with the smallest `qualityPenalty` (earliest salt
- * on ties). Throws when the roster has fewer than 5 workers or the pool fewer
- * than 10 jobs.
+ * See generateReport for the retry rule. Throws when the roster has fewer
+ * than 5 workers or the pool fewer than 12 jobs.
  */
 export const generatePuzzleFrom = (
   day: string,
   mods: DayModifiers,
   roster: WorkerDef[],
   jobPool: JobDef[]
-): Puzzle => {
-  let best = generateCandidate(day, 0, mods, roster, jobPool);
-  let bestPenalty = qualityPenalty(best.workers, best.jobs, best.perfectScore);
-  for (let salt = 1; salt < MAX_GENERATION_TRIES && bestPenalty > 0; salt++) {
-    const candidate = generateCandidate(day, salt, mods, roster, jobPool);
-    const penalty = qualityPenalty(
-      candidate.workers,
-      candidate.jobs,
-      candidate.perfectScore
-    );
-    if (penalty < bestPenalty) {
-      best = candidate;
-      bestPenalty = penalty;
-    }
-  }
-  return best;
-};
+): Puzzle => generateReport(day, mods, roster, jobPool).puzzle;
 
 export const generatePuzzle = (day: string, mods: DayModifiers): Puzzle =>
   generatePuzzleFrom(day, mods, WORKERS, JOBS);
@@ -605,9 +934,7 @@ export const computeModifiers = (
   prevWorkerIds: string[],
   use: Record<string, number>
 ): DayModifiers => {
-  const ids = [...new Set(prevWorkerIds)].sort((a, b) =>
-    a < b ? -1 : a > b ? 1 : 0
-  );
+  const ids = [...new Set(prevWorkerIds)].sort(byCodeUnit);
   let total = 0;
   let max = -Infinity;
   let min = Infinity;
@@ -643,7 +970,10 @@ const squareFor = (rating: Rating): string => {
   return '⬛';
 };
 
-/** Spoiler-free result summary: a header line, then one row per arrival hour. */
+/**
+ * Spoiler-free result summary: a header line, then one row per arrival hour
+ * with one square per job (whatever its team size).
+ */
 export const buildShareText = (puzzle: Puzzle, result: ShiftResult): string => {
   const ratings = new Map<string, Rating>();
   for (const jobResult of result.jobs) {

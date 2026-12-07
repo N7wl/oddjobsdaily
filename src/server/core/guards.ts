@@ -1,5 +1,6 @@
 import type {
   Assignment,
+  JobResult,
   Puzzle,
   ShiftResult,
   SubmitRequest,
@@ -7,13 +8,36 @@ import type {
 
 export type StoredPlay = { result: ShiftResult; assignments: Assignment[] };
 
+/** A shift has at most 14 jobs, so 20 leaves room without allowing abuse. */
 const MAX_ASSIGNMENTS = 20;
+/** The largest team any job accepts (teamMax is 1, 2 or 3). */
+const MAX_TEAM = 3;
+/** Content ids are short kebab-case strings; anything longer is garbage. */
+const MAX_ID_LENGTH = 64;
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const hasStringId = (value: unknown): boolean =>
   isRecord(value) && typeof value.id === 'string';
+
+const isId = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.length > 0 &&
+  value.length <= MAX_ID_LENGTH;
+
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(isId);
+
+const isDistinct = (values: string[]): boolean =>
+  new Set(values).size === values.length;
+
+/** 1 to 3 distinct worker ids. */
+const isTeam = (value: unknown): value is string[] =>
+  isStringArray(value) &&
+  value.length >= 1 &&
+  value.length <= MAX_TEAM &&
+  isDistinct(value);
 
 /** Minimal structural check for a frozen puzzle read back from Redis. */
 export const isPuzzle = (value: unknown): value is Puzzle =>
@@ -28,8 +52,8 @@ export const isPuzzle = (value: unknown): value is Puzzle =>
 
 export const isAssignment = (value: unknown): value is Assignment =>
   isRecord(value) &&
-  typeof value.jobId === 'string' &&
-  typeof value.workerId === 'string' &&
+  isId(value.jobId) &&
+  isTeam(value.workerIds) &&
   typeof value.hour === 'number' &&
   Number.isInteger(value.hour);
 
@@ -38,18 +62,33 @@ const isAssignments = (value: unknown): value is Assignment[] =>
   value.length <= MAX_ASSIGNMENTS &&
   value.every(isAssignment);
 
+/** True when no job appears in two assignments. */
+export const hasDistinctJobs = (assignments: Assignment[]): boolean =>
+  isDistinct(assignments.map((a) => a.jobId));
+
+/** Copies only the known fields, so extra request data is never stored. */
+export const cleanAssignments = (assignments: Assignment[]): Assignment[] =>
+  assignments.map(({ jobId, workerIds, hour }) => ({
+    jobId,
+    workerIds: [...workerIds],
+    hour,
+  }));
+
+/** `workerIds` is the team, empty when the job was missed. */
+const isJobResult = (value: unknown): value is JobResult =>
+  isRecord(value) &&
+  typeof value.jobId === 'string' &&
+  typeof value.rating === 'string' &&
+  isStringArray(value.workerIds) &&
+  value.workerIds.length <= MAX_TEAM;
+
 const isShiftResult = (value: unknown): value is ShiftResult =>
   isRecord(value) &&
   typeof value.score === 'number' &&
   typeof value.perfectScore === 'number' &&
   typeof value.stars === 'number' &&
   Array.isArray(value.jobs) &&
-  value.jobs.every(
-    (job) =>
-      isRecord(job) &&
-      typeof job.jobId === 'string' &&
-      typeof job.rating === 'string'
-  );
+  value.jobs.every(isJobResult);
 
 export const isStoredPlay = (value: unknown): value is StoredPlay =>
   isRecord(value) &&

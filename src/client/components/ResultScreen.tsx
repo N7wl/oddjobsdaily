@@ -1,11 +1,13 @@
 import { showToast } from '@devvit/web/client';
 import { useEffect, useState } from 'react';
+import { teamKey, teamLabel } from '../../shared/engine';
 import type { CommunityStats, JobResult, Puzzle } from '../../shared/types';
 import type { ResultView } from '../hooks/useShift';
 import { postShare } from '../lib/api';
 import { hourLabel, money, percentOf } from '../lib/format';
 import { RatingStamp } from './RatingStamp';
 import { Stars } from './Stars';
+import { WorkerPortrait } from './WorkerPortrait';
 
 type ResultScreenProps = {
   puzzle: Puzzle;
@@ -21,14 +23,14 @@ const pickLine = (
   job: JobResult
 ): string | null => {
   if (!community || community.players < 1) return null;
-  const count = community.picks[job.jobId]?.[job.workerId ?? 'missed'] ?? 0;
+  const missed = job.workerIds.length === 0;
+  const key = missed ? 'missed' : teamKey(job.workerIds);
+  const count = community.picks[job.jobId]?.[key] ?? 0;
   const pct = Math.min(100, percentOf(count, community.players));
-  return job.workerId === null
-    ? `${pct}% also missed it`
-    : `${pct}% sent the same worker`;
+  return missed ? `${pct}% also missed it` : `${pct}% sent the same team`;
 };
 
-const times = (n: number): string => (n === 1 ? '1 time' : `${n} times`);
+const jobsCount = (n: number): string => (n === 1 ? '1 job' : `${n} jobs`);
 
 export const ResultScreen = ({
   puzzle,
@@ -109,14 +111,18 @@ export const ResultScreen = ({
           <ul className="m-0 list-none p-0">
             {result.jobs.map((jr, i) => {
               const job = puzzle.jobs.find((j) => j.id === jr.jobId);
-              const who = workerName(jr.workerId);
+              const team = jr.workerIds.flatMap((id) =>
+                puzzle.workers.filter((w) => w.id === id)
+              );
+              const who =
+                team.length > 0 ? teamLabel(team.map((w) => w.name)) : null;
               const picked = pickLine(community, jr);
               return (
                 <li
                   key={jr.jobId}
                   className={`flex gap-3 py-[10px] ${i > 0 ? 'sheet-row' : ''}`}
                 >
-                  <div className="flex w-[84px] shrink-0 flex-col items-center gap-2 pt-1">
+                  <div className="flex w-[96px] shrink-0 flex-col items-center gap-2 pt-1">
                     <RatingStamp rating={jr.rating} variant="stamp" />
                     <span className="text-[14px] leading-[16px] font-bold">
                       +{money(jr.earned)}
@@ -126,11 +132,22 @@ export const ResultScreen = ({
                     <h2 className="m-0 text-[14px] leading-[18px] font-bold">
                       {job?.title ?? 'Odd job'}
                     </h2>
-                    <p className="label m-0 mt-[2px] text-ink-soft">
-                      {who !== null
-                        ? `Sent ${who}${jr.hour !== null ? ` at ${hourLabel(jr.hour)}` : ''}`
-                        : 'Nobody sent'}
-                    </p>
+                    <div className="mt-[3px] flex items-center gap-2">
+                      {team.length > 0 && (
+                        <span className="flex shrink-0 -space-x-[5px]">
+                          {team.map((w) => (
+                            <span key={w.id} className="mini-portrait">
+                              <WorkerPortrait workerId={w.id} size={20} />
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                      <p className="label m-0 text-ink-soft">
+                        {who !== null
+                          ? `Sent ${who}${jr.hour !== null ? ` at ${hourLabel(jr.hour)}` : ''}`
+                          : 'Nobody sent'}
+                      </p>
+                    </div>
                     <p className="m-0 mt-1 text-[12px] leading-[17px]">
                       {jr.line}
                     </p>
@@ -167,14 +184,14 @@ export const ResultScreen = ({
                 <>
                   {burnt !== null && community && (
                     <p className="m-0">
-                      <strong>{burnt}</strong> is heading for burnout (sent{' '}
-                      {times(timesSent(community.tomorrow.burntOutId))} today).
+                      <strong>{burnt}</strong> is heading for burnout (on{' '}
+                      {jobsCount(timesSent(community.tomorrow.burntOutId))} today).
                     </p>
                   )}
                   {fired !== null && community && (
                     <p className="m-0">
-                      <strong>{fired}</strong> will be fired up (sent{' '}
-                      {times(timesSent(community.tomorrow.firedUpId))} today).
+                      <strong>{fired}</strong> will be fired up (on{' '}
+                      {jobsCount(timesSent(community.tomorrow.firedUpId))} today).
                     </p>
                   )}
                 </>

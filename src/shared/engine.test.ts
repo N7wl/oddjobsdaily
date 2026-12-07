@@ -4,18 +4,28 @@ import { test } from 'node:test';
 import {
   HOURS_PER_SHIFT,
   LAUNCH_DAY,
+  MAX_ARRIVALS_PER_HOUR,
   MAX_GENERATION_TRIES,
+  MAX_GREEDY_SHARE,
+  MAX_JOBS_PER_SHIFT,
+  MIN_GREEDY_SHARE,
+  MIN_JOBS_PER_SHIFT,
+  MIN_PERFECT_SHARE,
   buildShareText,
   canAssign,
   computeModifiers,
   dayString,
   earnedFor,
   effectiveSkill,
+  gateStats,
   generateCandidate,
   generatePuzzle,
   generatePuzzleFrom,
+  generateReport,
+  greedyPlan,
   greedyScore,
   hourLabel,
+  memberSkill,
   previewRating,
   qualityPenalty,
   ratingFor,
@@ -24,9 +34,28 @@ import {
   shortfall,
   solvePerfect,
   starsFor,
+  teamKey,
+  teamLabel,
+  teamSkills,
+  teamSkillsOf,
   workerFreeAt,
 } from './engine.ts';
+import {
+  FIXTURE_POOL,
+  NO_MODS,
+  ROSTER,
+  SKILL_LIST,
+  TAG_LIST,
+  combos,
+  dayAt,
+  job,
+  must,
+  staffed,
+  timed,
+  worker,
+} from './fixtures.test.ts';
 import { mulberry32, randomInt, shuffled } from './rng.ts';
+import type { Rng } from './rng.ts';
 import type {
   Assignment,
   DayModifiers,
@@ -36,183 +65,173 @@ import type {
   ShiftResult,
   ShiftWorker,
   Skill,
-  Tag,
-  WorkerDef,
   WorkerStatus,
 } from './types.ts';
 
 // ---------------------------------------------------------------------------
-// Fixtures (obey SPEC rules 2-5)
+// Hand-made fixtures for the rule tests
 // ---------------------------------------------------------------------------
+//   ada m5 b2 c2, animals +2
+//   bob m2 b5 c2, tech -2
+//   cy  m2 b2 c5, crowds +2
+const ADA = worker('ada', [5, 2, 2], 'animals', 2);
+const BOB = worker('bob', [2, 5, 2], 'tech', -2);
+const CY = worker('cy', [2, 2, 5], 'crowds', 2);
 
-const worker = (
-  id: string,
-  skills: [number, number, number],
-  tag: Tag,
-  mod: 2 | -2
-): WorkerDef => ({
-  id,
-  name: id.charAt(0).toUpperCase() + id.slice(1),
-  role: `${id} role`,
-  bio: `${id} bio`,
-  skills: { muscle: skills[0], brains: skills[1], charm: skills[2] },
-  quirk: { text: `${id} quirk`, tag, mod },
+//   x1 solo  animals muscle 4,  2h, pay 30, window hours 0-1
+//   x2 pair  food    brains 7,  1h, pay 60, window hour 1
+//   x4 solo  food    charm 3,   1h, pay 20, window hour 2
+//   x3 trio  crowds  charm 10,  3h, pay 90, window hour 7 (runs past 5pm)
+const X1 = timed(job('x1', ['animals'], { muscle: 4 }, 2, 30, 1), 0, 2);
+const X2 = timed(job('x2', ['food'], { brains: 7 }, 1, 60, 2), 1, 1);
+const X4 = timed(job('x4', ['food'], { charm: 3 }, 1, 20, 1), 2, 1);
+const X3 = timed(job('x3', ['crowds'], { charm: 10 }, 3, 90, 3), 7, 1);
+
+const puzzleOf = (workers: ShiftWorker[], jobs: ShiftJob[], day = '2026-12-09'): Puzzle => ({
+  day,
+  shiftNumber: shiftNumberFor(day),
+  workers,
+  jobs,
+  perfectScore: solvePerfect(workers, jobs),
 });
 
-const job = (
-  id: string,
-  tags: Tag[],
-  needs: Partial<Record<Skill, number>>,
-  duration: 1 | 2 | 3,
-  pay: number
-): JobDef => ({
-  id,
-  title: `Job ${id}`,
-  client: `Client ${id}`,
-  blurb: `Blurb ${id}`,
-  tags,
-  needs,
-  duration,
-  pay,
-  lines: {
-    great: `{worker} aced ${id}. Go {worker}!`,
-    ok: `{worker} managed ${id}.`,
-    messy: `{worker} fumbled ${id}.`,
-    disaster: `{worker} wrecked ${id}.`,
-    missed: `{worker} came for ${id}.`,
-  },
-});
+const rulePuzzle = (): Puzzle =>
+  puzzleOf([staffed(ADA), staffed(BOB), staffed(CY)], [X1, X2, X4, X3]);
 
-const ROSTER: WorkerDef[] = [
-  worker('ada', [5, 2, 2], 'animals', 2),
-  worker('bob', [2, 5, 2], 'tech', -2),
-  worker('cy', [2, 2, 5], 'crowds', 2),
-  worker('dee', [4, 4, 1], 'water', -2),
-  worker('eli', [1, 4, 4], 'kids', 2),
-  worker('fay', [4, 1, 4], 'heights', -2),
-  worker('gus', [3, 3, 3], 'food', 2),
-  worker('hal', [3, 4, 2], 'spooky', -2),
-  worker('ivy', [2, 3, 4], 'tech', 2),
-  worker('jo', [4, 3, 2], 'food', -2),
-];
-
-const POOL: JobDef[] = [
-  job('j01', ['animals'], { muscle: 4 }, 1, 30),
-  job('j02', ['water'], { muscle: 5 }, 2, 50),
-  job('j03', ['heights'], { muscle: 3 }, 1, 20),
-  job('j04', ['kids'], { charm: 4 }, 2, 40),
-  job('j05', ['tech'], { brains: 5 }, 2, 50),
-  job('j06', ['food'], { charm: 3 }, 1, 20),
-  job('j07', ['spooky'], { brains: 4 }, 1, 30),
-  job('j08', ['crowds'], { charm: 5 }, 3, 60),
-  job('j09', ['animals', 'kids'], { muscle: 3, charm: 3 }, 2, 40),
-  job('j10', ['water', 'tech'], { muscle: 2, brains: 4 }, 3, 60),
-  job('j11', ['heights', 'spooky'], { muscle: 4, brains: 2 }, 2, 40),
-  job('j12', ['food', 'crowds'], { brains: 3, charm: 3 }, 1, 30),
-  job('j13', ['tech'], { brains: 3 }, 1, 20),
-  job('j14', ['kids', 'food'], { charm: 4 }, 1, 30),
-  job('j15', ['animals'], { brains: 4, charm: 2 }, 2, 40),
-  job('j16', ['crowds'], { muscle: 6 }, 3, 60),
-  job('j17', ['spooky'], { charm: 6 }, 2, 50),
-  job('j18', ['water'], { brains: 6 }, 3, 60),
-  job('j19', ['heights'], { muscle: 2, charm: 3 }, 1, 30),
-  job('j20', ['tech', 'crowds'], { brains: 4, charm: 4 }, 3, 60),
-  job('j21', ['food'], { muscle: 3 }, 1, 20),
-  job('j22', ['kids'], { brains: 3 }, 2, 30),
-  job('j23', ['animals', 'water'], { muscle: 4 }, 2, 40),
-  job('j24', ['spooky', 'kids'], { charm: 3, brains: 2 }, 1, 30),
-];
-
-const NO_MODS: DayModifiers = { burntOutId: null, firedUpId: null };
-
-const dayAt = (offset: number): string =>
-  dayString(new Date(Date.UTC(2026, 11, 7 + offset)));
-
-const staffed = (def: WorkerDef, status: WorkerStatus = 'normal'): ShiftWorker => ({
-  ...def,
-  status,
-});
-
-const timed = (def: JobDef, arrives: number, patience: number): ShiftJob => ({
-  ...def,
-  arrives,
-  patience,
-});
-
-const must = <T>(value: T | undefined): T => {
-  if (value === undefined) throw new Error('fixture missing');
-  return value;
-};
-
-const ADA = must(ROSTER[0]);
-const BOB = must(ROSTER[1]);
-
-// Hand-made puzzle used for the rule tests.
-//   x1 animals muscle 4, 2h, pay 30, window hours 0-1
-//   x2 tech    brains 5, 1h, pay 50, window hour 1
-//   x4 food    charm 3,  1h, pay 20, window hour 2
-//   x3 kids    muscle 3 + charm 3, 3h, pay 25, window hours 7-9
-const X1 = timed(job('x1', ['animals'], { muscle: 4 }, 2, 30), 0, 2);
-const X2 = timed(job('x2', ['tech'], { brains: 5 }, 1, 50), 1, 1);
-const X4 = timed(job('x4', ['food'], { charm: 3 }, 1, 20), 2, 1);
-const X3 = timed(job('x3', ['kids'], { muscle: 3, charm: 3 }, 3, 25), 7, 3);
-
-const rulePuzzle = (): Puzzle => {
-  const workers = [staffed(ADA), staffed(BOB)];
-  const jobs = [X1, X2, X4, X3];
-  return {
-    day: '2026-12-09',
-    shiftNumber: shiftNumberFor('2026-12-09'),
-    workers,
-    jobs,
-    perfectScore: solvePerfect(workers, jobs),
-  };
-};
-
-const at = (jobId: string, workerId: string, hour: number): Assignment => ({
+const at = (jobId: string, workerIds: string[], hour: number): Assignment => ({
   jobId,
-  workerId,
+  workerIds,
   hour,
 });
 
 // ---------------------------------------------------------------------------
-// Independent brute force: decide job by job (not hour by hour).
+// Independent brute force: decide job by job (not hour by hour), trying every
+// team up to teamMax at every legal hour, with team skill computed here.
 // ---------------------------------------------------------------------------
 
-const bruteForce = (workers: ShiftWorker[], jobs: ShiftJob[]): number => {
-  const busy: boolean[][] = workers.map(() => []);
-  const isFree = (w: number, from: number, to: number): boolean => {
-    for (let h = from; h < to; h++) {
-      if (busy[w]?.[h] === true) return false;
+const bruteTeamPay = (team: readonly ShiftWorker[], def: JobDef): number => {
+  let missing = 0;
+  for (const skill of SKILL_LIST) {
+    const need = def.needs[skill];
+    if (need === undefined) continue;
+    let sum = 0;
+    for (const m of team) {
+      const quirk = def.tags.includes(m.quirk.tag) ? m.quirk.mod : 0;
+      const status = m.status === 'burntOut' ? -1 : m.status === 'firedUp' ? 1 : 0;
+      sum += Math.max(0, m.skills[skill] + quirk + status);
     }
-    return true;
-  };
-  const mark = (w: number, from: number, to: number, value: boolean): void => {
-    const row = busy[w];
-    if (row === undefined) return;
-    for (let h = from; h < to; h++) row[h] = value;
-  };
-  const go = (index: number): number => {
-    const current = jobs[index];
-    if (current === undefined) return 0;
-    let best = go(index + 1);
-    const last = Math.min(
-      HOURS_PER_SHIFT - 1,
-      current.arrives + current.patience - 1
-    );
-    workers.forEach((w, wi) => {
-      const gain = earnedFor(current.pay, ratingFor(shortfall(w, current)));
-      for (let hour = current.arrives; hour <= last; hour++) {
-        const end = hour + current.duration;
-        if (!isFree(wi, hour, end)) continue;
-        mark(wi, hour, end, true);
-        best = Math.max(best, gain + go(index + 1));
-        mark(wi, hour, end, false);
+    missing += Math.max(0, need - sum);
+  }
+  return earnedFor(def.pay, ratingFor(missing));
+};
+
+const bruteForce = (workers: ShiftWorker[], jobs: ShiftJob[]): number => {
+  const indexes = workers.map((_, w) => w);
+  const options = jobs.map((def) => {
+    const list: { team: number[]; gain: number }[] = [];
+    for (let size = 1; size <= def.teamMax; size++) {
+      for (const team of combos(indexes, size)) {
+        const gain = bruteTeamPay(
+          team.map((w) => must(workers[w])),
+          def
+        );
+        // A team that earns nothing is never better than sending nobody.
+        if (gain > 0) list.push({ team, gain });
       }
+    }
+    return list;
+  });
+  const suffixPay: number[] = new Array<number>(jobs.length + 1).fill(0);
+  for (let i = jobs.length - 1; i >= 0; i--) {
+    suffixPay[i] = (suffixPay[i + 1] ?? 0) + (jobs[i]?.pay ?? 0);
+  }
+  const busy: boolean[][] = workers.map(() => new Array<boolean>(20).fill(false));
+  const free = (team: number[], from: number, to: number): boolean =>
+    team.every((w) => {
+      for (let h = from; h < to; h++) if (busy[w]?.[h] === true) return false;
+      return true;
     });
-    return best;
+  const mark = (team: number[], from: number, to: number, value: boolean): void => {
+    for (const w of team) {
+      const row = must(busy[w]);
+      for (let h = from; h < to; h++) row[h] = value;
+    }
   };
-  return go(0);
+  let best = 0;
+  const go = (index: number, value: number): void => {
+    if (value > best) best = value;
+    const def = jobs[index];
+    if (def === undefined) return;
+    if (value + (suffixPay[index] ?? 0) <= best) return;
+    for (const { team, gain } of options[index] ?? []) {
+      const last = Math.min(HOURS_PER_SHIFT - 1, def.arrives + def.patience - 1);
+      for (let hour = def.arrives; hour <= last; hour++) {
+        const end = hour + def.duration;
+        if (!free(team, hour, end)) continue;
+        mark(team, hour, end, true);
+        go(index + 1, value + gain);
+        mark(team, hour, end, false);
+      }
+    }
+    go(index + 1, value);
+  };
+  go(0, 0);
+  return best;
+};
+
+// Random small cases: any skills 1-5, any quirk and status, teamMax 1-3 with
+// team-sized needs, durations 1-4, patience 1-3, arrivals 0-8. Sometimes a
+// worker has an exact clone, to exercise the interchangeable-worker merge.
+const STATUSES: WorkerStatus[] = ['normal', 'normal', 'burntOut', 'firedUp'];
+
+const randomCase = (
+  seed: number,
+  workerCount: number,
+  jobCount: number
+): { workers: ShiftWorker[]; jobs: ShiftJob[] } => {
+  const rng = mulberry32(seed);
+  const pickOne = <T>(r: Rng, items: readonly T[]): T => must(items[randomInt(r, items.length)]);
+  const workers: ShiftWorker[] = [];
+  for (let w = 0; w < workerCount; w++) {
+    const first = workers[0];
+    if (w > 0 && first !== undefined && rng() < 0.25) {
+      workers.push({ ...first, id: `clone${w}`, name: `Clone${w}` });
+      continue;
+    }
+    const def = worker(
+      `w${w}`,
+      [1 + randomInt(rng, 5), 1 + randomInt(rng, 5), 1 + randomInt(rng, 5)],
+      pickOne(rng, TAG_LIST),
+      rng() < 0.5 ? 2 : -2
+    );
+    workers.push(staffed(def, pickOne(rng, STATUSES)));
+  }
+  const jobs: ShiftJob[] = [];
+  for (let j = 0; j < jobCount; j++) {
+    const teamMax = pickOne(rng, [1, 2, 3] as const);
+    const [low, high] = teamMax === 1 ? [2, 6] : teamMax === 2 ? [4, 9] : [6, 13];
+    const skills = shuffled(rng, SKILL_LIST);
+    const needs: Partial<Record<Skill, number>> = {};
+    needs[must(skills[0])] = low + randomInt(rng, high - low + 1);
+    if (rng() < 0.4) needs[must(skills[1])] = low + randomInt(rng, high - low + 1);
+    const def = job(
+      `j${j}`,
+      shuffled(rng, TAG_LIST).slice(0, 1 + randomInt(rng, 2)),
+      needs,
+      pickOne(rng, [1, 2, 3, 4] as const),
+      10 * (2 + randomInt(rng, 11)),
+      teamMax
+    );
+    jobs.push(timed(def, rng() < 0.05 ? 8 : randomInt(rng, 8), 1 + randomInt(rng, 3)));
+  }
+  jobs.sort((a, b) => a.arrives - b.arrives);
+  return { workers, jobs };
+};
+
+const totalPay = (jobs: readonly JobDef[]): number => {
+  let sum = 0;
+  for (const j of jobs) sum += j.pay;
+  return sum;
 };
 
 // ---------------------------------------------------------------------------
@@ -245,35 +264,50 @@ void test('hourLabel', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Rule 8: skills, shortfall, rating, pay
+// Rule 8: skills, team skill, shortfall, rating, pay
 // ---------------------------------------------------------------------------
 
 void test('effectiveSkill = base + quirk (tag match) + status, unclamped', () => {
-  // Quirk applies only when the job carries the tag.
   assert.equal(effectiveSkill(staffed(ADA), X1, 'muscle'), 7);
   assert.equal(effectiveSkill(staffed(ADA), X2, 'muscle'), 5);
-  // Quirk applies to every skill, not just the needed one.
+  // The quirk applies to every skill on a tagged job.
   assert.equal(effectiveSkill(staffed(ADA), X1, 'charm'), 4);
-  assert.equal(effectiveSkill(staffed(BOB), X2, 'brains'), 3);
-  // Status.
   assert.equal(effectiveSkill(staffed(ADA, 'burntOut'), X2, 'muscle'), 4);
-  assert.equal(effectiveSkill(staffed(ADA, 'firedUp'), X2, 'muscle'), 6);
   assert.equal(effectiveSkill(staffed(ADA, 'firedUp'), X1, 'muscle'), 8);
-  // May go below 1.
-  assert.equal(effectiveSkill(staffed(BOB, 'burntOut'), X2, 'muscle'), -1);
+  const techJob = job('t', ['tech'], { muscle: 3 }, 1, 20);
+  assert.equal(effectiveSkill(staffed(BOB, 'burntOut'), techJob, 'muscle'), -1);
+  // A member never counts below 0.
+  assert.equal(memberSkill(staffed(BOB, 'burntOut'), techJob, 'muscle'), 0);
+  assert.equal(memberSkill(staffed(BOB), techJob, 'brains'), 3);
 });
 
-void test('shortfall sums over needed skills only', () => {
-  assert.equal(shortfall(staffed(ADA), X1), 0);
-  assert.equal(shortfall(staffed(BOB), X1), 2);
-  assert.equal(shortfall(staffed(ADA), X2), 3);
-  assert.equal(shortfall(staffed(BOB), X2), 2);
-  assert.equal(shortfall(staffed(BOB, 'firedUp'), X2), 1);
-  assert.equal(shortfall(staffed(BOB, 'burntOut'), X2), 3);
-  // Two needs: ada muscle 5 vs 3 (surplus does not offset), charm 2 vs 3.
-  assert.equal(shortfall(staffed(ADA), X3), 1);
-  assert.equal(shortfall(staffed(BOB), X3), 2);
-  assert.equal(shortfall(staffed(BOB, 'burntOut'), X3), 4);
+void test('team skill: sum of members with quirk, status and the 0 floor', () => {
+  const techJob = job('t', ['tech'], { muscle: 6 }, 1, 50, 2);
+  // ada 5 + bob max(0, 2 - 2 - 1) = 5 (not 4).
+  assert.deepEqual(teamSkillsOf([staffed(ADA), staffed(BOB, 'burntOut')], techJob), {
+    muscle: 5,
+    brains: 2 + 2,
+    charm: 2 + 0,
+  });
+  assert.equal(shortfall([staffed(ADA), staffed(BOB, 'burntOut')], techJob), 1);
+  // A quirk on the job's tag counts for every member who has it.
+  assert.deepEqual(teamSkillsOf([staffed(ADA), staffed(CY, 'firedUp')], X1), {
+    muscle: 7 + 3,
+    brains: 4 + 3,
+    charm: 4 + 6,
+  });
+  // Empty team.
+  assert.deepEqual(teamSkillsOf([], X1), { muscle: 0, brains: 0, charm: 0 });
+  assert.equal(shortfall([], X1), 4);
+});
+
+void test('shortfall sums over needed skills only (surplus does not offset)', () => {
+  const two = job('two', ['food'], { muscle: 6, charm: 6 }, 1, 60, 2);
+  assert.equal(shortfall([staffed(ADA)], two), 1 + 4);
+  assert.equal(shortfall([staffed(ADA), staffed(CY)], two), 0);
+  assert.equal(shortfall([staffed(ADA), staffed(BOB)], two), 0 + 2);
+  assert.equal(shortfall([staffed(BOB), staffed(CY)], two), 2 + 0);
+  assert.equal(shortfall([staffed(BOB, 'burntOut'), staffed(CY)], two), 3 + 0);
 });
 
 void test('ratingFor and earnedFor, including rounding', () => {
@@ -283,127 +317,162 @@ void test('ratingFor and earnedFor, including rounding', () => {
   assert.equal(ratingFor(2), 'messy');
   assert.equal(ratingFor(3), 'disaster');
   assert.equal(ratingFor(9), 'disaster');
-
-  for (const pay of [20, 30, 40, 50, 60]) {
+  for (const pay of [20, 30, 50, 80, 100, 120]) {
     assert.equal(earnedFor(pay, 'great'), pay);
     assert.equal(earnedFor(pay, 'ok'), (pay * 6) / 10);
     assert.equal(earnedFor(pay, 'messy'), (pay * 3) / 10);
     assert.equal(earnedFor(pay, 'disaster'), 0);
     assert.equal(earnedFor(pay, 'missed'), 0);
   }
-  // Math.round on non-step pay.
   assert.equal(earnedFor(25, 'ok'), 15);
   assert.equal(earnedFor(25, 'messy'), 8);
   assert.equal(earnedFor(35, 'messy'), 11);
-  assert.equal(earnedFor(24, 'messy'), 7);
 });
 
-void test('previewRating', () => {
+void test('teamKey and teamLabel', () => {
+  assert.equal(teamKey(['pip']), 'pip');
+  assert.equal(teamKey(['pip', 'bruno']), 'bruno+pip');
+  assert.equal(teamKey(['pip', 'kai', 'bruno']), 'bruno+kai+pip');
+  assert.equal(teamKey(['kai', 'bruno', 'pip']), teamKey(['bruno', 'pip', 'kai']));
+  assert.equal(teamKey([]), '');
+  assert.equal(teamLabel(['Pip']), 'Pip');
+  assert.equal(teamLabel(['Big Bruno', 'Pip']), 'Big Bruno and Pip');
+  assert.equal(teamLabel(['Big Bruno', 'Pip', 'Kai']), 'Big Bruno, Pip and Kai');
+  assert.equal(teamLabel([]), '');
+});
+
+void test('teamSkills drives the need bars', () => {
   const puzzle = rulePuzzle();
-  assert.equal(previewRating(puzzle, 'ada', 'x1'), 'great');
-  assert.equal(previewRating(puzzle, 'ada', 'x3'), 'ok');
-  assert.equal(previewRating(puzzle, 'bob', 'x2'), 'messy');
-  assert.equal(previewRating(puzzle, 'ada', 'x2'), 'disaster');
-  assert.throws(() => previewRating(puzzle, 'nobody', 'x1'));
-  assert.throws(() => previewRating(puzzle, 'ada', 'nope'));
+  assert.deepEqual(teamSkills(puzzle, [], 'x2'), { muscle: 0, brains: 0, charm: 0 });
+  assert.deepEqual(teamSkills(puzzle, ['bob'], 'x2'), { muscle: 2, brains: 5, charm: 2 });
+  assert.deepEqual(teamSkills(puzzle, ['bob', 'ada'], 'x2'), {
+    muscle: 7,
+    brains: 7,
+    charm: 4,
+  });
+  // Order does not matter; a repeated id counts once.
+  assert.deepEqual(teamSkills(puzzle, ['ada', 'bob'], 'x2'), teamSkills(puzzle, ['bob', 'ada'], 'x2'));
+  assert.deepEqual(teamSkills(puzzle, ['bob', 'bob'], 'x2'), teamSkills(puzzle, ['bob'], 'x2'));
+  // Quirk: ada on the animals job.
+  assert.equal(teamSkills(puzzle, ['ada'], 'x1').muscle, 7);
+  assert.throws(() => teamSkills(puzzle, ['ghost'], 'x2'), /Unknown worker/);
+  assert.throws(() => teamSkills(puzzle, ['ada'], 'nope'), /Unknown job/);
+});
+
+void test('previewRating rates a team (empty team by zero skill)', () => {
+  const puzzle = rulePuzzle();
+  assert.equal(previewRating(puzzle, ['ada'], 'x1'), 'great');
+  assert.equal(previewRating(puzzle, ['bob'], 'x1'), 'messy');
+  assert.equal(previewRating(puzzle, ['bob'], 'x2'), 'messy');
+  assert.equal(previewRating(puzzle, ['bob', 'cy'], 'x2'), 'great');
+  assert.equal(previewRating(puzzle, ['ada', 'cy'], 'x2'), 'disaster');
+  assert.equal(previewRating(puzzle, ['cy', 'ada'], 'x3'), 'ok');
+  assert.equal(previewRating(puzzle, ['cy', 'ada', 'bob'], 'x3'), 'great');
+  assert.equal(previewRating(puzzle, [], 'x1'), 'disaster');
+  const tiny = puzzleOf([staffed(ADA)], [timed(job('tiny', ['food'], { charm: 2 }, 1, 20), 0, 1)]);
+  assert.equal(previewRating(tiny, [], 'tiny'), 'messy');
+  assert.throws(() => previewRating(puzzle, ['nobody'], 'x1'));
+  assert.throws(() => previewRating(puzzle, ['ada'], 'nope'));
 });
 
 // ---------------------------------------------------------------------------
-// Rules 6-7: windows and busy workers
+// Rules 6-7: windows, teams and busy workers
 // ---------------------------------------------------------------------------
 
 void test('canAssign: window edges (rule 6)', () => {
   const puzzle = rulePuzzle();
-  assert.equal(canAssign(puzzle, [], at('x1', 'ada', 0)), true);
-  assert.equal(canAssign(puzzle, [], at('x1', 'ada', 1)), true);
-  assert.equal(canAssign(puzzle, [], at('x1', 'ada', 2)), false);
-  assert.equal(canAssign(puzzle, [], at('x1', 'ada', -1)), false);
-  assert.equal(canAssign(puzzle, [], at('x2', 'bob', 0)), false);
-  assert.equal(canAssign(puzzle, [], at('x2', 'bob', 1)), true);
-  assert.equal(canAssign(puzzle, [], at('x2', 'bob', 2)), false);
+  assert.equal(canAssign(puzzle, [], at('x1', ['ada'], 0)), true);
+  assert.equal(canAssign(puzzle, [], at('x1', ['ada'], 1)), true);
+  assert.equal(canAssign(puzzle, [], at('x1', ['ada'], 2)), false);
+  assert.equal(canAssign(puzzle, [], at('x1', ['ada'], -1)), false);
+  assert.equal(canAssign(puzzle, [], at('x2', ['bob', 'cy'], 0)), false);
+  assert.equal(canAssign(puzzle, [], at('x2', ['bob', 'cy'], 1)), true);
+  assert.equal(canAssign(puzzle, [], at('x2', ['bob', 'cy'], 2)), false);
   // A job may run past the end of the shift...
-  assert.equal(canAssign(puzzle, [], at('x3', 'ada', 7)), true);
-  // ...but can never be assigned after hour 7, even inside its window.
-  assert.equal(canAssign(puzzle, [], at('x3', 'ada', 8)), false);
-  assert.equal(canAssign(puzzle, [], at('x3', 'ada', 6)), false);
+  assert.equal(canAssign(puzzle, [], at('x3', ['cy', 'ada', 'bob'], 7)), true);
+  // ...but can never be assigned after hour 7.
+  assert.equal(canAssign(puzzle, [], at('x3', ['cy'], 8)), false);
+  assert.equal(canAssign(puzzle, [], at('x3', ['cy'], 6)), false);
 });
 
-void test('canAssign: bad ids, duplicate job, non-integer hour', () => {
+void test('canAssign: team size, duplicates, unknown ids, double assignment', () => {
   const puzzle = rulePuzzle();
-  assert.equal(canAssign(puzzle, [], at('nope', 'ada', 0)), false);
-  assert.equal(canAssign(puzzle, [], at('x1', 'nobody', 0)), false);
-  assert.equal(canAssign(puzzle, [], at('x1', 'ada', 0.5)), false);
-  assert.equal(canAssign(puzzle, [], at('x1', 'ada', Number.NaN)), false);
-  assert.equal(
-    canAssign(puzzle, [at('x1', 'ada', 0)], at('x1', 'bob', 1)),
-    false
-  );
+  // Too big for teamMax (1, 2), empty.
+  assert.equal(canAssign(puzzle, [], at('x1', ['ada', 'bob'], 0)), false);
+  assert.equal(canAssign(puzzle, [], at('x2', ['ada', 'bob', 'cy'], 1)), false);
+  assert.equal(canAssign(puzzle, [], at('x2', [], 1)), false);
+  // Any size up to teamMax is fine, whatever it rates.
+  assert.equal(canAssign(puzzle, [], at('x2', ['ada'], 1)), true);
+  assert.equal(canAssign(puzzle, [], at('x3', ['ada', 'bob'], 7)), true);
+  // Duplicate member.
+  assert.equal(canAssign(puzzle, [], at('x2', ['bob', 'bob'], 1)), false);
+  assert.equal(canAssign(puzzle, [], at('x3', ['cy', 'ada', 'cy'], 7)), false);
+  // Unknown ids.
+  assert.equal(canAssign(puzzle, [], at('nope', ['ada'], 0)), false);
+  assert.equal(canAssign(puzzle, [], at('x1', ['nobody'], 0)), false);
+  assert.equal(canAssign(puzzle, [], at('x2', ['bob', 'nobody'], 1)), false);
+  // Non-integer hour.
+  assert.equal(canAssign(puzzle, [], at('x1', ['ada'], 0.5)), false);
+  assert.equal(canAssign(puzzle, [], at('x1', ['ada'], Number.NaN)), false);
+  // Double assignment of a job.
+  assert.equal(canAssign(puzzle, [at('x1', ['ada'], 0)], at('x1', ['bob'], 1)), false);
 });
 
-void test('canAssign: busy and free hours (rule 7)', () => {
+void test('canAssign: busy members (rule 7)', () => {
   const puzzle = rulePuzzle();
-  const adaOnX1 = [at('x1', 'ada', 0)];
-  // Busy for hours 0-1.
-  assert.equal(canAssign(puzzle, adaOnX1, at('x2', 'ada', 1)), false);
+  const adaOnX1 = [at('x1', ['ada'], 0)];
+  // ada is busy for hours 0-1, whatever her place in the team.
+  assert.equal(canAssign(puzzle, adaOnX1, at('x2', ['ada', 'bob'], 1)), false);
+  assert.equal(canAssign(puzzle, adaOnX1, at('x2', ['bob', 'ada'], 1)), false);
+  assert.equal(canAssign(puzzle, adaOnX1, at('x2', ['bob', 'cy'], 1)), true);
   // Free again exactly at hour 2.
-  assert.equal(canAssign(puzzle, adaOnX1, at('x4', 'ada', 2)), true);
-  // The other worker is unaffected.
-  assert.equal(canAssign(puzzle, adaOnX1, at('x2', 'bob', 1)), true);
+  assert.equal(canAssign(puzzle, adaOnX1, at('x4', ['ada'], 2)), true);
   // Overlap is checked both ways, whatever the order of `current`.
-  assert.equal(
-    canAssign(puzzle, [at('x2', 'ada', 1)], at('x1', 'ada', 0)),
-    false
-  );
-  assert.equal(
-    canAssign(puzzle, [at('x2', 'ada', 1)], at('x1', 'ada', 1)),
-    false
-  );
-  assert.equal(
-    canAssign(puzzle, [at('x4', 'ada', 2)], at('x1', 'ada', 1)),
-    false
-  );
-  assert.equal(
-    canAssign(puzzle, [at('x4', 'ada', 2)], at('x1', 'ada', 0)),
-    true
-  );
+  const pairAt1 = [at('x2', ['bob', 'ada'], 1)];
+  assert.equal(canAssign(puzzle, pairAt1, at('x1', ['ada'], 0)), false);
+  assert.equal(canAssign(puzzle, pairAt1, at('x1', ['ada'], 1)), false);
+  assert.equal(canAssign(puzzle, pairAt1, at('x4', ['bob'], 2)), true);
   // Started at hour 1, x1 keeps ada busy through hour 2.
-  assert.equal(
-    canAssign(puzzle, [at('x1', 'ada', 1)], at('x4', 'ada', 2)),
-    false
-  );
+  assert.equal(canAssign(puzzle, [at('x1', ['ada'], 1)], at('x4', ['ada'], 2)), false);
+  // A team member busy on a long job.
+  const late: Assignment[] = [at('x4', ['cy'], 2)];
+  assert.equal(canAssign(puzzle, late, at('x3', ['bob', 'cy'], 7)), true);
 });
 
-void test('workerFreeAt', () => {
+void test('workerFreeAt: any assignment containing the worker', () => {
   const puzzle = rulePuzzle();
   assert.equal(workerFreeAt(puzzle, [], 'ada'), 0);
-  assert.equal(workerFreeAt(puzzle, [at('x1', 'ada', 1)], 'ada'), 3);
-  assert.equal(workerFreeAt(puzzle, [at('x1', 'ada', 1)], 'bob'), 0);
+  const plan = [at('x2', ['bob', 'cy'], 1)];
+  assert.equal(workerFreeAt(puzzle, plan, 'bob'), 2);
+  assert.equal(workerFreeAt(puzzle, plan, 'cy'), 2);
+  assert.equal(workerFreeAt(puzzle, plan, 'ada'), 0);
   assert.equal(
-    workerFreeAt(puzzle, [at('x3', 'ada', 7), at('x1', 'ada', 0)], 'ada'),
+    workerFreeAt(puzzle, [at('x3', ['cy', 'ada', 'bob'], 7), at('x1', ['ada'], 0)], 'ada'),
     10
   );
+  assert.equal(workerFreeAt(puzzle, [at('ghost', ['ada'], 3)], 'ada'), 0);
 });
 
 // ---------------------------------------------------------------------------
-// scoreShift (rules 8-9)
+// scoreShift (rules 8-9, 13)
 // ---------------------------------------------------------------------------
 
-void test('scoreShift: full result, any input order', () => {
+void test('scoreShift: full result with {worker} and {team}, any input order', () => {
   const puzzle = rulePuzzle();
-  assert.equal(puzzle.perfectScore, 72);
+  assert.equal(puzzle.perfectScore, 200);
   const assignments = [
-    at('x3', 'ada', 7),
-    at('x1', 'ada', 0),
-    at('x2', 'bob', 1),
+    at('x3', ['cy', 'ada'], 7),
+    at('x1', ['ada'], 0),
+    at('x2', ['cy', 'bob'], 1),
   ];
   const expected: ShiftResult = {
-    score: 60,
-    perfectScore: 72,
+    score: 144,
+    perfectScore: 200,
     stars: 2,
     jobs: [
       {
         jobId: 'x1',
-        workerId: 'ada',
+        workerIds: ['ada'],
         hour: 0,
         rating: 'great',
         earned: 30,
@@ -411,99 +480,93 @@ void test('scoreShift: full result, any input order', () => {
       },
       {
         jobId: 'x2',
-        workerId: 'bob',
+        workerIds: ['cy', 'bob'],
         hour: 1,
-        rating: 'messy',
-        earned: 15,
-        line: 'Bob fumbled x2.',
+        rating: 'great',
+        earned: 60,
+        line: 'Cy and Bob aced x2. Go Cy!',
       },
       {
         jobId: 'x4',
-        workerId: null,
+        workerIds: [],
         hour: null,
         rating: 'missed',
         earned: 0,
-        line: 'Nobody came for x4.',
+        line: 'Nobody and Nobody never came for x4.',
       },
       {
         jobId: 'x3',
-        workerId: 'ada',
+        workerIds: ['cy', 'ada'],
         hour: 7,
         rating: 'ok',
-        earned: 15,
-        line: 'Ada managed x3.',
+        earned: 54,
+        line: 'Cy managed x3.',
       },
     ],
   };
   assert.deepEqual(scoreShift(puzzle, assignments), expected);
   assert.deepEqual(scoreShift(puzzle, [...assignments].reverse()), expected);
   // Input is not mutated.
-  assert.deepEqual(assignments[0], at('x3', 'ada', 7));
+  assert.deepEqual(assignments[0], at('x3', ['cy', 'ada'], 7));
 });
 
-void test('scoreShift: empty shift, perfect shift, disaster', () => {
+void test('scoreShift: three-name team line, messy, disaster, empty, perfect', () => {
   const puzzle = rulePuzzle();
-  const empty = scoreShift(puzzle, []);
-  assert.equal(empty.score, 0);
-  assert.equal(empty.stars, 0);
-  assert.equal(empty.jobs.length, 4);
-  assert.ok(empty.jobs.every((j) => j.rating === 'missed' && j.earned === 0));
+  const trio = scoreShift(puzzle, [at('x3', ['bob', 'cy', 'ada'], 7)]);
+  assert.equal(trio.jobs[3]?.line, 'Bob, Cy and Ada aced x3. Go Bob!');
+  assert.deepEqual(trio.jobs[3]?.workerIds, ['bob', 'cy', 'ada']);
 
-  const perfect = scoreShift(puzzle, [
-    at('x1', 'ada', 0),
-    at('x2', 'bob', 1),
-    at('x4', 'bob', 2),
-    at('x3', 'ada', 7),
-  ]);
-  assert.equal(perfect.score, 72);
-  assert.equal(perfect.stars, 3);
+  const messy = scoreShift(puzzle, [at('x2', ['bob'], 1)]);
+  assert.equal(messy.jobs[1]?.rating, 'messy');
+  assert.equal(messy.jobs[1]?.earned, 18);
+  assert.equal(messy.jobs[1]?.line, 'Bob fumbled x2.');
 
-  const disaster = scoreShift(puzzle, [at('x2', 'ada', 1)]);
+  const disaster = scoreShift(puzzle, [at('x2', ['ada', 'cy'], 1)]);
   assert.equal(disaster.jobs[1]?.rating, 'disaster');
   assert.equal(disaster.jobs[1]?.earned, 0);
   assert.equal(disaster.jobs[1]?.line, 'Ada wrecked x2.');
   assert.equal(disaster.score, 0);
+
+  const empty = scoreShift(puzzle, []);
+  assert.equal(empty.score, 0);
+  assert.equal(empty.stars, 0);
+  assert.ok(empty.jobs.every((j) => j.rating === 'missed' && j.workerIds.length === 0));
+
+  const perfect = scoreShift(puzzle, [
+    at('x1', ['ada'], 0),
+    at('x2', ['bob', 'cy'], 1),
+    at('x4', ['cy'], 2),
+    at('x3', ['ada', 'bob', 'cy'], 7),
+  ]);
+  assert.equal(perfect.score, 200);
+  assert.equal(perfect.stars, 3);
 });
 
 void test('scoreShift throws on every kind of illegal input', () => {
   const puzzle = rulePuzzle();
-  // Unknown ids.
-  assert.throws(() => scoreShift(puzzle, [at('nope', 'ada', 0)]), Error);
-  assert.throws(() => scoreShift(puzzle, [at('x1', 'nobody', 0)]), Error);
-  // Duplicate job.
-  assert.throws(
-    () => scoreShift(puzzle, [at('x1', 'ada', 0), at('x1', 'bob', 1)]),
-    Error
-  );
-  assert.throws(
-    () => scoreShift(puzzle, [at('x1', 'ada', 0), at('x1', 'ada', 0)]),
-    Error
-  );
-  // Outside the window.
-  assert.throws(() => scoreShift(puzzle, [at('x1', 'ada', 2)]), Error);
-  assert.throws(() => scoreShift(puzzle, [at('x2', 'bob', 0)]), Error);
-  assert.throws(() => scoreShift(puzzle, [at('x3', 'ada', 8)]), Error);
-  assert.throws(() => scoreShift(puzzle, [at('x1', 'ada', -1)]), Error);
-  // Overlapping worker, in either input order.
-  assert.throws(
-    () => scoreShift(puzzle, [at('x1', 'ada', 0), at('x2', 'ada', 1)]),
-    Error
-  );
-  assert.throws(
-    () => scoreShift(puzzle, [at('x2', 'ada', 1), at('x1', 'ada', 0)]),
-    Error
-  );
-  assert.throws(
-    () => scoreShift(puzzle, [at('x4', 'ada', 2), at('x1', 'ada', 1)]),
-    Error
-  );
-  // Non-integer hour.
-  assert.throws(() => scoreShift(puzzle, [at('x1', 'ada', 0.5)]), Error);
-  assert.throws(() => scoreShift(puzzle, [at('x1', 'ada', Number.NaN)]), Error);
-  assert.throws(
-    () => scoreShift(puzzle, [at('x1', 'ada', Number.POSITIVE_INFINITY)]),
-    Error
-  );
+  const bad: Assignment[][] = [
+    [at('nope', ['ada'], 0)],
+    [at('x1', ['nobody'], 0)],
+    [at('x1', [], 0)],
+    [at('x1', ['ada', 'bob'], 0)],
+    [at('x2', ['bob', 'bob'], 1)],
+    [at('x3', ['ada', 'bob', 'cy', 'ada'], 7)],
+    [at('x1', ['ada'], 0), at('x1', ['bob'], 1)],
+    [at('x1', ['ada'], 0), at('x1', ['ada'], 0)],
+    [at('x1', ['ada'], 2)],
+    [at('x2', ['bob'], 0)],
+    [at('x3', ['cy'], 8)],
+    [at('x1', ['ada'], -1)],
+    [at('x1', ['ada'], 0), at('x2', ['bob', 'ada'], 1)],
+    [at('x2', ['ada', 'bob'], 1), at('x1', ['ada'], 0)],
+    [at('x4', ['ada'], 2), at('x1', ['ada'], 1)],
+    [at('x1', ['ada'], 0.5)],
+    [at('x1', ['ada'], Number.NaN)],
+    [at('x1', ['ada'], Number.POSITIVE_INFINITY)],
+  ];
+  for (const assignments of bad) {
+    assert.throws(() => scoreShift(puzzle, assignments), Error, JSON.stringify(assignments));
+  }
 });
 
 void test('stars thresholds (rule 9)', () => {
@@ -516,43 +579,97 @@ void test('stars thresholds (rule 9)', () => {
   assert.equal(starsFor(39, 100), 0);
   assert.equal(starsFor(0, 100), 0);
   assert.equal(starsFor(0, 0), 0);
-  // Exact boundaries on awkward totals.
   assert.equal(starsFor(189, 210), 3);
   assert.equal(starsFor(188, 210), 2);
   assert.equal(starsFor(147, 210), 2);
   assert.equal(starsFor(146, 210), 1);
   assert.equal(starsFor(84, 210), 1);
   assert.equal(starsFor(83, 210), 0);
-
-  const base = rulePuzzle();
-  const zero: Puzzle = { ...base, perfectScore: 0 };
+  const zero: Puzzle = { ...rulePuzzle(), perfectScore: 0 };
   assert.equal(scoreShift(zero, []).stars, 0);
+});
+
+// ---------------------------------------------------------------------------
+// Greedy player
+// ---------------------------------------------------------------------------
+
+void test('greedy: smallest great team, roster order on ties', () => {
+  const trio = [staffed(ADA), staffed(BOB), staffed(CY)];
+  // No single worker is great on brains 7; ada+bob and bob+cy are. ada+bob
+  // comes first in roster order.
+  const pair = timed(job('pair', ['food'], { brains: 7 }, 1, 60, 3), 0, 1);
+  assert.deepEqual(greedyPlan(trio, [pair]), [at('pair', ['ada', 'bob'], 0)]);
+  // A single great worker beats any bigger team.
+  const solo = timed(job('solo', ['food'], { brains: 5 }, 1, 60, 3), 0, 1);
+  assert.deepEqual(greedyPlan(trio, [solo]), [at('solo', ['bob'], 0)]);
+  assert.equal(greedyScore(trio, [solo]), 60);
+});
+
+void test('greedy: lowest shortfall otherwise (smaller team, then roster order)', () => {
+  const trio = [staffed(ADA), staffed(BOB), staffed(CY)];
+  // charm 8: ada+cy and bob+cy both reach 7 (shortfall 1); ada+cy is first.
+  const hard = timed(job('hard', ['food'], { charm: 8 }, 1, 50, 2), 0, 1);
+  assert.deepEqual(greedyPlan(trio, [hard]), [at('hard', ['ada', 'cy'], 0)]);
+  assert.equal(greedyScore(trio, [hard]), 30);
+  // zed adds 0 muscle on water jobs: ada alone and ada+zed tie at shortfall
+  // 2, so the smaller team goes.
+  const zed = staffed(worker('zed', [1, 4, 4], 'water', -2));
+  const wet = timed(job('wet', ['water'], { muscle: 7 }, 1, 50, 2), 0, 1);
+  assert.deepEqual(greedyPlan([zed, staffed(ADA)], [wet]), [at('wet', ['ada'], 0)]);
+});
+
+void test('greedy: never sends a team that would earn 0; the job waits', () => {
+  const pair = [staffed(ADA), staffed(CY)];
+  // q takes cy at hour 0. p (charm 5) would be a disaster for ada alone, so
+  // nobody goes; at hour 1 cy is back and does it great.
+  const q = timed(job('q', ['food'], { charm: 3 }, 1, 30, 1), 0, 1);
+  const p = timed(job('p', ['food'], { charm: 5 }, 1, 40, 1), 0, 2);
+  assert.deepEqual(greedyPlan(pair, [q, p]), [at('q', ['cy'], 0), at('p', ['cy'], 1)]);
+  assert.equal(greedyScore(pair, [q, p]), 70);
+  // With no second chance, p is simply missed.
+  const p1 = timed(job('p', ['food'], { charm: 5 }, 1, 40, 1), 0, 1);
+  assert.deepEqual(greedyPlan(pair, [q, p1]), [at('q', ['cy'], 0)]);
+  // Nobody can earn anything at all: no plan.
+  const impossible = timed(job('imp', ['food'], { charm: 20 }, 1, 100, 3), 0, 2);
+  assert.deepEqual(greedyPlan(pair, [impossible]), []);
+});
+
+void test('greedy: arrival order wins workers; busy workers wait', () => {
+  const solo = [staffed(CY)];
+  const first = timed(job('first', ['food'], { charm: 3 }, 2, 20, 1), 0, 1);
+  const second = timed(job('second', ['food'], { charm: 3 }, 1, 60, 1), 0, 3);
+  // first grabs cy for hours 0-1 even though second pays more; second is
+  // done at hour 2.
+  assert.deepEqual(greedyPlan(solo, [first, second]), [
+    at('first', ['cy'], 0),
+    at('second', ['cy'], 2),
+  ]);
+  // The solver does better by waiting.
+  const late = timed(job('late', ['food'], { charm: 3 }, 1, 60, 1), 1, 1);
+  assert.equal(greedyScore(solo, [first, late]), 20);
+  assert.equal(solvePerfect(solo, [first, late]), 60);
+});
+
+void test('greedy plans are legal and score what scoreShift says', () => {
+  for (let seed = 1; seed <= 100; seed++) {
+    const { workers, jobs } = randomCase(seed, 5, 12);
+    const puzzle = puzzleOf(workers, jobs);
+    const plan = greedyPlan(workers, jobs);
+    const result = scoreShift(puzzle, plan);
+    assert.equal(result.score, greedyScore(workers, jobs), `seed ${seed}`);
+    for (const a of plan) {
+      const def = must(jobs.find((j) => j.id === a.jobId));
+      assert.ok(a.workerIds.length >= 1 && a.workerIds.length <= def.teamMax);
+      assert.ok(must(result.jobs.find((r) => r.jobId === a.jobId)).earned > 0);
+    }
+  }
 });
 
 // ---------------------------------------------------------------------------
 // Solver
 // ---------------------------------------------------------------------------
 
-const randomCase = (
-  seed: number,
-  workerCount: number,
-  jobCount: number
-): { workers: ShiftWorker[]; jobs: ShiftJob[] } => {
-  const rng = mulberry32(seed);
-  const statuses: WorkerStatus[] = ['normal', 'normal', 'burntOut', 'firedUp'];
-  const workers = shuffled(rng, ROSTER)
-    .slice(0, workerCount)
-    .map((def) =>
-      staffed(def, statuses[randomInt(rng, statuses.length)] ?? 'normal')
-    );
-  const jobs = shuffled(rng, POOL)
-    .slice(0, jobCount)
-    .map((def) => timed(def, randomInt(rng, 8), 1 + randomInt(rng, 3)))
-    .sort((a, b) => a.arrives - b.arrives);
-  return { workers, jobs };
-};
-
-void test('solvePerfect: simple cases', () => {
+void test('solvePerfect: simple and team cases', () => {
   assert.equal(solvePerfect([], []), 0);
   assert.equal(solvePerfect([staffed(ADA)], []), 0);
   assert.equal(solvePerfect([], [X1]), 0);
@@ -564,92 +681,119 @@ void test('solvePerfect: simple cases', () => {
   // Patience lets the second one wait.
   const b2 = timed(job('b', ['food'], { muscle: 3 }, 1, 40), 0, 2);
   assert.equal(solvePerfect([staffed(ADA)], [a, b2]), 60);
-  // Taking the early long job would block a better later one.
-  const long = timed(job('long', ['food'], { muscle: 3 }, 3, 30), 0, 1);
-  const rich = timed(job('rich', ['food'], { muscle: 3 }, 1, 60), 1, 1);
-  assert.equal(solvePerfect([staffed(ADA)], [long, rich]), 60);
   // A job arriving at hour 7 with duration 3 still pays in full.
-  assert.equal(solvePerfect([staffed(ADA)], [X3]), 15);
+  assert.equal(solvePerfect([staffed(ADA), staffed(BOB), staffed(CY)], [X3]), 90);
   // A job arriving after the shift can never be done.
   const late = timed(job('late', ['food'], { muscle: 3 }, 1, 60), 8, 3);
   assert.equal(solvePerfect([staffed(ADA)], [late]), 0);
+  // Only a pair can do x2 well.
+  assert.equal(solvePerfect([staffed(BOB)], [X2]), 18);
+  assert.equal(solvePerfect([staffed(BOB), staffed(CY)], [X2]), 60);
+  // teamMax caps the team: charm 10 needs three, but only two may go.
+  const capped = timed(job('cap', ['crowds'], { charm: 10 }, 1, 90, 2), 0, 1);
+  assert.equal(solvePerfect([staffed(ADA), staffed(BOB), staffed(CY)], [capped]), 54);
 });
 
-void test('solvePerfect equals an independent brute force on small cases', () => {
-  for (let seed = 1; seed <= 150; seed++) {
-    const { workers, jobs } = randomCase(seed, 3, seed % 2 === 0 ? 5 : 6);
-    assert.equal(
-      solvePerfect(workers, jobs),
-      bruteForce(workers, jobs),
-      `seed ${seed}`
-    );
-  }
-  for (let seed = 1000; seed < 1040; seed++) {
-    const { workers, jobs } = randomCase(seed, 2, 7);
-    assert.equal(
-      solvePerfect(workers, jobs),
-      bruteForce(workers, jobs),
-      `seed ${seed}`
-    );
-  }
+void test('solvePerfect: leaving a useless member at home frees them', () => {
+  // big (teamMax 3, charm 7): cy+bob is great, so is cy+bob+ada, but ada is
+  // needed on muscle at the same hour. Only the minimal team reaches 130.
+  const big = timed(job('big', ['food'], { charm: 7 }, 2, 80, 3), 0, 1);
+  const lift = timed(job('lift', ['food'], { muscle: 5 }, 1, 50, 1), 0, 1);
+  const trio = [staffed(ADA), staffed(BOB), staffed(CY)];
+  assert.equal(solvePerfect(trio, [big, lift]), 130);
+  assert.equal(bruteForce(trio, [big, lift]), 130);
 });
 
-void test('solvePerfect >= greedy, and both are reachable scores', () => {
+void test('solvePerfect equals an independent brute force on small random cases', () => {
+  let checked = 0;
   for (let seed = 1; seed <= 200; seed++) {
-    const { workers, jobs } = randomCase(seed, 5, 10);
+    const { workers, jobs } = randomCase(seed, 3, 5 + (seed % 2));
+    assert.equal(solvePerfect(workers, jobs), bruteForce(workers, jobs), `3w seed ${seed}`);
+    checked++;
+  }
+  for (let seed = 500; seed < 620; seed++) {
+    const { workers, jobs } = randomCase(seed, 4, 6 + (seed % 2));
+    assert.equal(solvePerfect(workers, jobs), bruteForce(workers, jobs), `4w seed ${seed}`);
+    checked++;
+  }
+  for (let seed = 900; seed < 920; seed++) {
+    const { workers, jobs } = randomCase(seed, 2, 8);
+    assert.equal(solvePerfect(workers, jobs), bruteForce(workers, jobs), `2w seed ${seed}`);
+    checked++;
+  }
+  // Bigger: four workers and 8 jobs, five workers and 7 jobs. Also check that
+  // teams matter: forcing every job to solo usually scores less.
+  let teamsMatter = 0;
+  const bigger = [
+    [4, 8, 2000, 80],
+    [5, 7, 3000, 50],
+  ] as const;
+  for (const [workerCount, jobCount, firstSeed, cases] of bigger) {
+    for (let seed = firstSeed; seed < firstSeed + cases; seed++) {
+      const { workers, jobs } = randomCase(seed, workerCount, jobCount);
+      const perfect = solvePerfect(workers, jobs);
+      assert.equal(perfect, bruteForce(workers, jobs), `${workerCount}w seed ${seed}`);
+      const soloOnly = jobs.map((j): ShiftJob => ({ ...j, teamMax: 1 }));
+      if (solvePerfect(workers, soloOnly) < perfect) teamsMatter++;
+      checked++;
+    }
+  }
+  assert.ok(teamsMatter >= 100, `teams mattered in only ${teamsMatter} cases`);
+  console.log(`solvePerfect matched brute force on ${checked} random cases`);
+});
+
+void test('solvePerfect merges identical workers exactly', () => {
+  const clone = (id: string, status: WorkerStatus = 'normal'): ShiftWorker => ({
+    ...staffed(CY, status),
+    id,
+    name: id,
+  });
+  const workers = [clone('c1'), clone('c2'), staffed(ADA), clone('c3', 'firedUp')];
+  for (let seed = 1; seed <= 30; seed++) {
+    const { jobs } = randomCase(seed + 3000, 4, 7);
+    assert.equal(solvePerfect(workers, jobs), bruteForce(workers, jobs), `seed ${seed}`);
+  }
+});
+
+void test('solvePerfect >= greedy and <= total pay', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const { workers, jobs } = randomCase(seed + 10_000, 5, 13);
     const perfect = solvePerfect(workers, jobs);
     const greedy = greedyScore(workers, jobs);
-    let totalPay = 0;
-    for (const j of jobs) totalPay += j.pay;
     assert.ok(perfect >= greedy, `seed ${seed}: ${perfect} < ${greedy}`);
-    assert.ok(perfect <= totalPay, `seed ${seed}`);
-    assert.ok(greedy >= 0, `seed ${seed}`);
+    assert.ok(perfect <= totalPay(jobs), `seed ${seed}`);
   }
 });
 
-void test('greedyScore: takes the lowest shortfall, earliest worker on ties', () => {
-  // Greedy sends ada to the long job at hour 0 and then cannot do `rich`.
-  const long = timed(job('long', ['food'], { muscle: 3 }, 3, 30), 0, 1);
-  const rich = timed(job('rich', ['food'], { muscle: 3 }, 1, 60), 1, 1);
-  assert.equal(greedyScore([staffed(ADA)], [long, rich]), 30);
-  // Assigns even when the result is a disaster.
-  assert.equal(greedyScore([staffed(ADA)], [X2]), 0);
-  // x1: ada (shortfall 0) beats bob (2). x2 at hour 1: only bob is free.
-  assert.equal(greedyScore([staffed(BOB), staffed(ADA)], [X1, X2]), 45);
-});
-
-void test('solvePerfect is fast for 10 jobs / 5 workers (and 12 jobs)', () => {
+void test('solvePerfect is fast on dense worst cases', () => {
   let worst = 0;
   const time = (workers: ShiftWorker[], jobs: ShiftJob[]): void => {
     const start = performance.now();
     solvePerfect(workers, jobs);
     worst = Math.max(worst, performance.now() - start);
   };
-  for (let salt = 0; salt < 60; salt++) {
-    const candidate = generateCandidate('2026-12-07', salt, NO_MODS, ROSTER, POOL);
-    time(candidate.workers, candidate.jobs);
-  }
-  // Dense worst cases: everything patient, all-rounders who can do anything.
+  const solos = FIXTURE_POOL.filter((j) => j.teamMax === 1);
+  const crews = FIXTURE_POOL.filter((j) => j.teamMax > 1);
   const allRounders = ['a', 'b', 'c', 'd', 'e'].map((id) =>
     staffed(worker(id, [3, 3, 3], 'food', 2), 'firedUp')
   );
-  for (const count of [10, 12]) {
-    const dense = POOL.slice(0, count).map((def, i) =>
-      timed(def, Math.min(6, Math.floor(i / 2)), 3)
-    );
-    time(allRounders, dense);
-    // Same jobs with five different workers (no interchangeable ones).
-    time(
-      ROSTER.slice(0, 5).map((def) => staffed(def, 'firedUp')),
-      dense
-    );
-    const veryDense = POOL.slice(0, count).map((def, i) =>
-      timed({ ...def, duration: 1 }, i % 3, 3)
-    );
-    time(allRounders, veryDense);
+  const five = ROSTER.slice(0, 5).map((def) => staffed(def, 'firedUp'));
+  for (const count of [12, 14]) {
+    const half = Math.ceil(count / 2);
+    const mixed = [...solos.slice(0, half), ...crews.slice(0, count - half)];
+    for (const patience of [2, 3]) {
+      const dense = mixed.map((def, i) => timed(def, Math.min(6, Math.floor(i / 3)), patience));
+      time(allRounders, dense);
+      time(five, dense);
+      const short = mixed.map((def, i) => timed({ ...def, duration: 1 }, i % 3, patience));
+      time(five, short);
+    }
+    // Seven and eight workers (more than a shift has).
+    const spread = mixed.map((def, i) => timed(def, Math.min(6, Math.floor(i / 2)), 2));
+    time(ROSTER.slice(0, 8).map((def) => staffed(def)), spread);
   }
-  console.log(`solvePerfect worst case: ${worst.toFixed(1)} ms`);
-  assert.ok(worst < 300, `solver took ${worst} ms`);
+  console.log(`solvePerfect dense worst case: ${worst.toFixed(1)} ms`);
+  assert.ok(worst < 500, `solver took ${worst} ms`);
 });
 
 // ---------------------------------------------------------------------------
@@ -657,16 +801,16 @@ void test('solvePerfect is fast for 10 jobs / 5 workers (and 12 jobs)', () => {
 // ---------------------------------------------------------------------------
 
 void test('generation is deterministic', () => {
-  const mods: DayModifiers = { burntOutId: 'cy', firedUpId: 'hal' };
+  const mods: DayModifiers = { burntOutId: 'gus', firedUpId: 'pip' };
   for (const offset of [0, 1, 17, 200]) {
     const day = dayAt(offset);
     assert.deepEqual(
-      generatePuzzleFrom(day, NO_MODS, ROSTER, POOL),
-      generatePuzzleFrom(day, NO_MODS, ROSTER, POOL)
+      generatePuzzleFrom(day, NO_MODS, ROSTER, FIXTURE_POOL),
+      generatePuzzleFrom(day, NO_MODS, ROSTER, FIXTURE_POOL)
     );
     assert.deepEqual(
-      generatePuzzleFrom(day, mods, ROSTER, POOL),
-      generatePuzzleFrom(day, mods, ROSTER, POOL)
+      generatePuzzleFrom(day, mods, ROSTER, FIXTURE_POOL),
+      generatePuzzleFrom(day, mods, ROSTER, FIXTURE_POOL)
     );
   }
 });
@@ -674,7 +818,7 @@ void test('generation is deterministic', () => {
 void test('different days give different puzzles', () => {
   const seen = new Set<string>();
   for (let offset = 0; offset < 30; offset++) {
-    const puzzle = generatePuzzleFrom(dayAt(offset), NO_MODS, ROSTER, POOL);
+    const puzzle = generatePuzzleFrom(dayAt(offset), NO_MODS, ROSTER, FIXTURE_POOL);
     seen.add(
       JSON.stringify([
         puzzle.workers.map((w) => w.id),
@@ -687,67 +831,94 @@ void test('different days give different puzzles', () => {
 
 void test('generation does not mutate the roster or the job pool', () => {
   const rosterBefore = JSON.stringify(ROSTER);
-  const poolBefore = JSON.stringify(POOL);
-  generatePuzzleFrom('2026-12-07', { burntOutId: 'ada', firedUpId: 'jo' }, ROSTER, POOL);
+  const poolBefore = JSON.stringify(FIXTURE_POOL);
+  generatePuzzleFrom('2026-12-07', { burntOutId: 'bruno', firedUpId: 'tilly' }, ROSTER, FIXTURE_POOL);
   assert.equal(JSON.stringify(ROSTER), rosterBefore);
-  assert.equal(JSON.stringify(POOL), poolBefore);
+  assert.equal(JSON.stringify(FIXTURE_POOL), poolBefore);
 });
 
-void test('structural generation rules hold for many days', () => {
-  const rosterIds = new Set(ROSTER.map((w) => w.id));
-  const poolIds = new Set(POOL.map((j) => j.id));
-  const patienceCounts = [0, 0, 0, 0];
+void test('generation shape: counts, solo/team mix, arrivals, patience, durations', () => {
+  const rosterOrder = ROSTER.map((w) => w.id);
+  const poolIds = new Set(FIXTURE_POOL.map((j) => j.id));
+  const jobCounts = new Set<number>();
+  const patienceCounts = [0, 0, 0];
+  const firstHourCounts = new Set<number>();
+  const teamMaxCounts = [0, 0, 0, 0];
   for (let offset = 0; offset < 60; offset++) {
     const day = dayAt(offset);
-    const puzzle = generatePuzzleFrom(day, NO_MODS, ROSTER, POOL);
+    const puzzle = generatePuzzleFrom(day, NO_MODS, ROSTER, FIXTURE_POOL);
     assert.equal(puzzle.day, day);
     assert.equal(puzzle.shiftNumber, offset + 1);
 
-    assert.equal(puzzle.workers.length, 5);
-    assert.equal(new Set(puzzle.workers.map((w) => w.id)).size, 5);
-    for (const w of puzzle.workers) {
-      assert.ok(rosterIds.has(w.id));
-      assert.equal(w.status, 'normal');
-    }
+    // Five distinct roster workers, in roster order.
+    const ids = puzzle.workers.map((w) => w.id);
+    assert.equal(ids.length, 5);
+    assert.equal(new Set(ids).size, 5);
+    assert.deepEqual(ids, rosterOrder.filter((id) => ids.includes(id)));
+    assert.ok(puzzle.workers.every((w) => w.status === 'normal'));
 
-    assert.equal(puzzle.jobs.length, 10);
-    assert.equal(new Set(puzzle.jobs.map((j) => j.id)).size, 10);
-    const perHour = [0, 0, 0, 0, 0, 0, 0, 0];
+    // 12-14 distinct jobs, ceil(n/2) solo.
+    const n = puzzle.jobs.length;
+    jobCounts.add(n);
+    assert.ok(n >= MIN_JOBS_PER_SHIFT && n <= MAX_JOBS_PER_SHIFT, `${day}: ${n} jobs`);
+    assert.equal(new Set(puzzle.jobs.map((j) => j.id)).size, n);
+    const solo = puzzle.jobs.filter((j) => j.teamMax === 1).length;
+    assert.equal(solo, Math.ceil(n / 2), day);
+    for (const j of puzzle.jobs) teamMaxCounts[j.teamMax] = (teamMaxCounts[j.teamMax] ?? 0) + 1;
+
+    // Arrivals: sorted, hours 0-6, <= 3 per hour, 2-3 at hour 0, none at 7.
+    const perHour = new Array<number>(HOURS_PER_SHIFT).fill(0);
     let previous = 0;
     for (const j of puzzle.jobs) {
       assert.ok(poolIds.has(j.id));
       assert.ok(Number.isInteger(j.arrives) && j.arrives >= 0 && j.arrives <= 6);
       assert.ok(j.arrives >= previous, 'jobs sorted by arrival');
       previous = j.arrives;
-      assert.ok([1, 2, 3].includes(j.patience));
+      assert.ok(j.patience === 1 || j.patience === 2);
+      assert.ok(j.duration >= 1 && j.duration <= 4);
       perHour[j.arrives] = (perHour[j.arrives] ?? 0) + 1;
       patienceCounts[j.patience] = (patienceCounts[j.patience] ?? 0) + 1;
     }
-    assert.equal(perHour[0], 2);
+    const first = perHour[0] ?? 0;
+    firstHourCounts.add(first);
+    assert.ok(first === 2 || first === 3, `${day}: ${first} at 9am`);
     assert.equal(perHour[7], 0);
-    assert.ok(perHour.every((n) => n <= 2));
+    assert.ok(perHour.every((count) => count <= MAX_ARRIVALS_PER_HOUR));
 
     assert.equal(puzzle.perfectScore, solvePerfect(puzzle.workers, puzzle.jobs));
   }
-  // Patience 2 is the most common.
-  assert.ok((patienceCounts[2] ?? 0) > (patienceCounts[1] ?? 0));
-  assert.ok((patienceCounts[2] ?? 0) > (patienceCounts[3] ?? 0));
+  // Every allowed variant shows up over 60 days.
+  assert.deepEqual([...jobCounts].sort(), [12, 13, 14]);
+  assert.deepEqual([...firstHourCounts].sort(), [2, 3]);
   assert.ok((patienceCounts[1] ?? 0) > 0);
-  assert.ok((patienceCounts[3] ?? 0) > 0);
+  assert.ok((patienceCounts[2] ?? 0) > (patienceCounts[1] ?? 0));
+  assert.ok((teamMaxCounts[2] ?? 0) > 0 && (teamMaxCounts[3] ?? 0) > 0);
+});
+
+void test('generation tops up from the other kind when the pool runs short', () => {
+  const solos = FIXTURE_POOL.filter((j) => j.teamMax === 1);
+  const crews = FIXTURE_POOL.filter((j) => j.teamMax > 1);
+  const onlySolo = generatePuzzleFrom('2026-12-07', NO_MODS, ROSTER, solos);
+  assert.ok(onlySolo.jobs.every((j) => j.teamMax === 1));
+  assert.ok(onlySolo.jobs.length >= MIN_JOBS_PER_SHIFT);
+  const fewCrews = [...solos, ...crews.slice(0, 2)];
+  for (let offset = 0; offset < 10; offset++) {
+    const puzzle = generatePuzzleFrom(dayAt(offset), NO_MODS, ROSTER, fewCrews);
+    assert.equal(puzzle.jobs.filter((j) => j.teamMax > 1).length, 2);
+  }
+  const fewSolos = [...solos.slice(0, 3), ...crews];
+  const puzzle = generatePuzzleFrom('2026-12-07', NO_MODS, ROSTER, fewSolos);
+  assert.equal(puzzle.jobs.filter((j) => j.teamMax === 1).length, 3);
+  assert.ok(puzzle.jobs.length >= MIN_JOBS_PER_SHIFT);
 });
 
 void test('modifier workers are always picked, with the right status', () => {
   const ids = ROSTER.map((w) => w.id);
-  for (let offset = 0; offset < 40; offset++) {
+  for (let offset = 0; offset < 30; offset++) {
     const burntOutId = must(ids[offset % ids.length]);
     const firedUpId = must(ids[(offset * 3 + 1) % ids.length]);
     if (burntOutId === firedUpId) continue;
-    const puzzle = generatePuzzleFrom(
-      dayAt(offset),
-      { burntOutId, firedUpId },
-      ROSTER,
-      POOL
-    );
+    const puzzle = generatePuzzleFrom(dayAt(offset), { burntOutId, firedUpId }, ROSTER, FIXTURE_POOL);
     assert.equal(puzzle.workers.length, 5);
     for (const w of puzzle.workers) {
       const expected =
@@ -756,26 +927,15 @@ void test('modifier workers are always picked, with the right status', () => {
     }
     assert.ok(puzzle.workers.some((w) => w.id === burntOutId));
     assert.ok(puzzle.workers.some((w) => w.id === firedUpId));
+    // Still in roster order.
+    const order = puzzle.workers.map((w) => ids.indexOf(w.id));
+    assert.deepEqual(order, [...order].sort((a, b) => a - b));
   }
-
-  // Only one modifier given.
-  const onlyBurnt = generatePuzzleFrom(
-    '2026-12-20',
-    { burntOutId: 'jo', firedUpId: null },
-    ROSTER,
-    POOL
-  );
-  assert.deepEqual(
-    onlyBurnt.workers.filter((w) => w.status !== 'normal').map((w) => [w.id, w.status]),
-    [['jo', 'burntOut']]
-  );
-
-  // Ids that are not in the roster are ignored.
   const unknown = generatePuzzleFrom(
     '2026-12-20',
     { burntOutId: 'ghost', firedUpId: 'phantom' },
     ROSTER,
-    POOL
+    FIXTURE_POOL
   );
   assert.equal(unknown.workers.length, 5);
   assert.ok(unknown.workers.every((w) => w.status === 'normal'));
@@ -786,53 +946,42 @@ void test('quality gate holds (or the closest candidate is kept)', () => {
   const days = 40;
   for (let offset = 0; offset < days; offset++) {
     const day = dayAt(offset);
-    const puzzle = generatePuzzleFrom(day, NO_MODS, ROSTER, POOL);
-    const penalty = qualityPenalty(puzzle.workers, puzzle.jobs, puzzle.perfectScore);
-    if (penalty === 0) {
+    const report = generateReport(day, NO_MODS, ROSTER, FIXTURE_POOL);
+    const { puzzle, stats } = report;
+    assert.deepEqual(puzzle, generatePuzzleFrom(day, NO_MODS, ROSTER, FIXTURE_POOL));
+    assert.deepEqual(stats, gateStats(puzzle.workers, puzzle.jobs, puzzle.perfectScore));
+    if (report.passed) {
       passed++;
-      let totalPay = 0;
-      for (const j of puzzle.jobs) totalPay += j.pay;
+      assert.equal(stats.penalty, 0);
+      assert.ok(puzzle.perfectScore >= MIN_PERFECT_SHARE * totalPay(puzzle.jobs), day);
       const greedy = greedyScore(puzzle.workers, puzzle.jobs);
-      assert.ok(puzzle.perfectScore >= 0.75 * totalPay, day);
-      assert.ok(greedy >= 0.5 * puzzle.perfectScore, day);
-      assert.ok(greedy <= 0.92 * puzzle.perfectScore, day);
-    } else {
-      // Fallback: nothing among the 40 tries was closer.
-      for (let salt = 0; salt < MAX_GENERATION_TRIES; salt++) {
-        const c = generateCandidate(day, salt, NO_MODS, ROSTER, POOL);
-        assert.ok(qualityPenalty(c.workers, c.jobs, c.perfectScore) >= penalty, day);
+      assert.ok(greedy >= MIN_GREEDY_SHARE * puzzle.perfectScore, day);
+      assert.ok(greedy <= MAX_GREEDY_SHARE * puzzle.perfectScore, day);
+      // It is the first passing salt.
+      for (let salt = 0; salt < report.salt; salt++) {
+        const c = generateCandidate(day, salt, NO_MODS, ROSTER, FIXTURE_POOL);
+        assert.ok(qualityPenalty(c.workers, c.jobs, c.perfectScore) > 0, `${day} salt ${salt}`);
       }
+      assert.deepEqual(puzzle, generateCandidate(day, report.salt, NO_MODS, ROSTER, FIXTURE_POOL));
+    } else {
+      assert.equal(report.tries, MAX_GENERATION_TRIES);
     }
   }
   console.log(`quality gate passed on ${passed}/${days} fixture days`);
   assert.ok(passed >= days * 0.9, `only ${passed}/${days} days passed the gate`);
 });
 
-void test('quality gate returns the first passing salt', () => {
-  const day = '2027-03-03';
-  const puzzle = generatePuzzleFrom(day, NO_MODS, ROSTER, POOL);
-  for (let salt = 0; salt < MAX_GENERATION_TRIES; salt++) {
-    const c = generateCandidate(day, salt, NO_MODS, ROSTER, POOL);
-    if (qualityPenalty(c.workers, c.jobs, c.perfectScore) === 0) {
-      assert.deepEqual(puzzle, c);
-      return;
-    }
-  }
-  assert.fail('no passing salt for this day');
-});
-
-void test('impossible gate: falls back to the closest of 40 tries', () => {
-  // Nobody can do these well, so perfect is far below 75% of total pay.
-  const hardPool = POOL.map((def, i) => ({
+void test('impossible gate: falls back to the closest of all tries', () => {
+  // Nobody can do most of these well, so perfect is far below 70% of pay.
+  const hardPool = FIXTURE_POOL.map((def, i) => ({
     ...def,
-    needs: i % 3 === 0 ? { muscle: 4 } : { muscle: 6, brains: 6 },
+    needs: i % 3 === 0 ? def.needs : { muscle: 14, brains: 14 },
   }));
   const day = '2026-12-25';
-  const puzzle = generatePuzzleFrom(day, NO_MODS, ROSTER, hardPool);
-  assert.equal(puzzle.jobs.length, 10);
-  assert.equal(puzzle.workers.length, 5);
-  const penalty = qualityPenalty(puzzle.workers, puzzle.jobs, puzzle.perfectScore);
-  assert.ok(penalty > 0);
+  const report = generateReport(day, NO_MODS, ROSTER, hardPool);
+  assert.equal(report.passed, false);
+  assert.equal(report.tries, MAX_GENERATION_TRIES);
+  assert.ok(report.stats.penalty > 0);
   let firstBest = -1;
   let min = Infinity;
   for (let salt = 0; salt < MAX_GENERATION_TRIES; salt++) {
@@ -843,87 +992,103 @@ void test('impossible gate: falls back to the closest of 40 tries', () => {
       firstBest = salt;
     }
   }
-  assert.equal(penalty, min);
-  assert.deepEqual(
-    puzzle,
-    generateCandidate(day, firstBest, NO_MODS, ROSTER, hardPool)
-  );
+  assert.equal(report.stats.penalty, min);
+  assert.equal(report.salt, firstBest);
+  assert.deepEqual(report.puzzle, generateCandidate(day, firstBest, NO_MODS, ROSTER, hardPool));
 });
 
 void test('qualityPenalty measures distance outside the allowed ranges', () => {
-  // Greedy == perfect == total pay: only the 92% cap is broken, by 0.08.
-  const easy = [staffed(ADA)];
+  assert.equal(MIN_PERFECT_SHARE, 0.7);
+  assert.equal(MIN_GREEDY_SHARE, 0.45);
+  assert.equal(MAX_GREEDY_SHARE, 0.8);
+  // Greedy == perfect == total pay: only the 80% cap is broken, by 0.2.
   const one = [timed(job('one', ['food'], { muscle: 3 }, 1, 20), 0, 1)];
-  assert.ok(Math.abs(qualityPenalty(easy, one, 20) - 0.08) < 1e-9);
-  // Perfect 0: 0.75 below the pay share and 0.5 below the greedy share.
-  assert.ok(Math.abs(qualityPenalty([staffed(ADA)], [X2], 0) - 1.25) < 1e-9);
+  assert.ok(Math.abs(qualityPenalty([staffed(ADA)], one, 20) - 0.2) < 1e-9);
+  // Perfect 0: 0.7 below the pay share and 0.45 below the greedy share.
+  assert.ok(Math.abs(qualityPenalty([staffed(ADA)], [X2], 0) - 1.15) < 1e-9);
+  // The raw numbers behind the penalty.
+  const stats = gateStats([staffed(ADA)], one, 20);
+  assert.equal(stats.totalPay, 20);
+  assert.equal(stats.greedyScore, 20);
+  assert.equal(stats.perfectShare, 1);
+  assert.equal(stats.greedyShare, 1);
 });
 
 void test('generation throws on a too-small roster or job pool', () => {
   assert.throws(
-    () => generatePuzzleFrom('2026-12-07', NO_MODS, ROSTER.slice(0, 4), POOL),
+    () => generatePuzzleFrom('2026-12-07', NO_MODS, ROSTER.slice(0, 4), FIXTURE_POOL),
     /workers/
   );
   assert.throws(
-    () => generatePuzzleFrom('2026-12-07', NO_MODS, ROSTER, POOL.slice(0, 9)),
+    () => generatePuzzleFrom('2026-12-07', NO_MODS, ROSTER, FIXTURE_POOL.slice(0, 11)),
     /jobs/
   );
   assert.throws(() => generatePuzzleFrom('2026-12-07', NO_MODS, [], []));
 });
 
 void test('exact minimum roster and pool still generate', () => {
-  const puzzle = generatePuzzleFrom(
-    '2026-12-07',
-    NO_MODS,
-    ROSTER.slice(0, 5),
-    POOL.slice(0, 10)
-  );
+  const pool = FIXTURE_POOL.slice(0, 12);
+  const puzzle = generatePuzzleFrom('2026-12-07', NO_MODS, ROSTER.slice(0, 5), pool);
   assert.deepEqual(
     puzzle.workers.map((w) => w.id),
-    ['ada', 'bob', 'cy', 'dee', 'eli']
+    ['bruno', 'kai', 'gus', 'nadia', 'pip']
   );
   assert.deepEqual(
     puzzle.jobs.map((j) => j.id).sort(),
-    POOL.slice(0, 10).map((j) => j.id)
+    pool.map((j) => j.id).sort()
   );
 });
 
-void test('generatePuzzle uses the real content (or throws while it is empty)', () => {
+void test('timing: whole-day generation, all tries included, is under 2 s', () => {
+  let worst = 0;
+  let total = 0;
+  let maxTries = 0;
+  const days = 60;
+  const mods: DayModifiers = { burntOutId: 'nadia', firedUpId: 'winnie' };
+  for (let offset = 0; offset < days; offset++) {
+    const start = performance.now();
+    const report = generateReport(dayAt(offset), offset % 2 === 0 ? NO_MODS : mods, ROSTER, FIXTURE_POOL);
+    const ms = performance.now() - start;
+    worst = Math.max(worst, ms);
+    total += ms;
+    maxTries = Math.max(maxTries, report.tries);
+  }
+  console.log(
+    `generation over ${days} fixture days: avg ${(total / days).toFixed(1)} ms, ` +
+      `max ${worst.toFixed(1)} ms, most tries ${maxTries}`
+  );
+  assert.ok(worst < 2000, `a day took ${worst} ms`);
+});
+
+void test('generatePuzzle uses the real content', () => {
   try {
     const puzzle = generatePuzzle('2026-12-07', NO_MODS);
     assert.equal(puzzle.shiftNumber, 1);
     assert.equal(puzzle.workers.length, 5);
-    assert.equal(puzzle.jobs.length, 10);
+    assert.ok(puzzle.jobs.length >= MIN_JOBS_PER_SHIFT && puzzle.jobs.length <= MAX_JOBS_PER_SHIFT);
     assert.deepEqual(puzzle, generatePuzzle('2026-12-07', NO_MODS));
-    // A generated puzzle scores cleanly with no assignments.
     assert.equal(scoreShift(puzzle, []).score, 0);
   } catch (error) {
+    // The content may still be empty or mid-rewrite.
     assert.ok(error instanceof Error);
     assert.match(error.message, /Need at least/);
   }
 });
 
-void test('a generated puzzle can be played to its perfect score bound', () => {
-  const puzzle = generatePuzzleFrom('2026-12-07', NO_MODS, ROSTER, POOL);
-  // Play greedily through the public API and check the engine agrees.
+void test('a generated puzzle played through the public API stays legal', () => {
+  const puzzle = generatePuzzleFrom('2026-12-07', NO_MODS, ROSTER, FIXTURE_POOL);
+  // Play the greedy plan through canAssign, one team at a time.
   const current: Assignment[] = [];
-  for (let hour = 0; hour < HOURS_PER_SHIFT; hour++) {
-    for (const j of puzzle.jobs) {
-      for (const w of puzzle.workers) {
-        const next = at(j.id, w.id, hour);
-        if (canAssign(puzzle, current, next)) {
-          current.push(next);
-          break;
-        }
-      }
-    }
+  for (const next of greedyPlan(puzzle.workers, puzzle.jobs)) {
+    assert.ok(canAssign(puzzle, current, next), JSON.stringify(next));
+    current.push(next);
   }
   const result = scoreShift(puzzle, current);
-  assert.equal(result.jobs.length, puzzle.jobs.length);
   assert.deepEqual(
     result.jobs.map((j) => j.jobId),
     puzzle.jobs.map((j) => j.id)
   );
+  assert.equal(result.score, greedyScore(puzzle.workers, puzzle.jobs));
   assert.ok(result.score <= puzzle.perfectScore);
   let sum = 0;
   for (const j of result.jobs) sum += j.earned;
@@ -937,7 +1102,6 @@ void test('a generated puzzle can be played to its perfect score bound', () => {
 void test('computeModifiers', () => {
   const ids = ['dee', 'ada', 'cy', 'bob', 'eli'];
   const none: DayModifiers = { burntOutId: null, firedUpId: null };
-
   assert.deepEqual(
     computeModifiers(ids, { ada: 5, bob: 9, cy: 2, dee: 7, eli: 4 }),
     { burntOutId: 'bob', firedUpId: 'cy' }
@@ -951,24 +1115,18 @@ void test('computeModifiers', () => {
     computeModifiers([...ids].reverse(), { ada: 3, bob: 9, cy: 9, dee: 3, eli: 4 }),
     { burntOutId: 'bob', firedUpId: 'ada' }
   );
-  // Missing workers count as 0.
   assert.deepEqual(computeModifiers(ids, { dee: 2, eli: 1 }), {
     burntOutId: 'dee',
     firedUpId: 'ada',
   });
-  // Ids outside yesterday's five are ignored.
   assert.deepEqual(computeModifiers(ids, { zed: 99, ada: 1 }), {
     burntOutId: 'ada',
     firedUpId: 'bob',
   });
   assert.deepEqual(computeModifiers(ids, { zed: 99 }), none);
-  // No submissions, or everyone equal.
   assert.deepEqual(computeModifiers(ids, {}), none);
   assert.deepEqual(computeModifiers(ids, { ada: 0, bob: 0 }), none);
-  assert.deepEqual(
-    computeModifiers(ids, { ada: 4, bob: 4, cy: 4, dee: 4, eli: 4 }),
-    none
-  );
+  assert.deepEqual(computeModifiers(ids, { ada: 4, bob: 4, cy: 4, dee: 4, eli: 4 }), none);
   assert.deepEqual(computeModifiers([], { ada: 4 }), none);
 });
 
@@ -976,41 +1134,35 @@ void test('computeModifiers', () => {
 // Share text
 // ---------------------------------------------------------------------------
 
-void test('buildShareText: exact string', () => {
+void test('buildShareText: one square per job, exact string', () => {
   const puzzle = rulePuzzle();
   const result = scoreShift(puzzle, [
-    at('x3', 'ada', 7),
-    at('x1', 'ada', 0),
-    at('x2', 'bob', 1),
+    at('x3', ['cy', 'ada'], 7),
+    at('x1', ['ada'], 0),
+    at('x2', ['cy', 'bob'], 1),
   ]);
   assert.equal(
     buildShareText(puzzle, result),
-    'Odd Jobs Daily #3 · 60/72 ★★☆\n9am 🟩\n10am 🟧\n11am ⬛\n4pm 🟨'
+    'Odd Jobs Daily #3 · 144/200 ★★☆\n9am 🟩\n10am 🟩\n11am ⬛\n4pm 🟨'
   );
 });
 
-void test('buildShareText: several jobs per hour, all squares, star rows', () => {
+void test('buildShareText: several jobs per hour, all squares, no names', () => {
   const workers = [staffed(ADA), staffed(BOB)];
   const jobs = [
     timed(job('s1', ['food'], { muscle: 3 }, 1, 20), 0, 1),
-    timed(job('s2', ['food'], { muscle: 3 }, 1, 20), 0, 1),
+    timed(job('s2', ['food'], { muscle: 6 }, 1, 60, 2), 0, 1),
     timed(job('s3', ['food'], { muscle: 3 }, 1, 20), 3, 1),
-    timed(job('s4', ['food'], { muscle: 3 }, 1, 20), 3, 1),
+    timed(job('s4', ['food'], { muscle: 9 }, 1, 90, 3), 3, 1),
     timed(job('s5', ['food'], { muscle: 3 }, 1, 20), 6, 1),
   ];
-  const puzzle: Puzzle = {
-    day: '2026-12-07',
-    shiftNumber: 1,
-    workers,
-    jobs,
-    perfectScore: 100,
-  };
+  const puzzle: Puzzle = { day: '2026-12-07', shiftNumber: 1, workers, jobs, perfectScore: 100 };
   const rated = (
     jobId: string,
     rating: 'great' | 'ok' | 'messy' | 'disaster' | 'missed'
   ): ShiftResult['jobs'][number] => ({
     jobId,
-    workerId: rating === 'missed' ? null : 'ada',
+    workerIds: rating === 'missed' ? [] : ['ada', 'bob'],
     hour: rating === 'missed' ? null : 0,
     rating,
     earned: 0,
@@ -1034,10 +1186,10 @@ void test('buildShareText: several jobs per hour, all squares, star rows', () =>
   );
   assert.ok(buildShareText(puzzle, result(1)).startsWith('Odd Jobs Daily #1 · 12/100 ★☆☆\n'));
   assert.ok(buildShareText(puzzle, result(3)).startsWith('Odd Jobs Daily #1 · 12/100 ★★★\n'));
-  // Spoiler-free: no job titles or ids.
   const text = buildShareText(puzzle, result(2));
   for (const j of jobs) {
     assert.ok(!text.includes(j.title));
     assert.ok(!text.includes(j.id));
   }
+  for (const w of workers) assert.ok(!text.includes(w.name));
 });

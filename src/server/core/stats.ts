@@ -6,7 +6,7 @@ import type {
   ShiftResult,
 } from '../../shared/types';
 import { toCount } from './guards';
-import { MISSED, pickField, picksKey, statsKey, useKey } from './keys';
+import { parsePickField, pickField, picksKey, statsKey, useKey } from './keys';
 
 /** Usage counts for exactly the given workers (0 when never used). */
 export const loadWorkerUse = async (
@@ -19,6 +19,27 @@ export const loadWorkerUse = async (
   return use;
 };
 
+/**
+ * Rebuilds picks[jobId][teamKey or 'missed'] from every field of the picks
+ * hash. Every puzzle job gets an entry (possibly empty); fields for other job
+ * ids are ignored.
+ */
+const buildPicks = (
+  puzzle: Puzzle,
+  rawPicks: Record<string, string>
+): Record<string, Record<string, number>> => {
+  const picks: Record<string, Record<string, number>> = {};
+  for (const job of puzzle.jobs) picks[job.id] = {};
+  for (const [field, value] of Object.entries(rawPicks)) {
+    const parsed = parsePickField(field);
+    if (!parsed) continue;
+    const forJob = picks[parsed.jobId];
+    const count = toCount(value);
+    if (forJob && count > 0) forJob[parsed.choice] = count;
+  }
+  return picks;
+};
+
 export const getCommunity = async (puzzle: Puzzle): Promise<CommunityStats> => {
   const { day } = puzzle;
   const workerIds = puzzle.workers.map((w) => w.id);
@@ -28,28 +49,22 @@ export const getCommunity = async (puzzle: Puzzle): Promise<CommunityStats> => {
     loadWorkerUse(day, workerIds),
   ]);
 
-  const picks: Record<string, Record<string, number>> = {};
-  for (const job of puzzle.jobs) {
-    const forJob: Record<string, number> = {};
-    for (const choice of [...workerIds, MISSED]) {
-      const count = toCount(rawPicks[pickField(job.id, choice)]);
-      if (count > 0) forJob[choice] = count;
-    }
-    picks[job.id] = forJob;
-  }
-
   const players = toCount(stats.players);
   return {
     day,
     players,
     avgScore: players > 0 ? Math.round(toCount(stats.scoreSum) / players) : 0,
-    picks,
+    picks: buildPicks(puzzle, rawPicks),
     workerUse,
     tomorrow: computeModifiers(workerIds, workerUse),
   };
 };
 
-/** Adds one finished shift to the day's totals. Call once per player. */
+/**
+ * Adds one finished shift to the day's totals. Call once per player.
+ * Each job adds one pick for its team (or 'missed'), and each team member's
+ * use count goes up by one.
+ */
 export const recordPlay = async (
   day: string,
   result: ShiftResult
@@ -60,10 +75,10 @@ export const recordPlay = async (
   ];
   for (const job of result.jobs) {
     writes.push(
-      redis.hIncrBy(picksKey(day), pickField(job.jobId, job.workerId), 1)
+      redis.hIncrBy(picksKey(day), pickField(job.jobId, job.workerIds), 1)
     );
-    if (job.workerId !== null) {
-      writes.push(redis.hIncrBy(useKey(day), job.workerId, 1));
+    for (const workerId of new Set(job.workerIds)) {
+      writes.push(redis.hIncrBy(useKey(day), workerId, 1));
     }
   }
   await Promise.all(writes);
