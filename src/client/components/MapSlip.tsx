@@ -115,12 +115,12 @@ export const MapSlip = ({
       }}
     >
       {state === 'back' && result ? (
-        <span className="flex flex-col items-center gap-[1px]">
+        <span className="flex max-w-full min-w-0 flex-col items-center gap-[1px]">
           <span className="slip-pay text-[13px]!">+{money(result.earned)}</span>
           <RatingStamp rating={result.rating} variant="mini" />
         </span>
       ) : (
-        <span className="flex items-center gap-[3px]">
+        <span className="flex max-w-full min-w-0 items-center gap-[3px]">
           <span className="slip-pay">{money(job.pay)}</span>
           {(state === 'open' || state === 'preview') && (
             <TimeRing left={left} lastCall={lastCall} />

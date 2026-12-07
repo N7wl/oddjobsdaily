@@ -1,6 +1,22 @@
 import type { Skill } from '../../shared/types';
 import { SKILL_LABEL, needList } from '../lib/format';
 
+/**
+ * The "met" tick, drawn rather than typed: U+2713 is not in the bundled
+ * fonts' Latin subset, so as text it would come from whatever font the
+ * device has. Sized in em so it shrinks with the count.
+ */
+const Tick = () => (
+  <svg className="need-tick" viewBox="0 0 12 12" aria-hidden="true">
+    <path
+      d="M2 6.5 5 9.5 10.5 2.5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    />
+  </svg>
+);
+
 type NeedBarProps = { skill: Skill; need: number; have: number };
 
 /**
@@ -24,12 +40,12 @@ const NeedBar = ({ skill, need, have }: NeedBarProps) => {
         <span className="need-fill" style={{ width: `${pct}%` }} />
       </span>
       <span
-        className="need-count w-[46px] shrink-0 text-right"
+        className="need-count w-[52px] shrink-0 text-right"
         data-met={met}
         aria-hidden="true"
       >
         {have}/{need}
-        {met ? ' ✓' : ''}
+        {met && <Tick />}
       </span>
     </div>
   );

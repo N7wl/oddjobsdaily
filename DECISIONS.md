@@ -555,3 +555,98 @@ Branch `report-timing`, merged into `main` with `--no-ff`. Client only. This rep
   freezes the line at 60%, so the screenshots show it.
 - Re-shot: `report-card-360x640`, `report-card-390x844`, `report-card-missed-360x640`,
   `pace-meter-360x640`, `pace-meter-390x844`.
+
+## v8: bundled fonts (2026-12-07)
+
+Branch `fonts`, merged into `main` with `--no-ff`. Client only.
+
+### 1. The fonts
+
+- `@fontsource/roboto-slab`, `@fontsource/courier-prime` and `@fontsource/roboto-condensed`
+  (5.3.1, pinned exactly like the other dependencies). The stacks are now
+  `'Roboto Slab', Georgia, serif` (sign), `'Courier Prime', 'Courier New', monospace` (type)
+  and `'Roboto Condensed', 'Arial Narrow', sans-serif` (label). Each keeps one close system
+  face and its generic family after the bundled one.
+- `src/client/fonts.css` writes its own `@font-face` rules instead of importing the
+  packages' CSS: those list a `.woff` fallback next to each `.woff2`, and Vite would copy both
+  into the build. Every browser the game runs in reads woff2, so only woff2 ships. The rules
+  point at the package files (`@fontsource/.../files/...-latin-...woff2`), Vite copies them
+  into `dist/client` next to `game.js` and serves them from the same root. No request leaves
+  the app; the audit below logged no request to any other host.
+- Latin subset only, and only what the game uses. That list came from the computed font of
+  every text node in every preview scene (splash and loading included), not from reading the
+  CSS: Roboto Slab 400, 700, 900; Courier Prime 400, 400 italic, 700; Roboto Condensed 400,
+  700. All eight load and are used.
+- Roboto Slab has no italic in any weight. The italic map labels get the browser's slanted
+  400, which reads fine at that size.
+- `font-display: swap`: if the files are slow the text shows at once in the fallback face,
+  which is now checked not to clip (§3), and the fitter re-runs when the fonts arrive.
+- The met tick on result need bars (`✓`, U+2713) is outside the Latin subset, so it came from
+  whatever font the device had and pushed "10/6 ✓" past its 46px box. It is now a small
+  inline SVG sized in em, and the count box is 52px.
+- Size: the eight woff2 files add **143,984 bytes (140.6 KiB)** to the build. With the
+  `@font-face` CSS (+1.3 KB) and the fitter (+2 KB of JS) the build without source maps goes
+  from 386,988 to 534,422 bytes. A browser only fetches a face it renders: the splash uses four
+  (about 70 KB).
+
+### 2. Nothing clips: the fitter
+
+- Checking at 360 x 640 with the new metrics found little that clips with the bundled fonts
+  on today's content. But the content can be wider (a $120 slip, "Grandma Doris", "animals
+  -2", "Archive shift"), and the fallback faces, shown while the fonts load, are wider still.
+  Hand-tuning each box per font would not hold, so `src/client/lib/fitText.ts` makes every
+  one-line or line-clamped text in a fixed box shrink to fit.
+- `FIT_SELECTOR` names those boxes: map slip pay and the LAST CALL strip, every rating stamp,
+  worker names, ribbons and quirk tags in the tray and the ticket, the header clock, hour
+  label and EARNED, the pace label, report card money, need counts and the splash sign. A text
+  that fits keeps its CSS size. One that does not shrinks just enough (`fitScale`, rounded
+  down), to no less than 72% (`MIN_FIT`, 8.6px for a 12px label). Below that it gets
+  `data-fit="wrap"`: it may wrap and its box grows. Nothing has an ellipsis or a clip any more:
+  `text-overflow: ellipsis` and `overflow: hidden` came off stamps, ribbons and quirk tags.
+- It runs once per frame, before paint, after any change to text or classes (a
+  MutationObserver that ignores its own style writes), on resize and when web fonts finish
+  loading. Reads and writes are batched, so a pass costs a few layouts. Started from
+  `game.tsx`, `splash.tsx` and the preview.
+- For the fitter to see an overflow, a box must be bounded by its parent. So the slip's pay
+  row, the slip pay, the stamp, report money and the badge state got `min-width: 0` /
+  `max-width: 100%`, and the splash sign `max-width: 100%`. "of $90" on a report card is now
+  `0.667em` (still 16px beside 24px), so the pair shrinks together.
+- Height only counts for text that may wrap (the line-clamped names), with half a line of
+  slack. A one-line box with `line-height: 1` has glyphs poking out of it by design (the
+  splash sign), which is not overflow.
+- Checked with the font files held back over CDP: LAST CALL shrank for the fallback face,
+  then went back to full size when the files arrived.
+- One real wrap fix outside the fitter: on an archive result at 390px "Today's shift" and
+  "Share to comments" were equal halves (`flex-1`) and "Share to comments" ran 4px past its
+  button. They are now `flex-auto`: each starts at its text width and the row wraps when the
+  two do not fit side by side.
+
+### 3. Fallback check
+
+- Preview flags: `&fonts=fallback` sets the three stacks to the bare generic families
+  (`serif`, `monospace, monospace`, `sans-serif`; the doubled monospace stops Chrome from
+  shrinking it to 13px), as on a device where the font files never arrived.
+  `&fonts=wide` uses Georgia, Courier New and Verdana, which are close to Linux's DejaVu
+  metrics, the case that cut LAST CALL to "LAST CA". `&stress` fills a shift with the widest
+  content: the five workers with the longest names and quirk tags, both day ribbons, every
+  job at the top pay and carrying one of the three longest titles. The flags pass through
+  `&frame=`.
+- The audit (a CDP script against the preview, not in the repo) visits every scene at 360 x
+  640 and 390 x 844. It flags text wider than its box, text cut by an `overflow: hidden`
+  ancestor, any ellipsis or line clamp in use, and lists what the fitter shrank or wrapped.
+  Results:
+  - Bundled fonts, normal content: nothing clips and nothing is resized. The look is the
+    design size everywhere.
+  - Bundled fonts, `&stress`: only a $120 slip's pay shrinks (15px to 12.9px).
+  - `&fonts=fallback`, with and without `&stress`: nothing clips. LAST CALL, "back at 11am",
+    quirk tags, ticket ribbons and "Archive shift" shrink to 10-12px.
+  - `&fonts=wide` with `&stress`: nothing clips. "Archive shift" wraps to two lines in the
+    header (the only wrap anywhere), the rest shrink.
+
+### Screens
+
+- All 22 files in `docs/screens/` were re-shot at 2x with the bundled fonts. New:
+  `fonts-fallback-{map,sheet,report,result}-360x640.png`, the same scenes with
+  `&fonts=fallback`. Preview scenes added: `splash`, `loading`, `loaderror`.
+- The untracked sound files in `docs/sound-takes/` and `src/client/assets/` are still left
+  out.
