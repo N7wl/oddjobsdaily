@@ -1,5 +1,5 @@
 type CoachMarkProps = {
-  /** 0: tap a job, 1: tap workers, 2: press Send, 3: press Next hour. */
+  /** 0: read a job, 1: pick workers, 2: press Send, 3: press Next hour. */
   step: number;
   onDismiss: () => void;
 };
@@ -7,10 +7,10 @@ type CoachMarkProps = {
 export const COACH_STEPS = 4;
 
 const TIPS = [
-  'Tap a job',
-  'Tap workers to build a team',
-  'Press Send',
-  'Press Next hour',
+  'Read a job, then tap it',
+  'Tap the workers you think fit',
+  'Press Send team',
+  'Press Next hour. Teams report back when done',
 ];
 
 // Steps 0-2 sit at the foot of the board: 0 points up at the tickets, 1 down

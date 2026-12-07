@@ -392,12 +392,159 @@ void test('no banned content', () => {
   const texts: string[] = [];
   for (const w of WORKERS) texts.push(w.name, w.role, w.bio, w.quirk.text);
   for (const job of JOBS) {
-    texts.push(job.title, job.client, job.blurb, ...RATINGS.map((r) => job.lines[r]));
+    texts.push(job.title, job.client, job.blurb, job.why, ...RATINGS.map((r) => job.lines[r]));
   }
   for (const text of texts) {
     assert.doesNotMatch(text, banned);
     // Plain typeable characters only, so every font and share text renders them.
     assert.match(text, /^[\x20-\x7E]+$/, `non-ASCII character in: ${text}`);
+  }
+});
+
+// ------------------------------------------------------- v3 hidden needs
+// SPEC rule 14: during play a job shows only its title, client and blurb, so
+// title + blurb must carry every need and tag in plain words. The cue lists
+// below are the plain words the content actually uses. A cue must point at
+// one thing only: the negative tests check that no job carries a cue for a
+// skill it does not need or a tag it does not have (no red herrings).
+
+const SKILL_WORDS = /\b(muscle|muscles|muscly|brains?|brainy|charm|charms|charming)\b/i;
+
+const SKILL_CUES: Record<Skill, string[]> = {
+  muscle: [
+    'lift', 'carry', 'carried', 'heavy', 'haul', 'hauls',
+    'push', 'pull', 'dig', 'weighs', 'tow', 'sweaty', 'holds it down',
+  ],
+  brains: [
+    'work out', 'works out', 'work it out', 'fix', 'fault', 'rewire', 'wiring', 'count',
+    'counted', 'sort', 'sums', 'puzzle', 'riddles', 'decode', 'shorthand', 'plan', 'measure',
+    'solve', 'settings', 'reprogram', 'check', 'sources', 'quiz', 'long division', 'rewrite',
+    'score', 'rank', 'survey', 'know everything',
+  ],
+  charm: [
+    'talk', 'chatting', 'calm', 'coax', 'kind words', 'gentle word', 'reason with',
+    'reassuring', 'entertain', 'entertained', 'perform', 'speech', 'smile', 'smiling',
+    'kindly', 'apology', 'apologise', 'patter', 'sell', 'cheerful', 'friendly', 'lovely',
+    'win him round', 'double act', 'persuasive', 'mediate', 'storytime', 'compere',
+  ],
+};
+
+const TAG_CUES: Record<Tag, string[]> = {
+  animals: [
+    'cow', 'cat', 'fish', 'koi', 'parrot', 'hedgehog', 'hedgehogs', 'geese', 'goose',
+    'donkey', 'hamster', 'sheep', 'pig', 'pets',
+  ],
+  water: ['water', 'lake', 'swim', 'river', 'pool', 'sea', 'tide', 'pond', 'diving'],
+  heights: [
+    'roof', 'high', 'climb', 'climbs', 'climbed', 'tower', 'tree', 'oak', 'lighthouse',
+    'floors up',
+  ],
+  kids: [
+    'children', 'child', 'toddlers', 'boy', 'class', 'school', 'homework', 'under-eights',
+    'year-olds',
+  ],
+  tech: [
+    'computer', 'cable', 'electronics', 'printer', 'internet', 'smart', 'electric', 'wiring',
+    'rewire', 'tablet', 'video call', 'robot', 'speakers',
+  ],
+  food: [
+    'pumpkin', 'soup', 'cheeses', 'trifle', 'gingerbread', 'shortbread', 'souffle', 'food',
+    'turnips', 'leek', 'pie', 'recipe', 'cakes', 'tea',
+  ],
+  spooky: [
+    'haunted', 'haunts', 'hauntings', 'ghost', 'ghosts', 'creepy', 'eerie', 'eerily',
+    'skeleton', 'exorcism', 'spooky',
+  ],
+  crowds: ['crowd', 'crowds', 'crowded', 'queue', 'packed', 'public'],
+};
+
+/** Words that say one worker will not be enough. Team jobs need one; solo jobs must not. */
+const CREW_CUES = [
+  'bring a friend', 'it takes two', 'a crew', 'two of you', 'all of you', 'between you',
+  'together', 'one of you', 'double act', 'split up', 'bring a team', 'judging panel',
+];
+
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Whole-word, case-insensitive match of any cue (phrases allow any spacing). */
+const cueRe = (cues: string[]): RegExp =>
+  new RegExp(`\\b(?:${cues.map((c) => escapeRe(c).replace(/ /g, '\\s+')).join('|')})\\b`, 'i');
+
+const scenario = (job: JobDef): string => `${job.title}. ${job.blurb}`;
+
+void test('every job has a unique why line of at most 90 plain characters', () => {
+  const seen = new Set<string>();
+  for (const job of JOBS) {
+    assert.ok(job.why.trim().length > 0, `${job.id}: empty why`);
+    assert.equal(job.why, job.why.trim(), `${job.id}: stray whitespace in why`);
+    assert.ok(job.why.length <= 90, `${job.id}: why is ${job.why.length} chars`);
+    assert.match(job.why, /^[\x20-\x7E]+$/, `${job.id}: non-ASCII why`);
+    assert.ok(!job.why.includes('{') && !job.why.includes('}'), `${job.id}: placeholder in why`);
+    // No skill points: the reveal bars show the numbers.
+    assert.doesNotMatch(job.why, /\d/, `${job.id}: digit in why`);
+    assert.ok(!seen.has(job.why.toLowerCase()), `${job.id}: why repeats another job's`);
+    seen.add(job.why.toLowerCase());
+  }
+});
+
+void test('no title, blurb or why names a skill', () => {
+  for (const job of JOBS) {
+    for (const text of [job.title, job.blurb, job.why]) {
+      assert.doesNotMatch(text, SKILL_WORDS, `${job.id}: names a skill in "${text}"`);
+    }
+  }
+});
+
+void test('no title or blurb contains a digit (needs are hidden)', () => {
+  for (const job of JOBS) {
+    assert.doesNotMatch(job.title, /\d/, `${job.id}: digit in title`);
+    assert.doesNotMatch(job.blurb, /\d/, `${job.id}: digit in blurb`);
+  }
+});
+
+void test('every needed skill is cued in the title or blurb, and no other skill is', () => {
+  for (const job of JOBS) {
+    const text = scenario(job);
+    for (const skill of SKILLS) {
+      const hit = cueRe(SKILL_CUES[skill]).exec(text);
+      if (job.needs[skill] !== undefined) {
+        assert.ok(hit, `${job.id}: needs ${skill} but has no ${skill} cue: "${text}"`);
+      } else {
+        assert.equal(hit, null, `${job.id}: "${hit?.[0] ?? ''}" cues ${skill}, which it does not need`);
+      }
+    }
+  }
+});
+
+void test('every tag is cued in the title or blurb, and no other tag is', () => {
+  for (const job of JOBS) {
+    const text = scenario(job);
+    for (const tag of TAGS) {
+      const hit = cueRe(TAG_CUES[tag]).exec(text);
+      if (job.tags.includes(tag)) {
+        assert.ok(hit, `${job.id}: tagged ${tag} but has no ${tag} cue: "${text}"`);
+      } else {
+        assert.equal(hit, null, `${job.id}: "${hit?.[0] ?? ''}" cues ${tag}, which it is not tagged`);
+      }
+    }
+  }
+});
+
+void test('crew jobs say one person is not enough; solo jobs do not', () => {
+  const crew = cueRe(CREW_CUES);
+  for (const job of JOBS) {
+    const hit = crew.exec(scenario(job));
+    if (job.teamMax > 1) assert.ok(hit, `${job.id}: crew job with no crew cue`);
+    else assert.equal(hit, null, `${job.id}: solo job says "${hit?.[0] ?? ''}"`);
+  }
+});
+
+void test('each cue is used by at least one job (no padding the lists)', () => {
+  const lists = [...Object.values(SKILL_CUES), ...Object.values(TAG_CUES), CREW_CUES];
+  for (const cues of lists) {
+    for (const cue of cues) {
+      assert.ok(JOBS.some((j) => cueRe([cue]).test(scenario(j))), `cue "${cue}" is unused`);
+    }
   }
 });
 

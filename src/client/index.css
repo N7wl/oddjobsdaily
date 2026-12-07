@@ -258,16 +258,18 @@
     white-space: nowrap;
   }
 
-  .tag-chip[data-hit='good'] {
-    background: var(--color-accent);
-    border-color: var(--color-accent);
-    color: #fff;
+  /* a job's tag on the result sheet: a scrap of paper, not a button */
+  .tag-chip.paper-chip {
+    background: var(--color-laminate);
+    box-shadow: 0 1px 1px rgb(42 33 26 / 0.25);
   }
 
-  .tag-chip[data-hit='bad'] {
-    background: var(--color-ink);
-    border-color: var(--color-ink);
-    color: var(--color-paper);
+  /* the job's story: the only clue to what it really takes */
+  .ticket-blurb {
+    display: block;
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--color-ink);
   }
 
   .ticket-rule {
@@ -276,24 +278,55 @@
     padding-top: 4px;
   }
 
-  /* crew size: little ink figures, one per place */
-  .crew-mark {
-    display: inline-flex;
-    align-items: flex-end;
-    gap: 1px;
-    margin-left: auto;
-    color: var(--color-ink);
+  /* section labels pinned to the cork: ink tape, paper letters */
+  .board-heading {
     font-family: var(--font-label);
     font-size: 10px;
-    line-height: 11px;
+    line-height: 12px;
     font-weight: 700;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    white-space: nowrap;
+    padding: 3px 8px;
+    border-radius: 2px;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
   }
 
-  .crew-mark > span {
-    margin-right: 3px;
+  /* a report clipped to the board when a team is back */
+  .report {
+    padding: 7px 8px 8px;
+    border-radius: 3px;
+    color: var(--color-ink);
+    background-color: var(--color-paper);
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0 14px,
+      rgb(42 33 26 / 0.055) 14px 15px
+    );
+    box-shadow:
+      0 2px 3px rgb(42 33 26 / 0.35),
+      0 7px 10px -5px rgb(42 33 26 / 0.5);
+  }
+
+  .report[data-fresh='false'] {
+    background-color: var(--color-paper-dim);
+    box-shadow: 0 1px 2px rgb(42 33 26 / 0.35);
+  }
+
+  /* a team still out: a carbon copy, no verdict yet */
+  .away-slip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 4px 8px;
+    border: 1px dashed var(--color-ink-soft);
+    border-radius: 3px;
+    background: rgb(251 243 223 / 0.88);
+    color: var(--color-ink);
+    font-size: 12px;
+    line-height: 15px;
   }
 
   .mini-portrait {
@@ -318,6 +351,27 @@
     );
     border-top: 2px solid var(--color-ink);
     box-shadow: 0 -4px 8px rgb(42 33 26 / 0.35);
+  }
+
+  .panel-blurb {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--color-ink);
+  }
+
+  /* the job's why line on the result sheet: a pencilled margin note */
+  .why-note {
+    padding-left: 8px;
+    border-left: 3px solid var(--color-ink-soft);
+    font-size: 12px;
+    line-height: 16px;
+    font-style: italic;
+    color: var(--color-ink);
   }
 
   .need-track {
@@ -557,10 +611,6 @@
     background: var(--color-accent-wash);
   }
 
-  .badge[data-full='true'] {
-    background: var(--color-paper-dim);
-  }
-
   .draft-tag {
     position: absolute;
     z-index: 1;
@@ -576,19 +626,6 @@
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-  }
-
-  .adds-line {
-    font-family: var(--font-label);
-    font-size: 11px;
-    line-height: 12px;
-    font-weight: 700;
-    color: var(--color-accent-deep);
-    white-space: nowrap;
-  }
-
-  .adds-line[data-zero='true'] {
-    color: var(--color-ink-soft);
   }
 
   .badge:focus-visible {

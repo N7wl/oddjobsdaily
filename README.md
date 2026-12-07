@@ -3,8 +3,9 @@
 A daily puzzle game for Reddit, built on Devvit Web.
 
 You run a small odd-jobs agency. Each day brings one shift, from 9am to 5pm. Strange jobs
-arrive during the shift and overlap, so there is always more work than hands. Some jobs need
-one worker, some need a crew of 2 or 3. You build a team for each job and send it. Everyone
+arrive during the shift and overlap, so there is always more work than hands. A job only tells
+you its story. You read it, work out what it really takes, and send whoever you think fits:
+one worker or a whole crew. You only find out how it went when the team comes back. Everyone
 gets the same shift, and there is no luck, so there is a perfect score to chase.
 
 ## How to play
@@ -15,15 +16,20 @@ gets the same shift, and there is no luck, so there is a perfect score to chase.
 - Workers have three skills: muscle, brains and charm. Each worker also has one quirk that
   adds or removes 2 skill points on jobs with a matching tag (for example animals, water or
   heights).
-- A job takes a team of up to 1, 2 or 3 workers (its crew size). It needs one or two skills
-  at a given level. For crew jobs the need is a team total, for example muscle 10. It also
-  has a duration of 1 to 4 hours, a pay amount, and a patience window. A job that is not
+- A job needs one or two skills at a hidden level, which is a team total for bigger jobs. It
+  also has a duration of 1 to 4 hours, a pay amount, and a patience window. A job that is not
   assigned inside its window is missed.
-- Tap a job to select it. Paper bars show each needed skill. Tap free workers to add them to
-  the team (or tap again to remove them), up to the crew size. The bars fill with the team's
-  total and turn green when a need is met, and the predicted rating and pay update as you
-  go. Press "Send team" to send them all at once.
+- **The needs are hidden.** During play a job shows only its title, client, blurb, duration,
+  pay and time left. The story tells you what it takes: a ton of bricks needs strong arms, a
+  jammed computer needs a clear head, two hundred restless children need someone good with
+  people. It also tells you about water, heights, animals and so on, which is where the
+  workers' quirks kick in.
+- Tap a job to select it. Tap any free workers to add them to the team (or tap again to
+  remove them). There is no limit: send one worker or all five. Press "Send" to send them
+  all at once. Nothing about the outcome shows yet.
 - Tap a sent job's ticket to undo it, until you advance the clock.
+- When a team comes back, its ticket is stamped with the rating and an outcome line, and your
+  earnings go up. Jobs still running at 5pm are stamped on the result screen.
 - Every member of a team is away for the job's full duration and then comes back. A worker
   can be in only one job at a time.
 - Press "Next hour" to advance. You see the jobs that have arrived and a dimmed preview of
@@ -51,18 +57,20 @@ Stars compare your score with the day's perfect score.
 
 | Score              | Stars |
 | ------------------ | ----- |
-| 90% of perfect or more | 3 |
-| 70% of perfect or more | 2 |
-| 40% of perfect or more | 1 |
-| Below 40%          | 0     |
+| 85% of perfect or more | 3 |
+| 60% of perfect or more | 2 |
+| 35% of perfect or more | 1 |
+| Below 35%          | 0     |
 
 ### One attempt per day
 
 Each player gets one counted attempt per day. The first submission is final. The server
 scores the shift again itself, so the stored result does not depend on the client.
 
-After the shift you get a result card: stars, score against perfect, an outcome line for
-each job with the team you sent, how many players sent the same team, your streak, a teaser for tomorrow, and a
+After the shift you get a result card: stars and score against perfect, then the reveal for
+each job: the team you sent, its rating and outcome line, the job's true needs as paper bars
+against what your team had, its tags, and a short line on why it needed what it needed. It
+also shows how many players sent the same team, your streak, a teaser for tomorrow, and a
 button that posts a spoiler-free summary as a comment on the post.
 
 ## How daily content works
@@ -76,8 +84,8 @@ button that posts a spoiler-free summary as a comment on the post.
   perfect score shown on the result card.
 - A quality gate checks each generated day. The perfect score must be at least 70% of the
   total pay on offer. A simple greedy player must score between 45% and 80% of perfect. Each
-  hour, in arrival order, the greedy player sends the smallest free team that would do a job
-  great, else the best team it can make. It never sends a team that would earn nothing. If a
+  hour, in arrival order, the greedy player (who can see the needs) sends the smallest free
+  team that would do a job great, else the best team it can make. It never sends a team that would earn nothing. If a
   day fails, the generator tries again with a new seed, up to 60 tries, and keeps the closest
   one if none pass. A whole day, all tries included, takes a few milliseconds.
 - The server generates each day's puzzle once and stores it in Redis. After that it is
@@ -109,7 +117,7 @@ The result card shows who is heading for burnt out tomorrow, based on the counts
 - Node's built-in test runner for unit tests
 
 The game rules live in one pure module, `src/shared/engine.ts`, with no Devvit imports. The
-client uses it to preview team ratings and check moves. The server uses the same code to generate
+client uses it to check moves, stamp returning teams and build the reveal. The server uses the same code to generate
 the puzzle and score submissions.
 
 ## Project layout

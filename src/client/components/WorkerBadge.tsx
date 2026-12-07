@@ -1,4 +1,4 @@
-import type { ShiftWorker, Skill } from '../../shared/types';
+import type { ShiftWorker } from '../../shared/types';
 import {
   SKILL_LABEL,
   SKILL_SHORT,
@@ -9,8 +9,6 @@ import {
 } from '../lib/format';
 import { WorkerPortrait } from './WorkerPortrait';
 
-export type SkillAdd = { skill: Skill; n: number };
-
 type WorkerBadgeProps = {
   worker: ShiftWorker;
   /** First hour the worker is free again; null when free now. */
@@ -18,14 +16,10 @@ type WorkerBadgeProps = {
   /** Place in the team being built: 0 is the leader, null when not in it. */
   draftIndex: number | null;
   /**
-   * What the worker brings to each skill the selected job needs, or null
-   * when no job is selected or the worker is away.
+   * A job is selected, so a tap adds or removes this worker. Never depends
+   * on how well the worker fits: the job's needs are hidden (rule 14).
    */
-  adds: SkillAdd[] | null;
-  /** The selected job's crew is full and this worker is not in it. */
-  crewFull: boolean;
-  /** Whether the worker's quirk tag is on the selected job. */
-  quirkHit: boolean;
+  picking: boolean;
   inspected: boolean;
   onTap: () => void;
 };
@@ -46,9 +40,7 @@ export const WorkerBadge = ({
   worker,
   awayUntil,
   draftIndex,
-  adds,
-  crewFull,
-  quirkHit,
+  picking,
   inspected,
   onTap,
 }: WorkerBadgeProps) => {
@@ -59,20 +51,14 @@ export const WorkerBadge = ({
   const skillsSpoken = SKILLS.map(
     (s) => `${SKILL_LABEL[s].toLowerCase()} ${worker.skills[s] + mod}`
   ).join(', ');
-  const addsSpoken =
-    adds === null
-      ? ''
-      : ` Adds ${adds.map((a) => `${a.n} ${SKILL_LABEL[a.skill].toLowerCase()}`).join(', ')}.`;
   const stateSpoken = away
     ? `Away until ${hourLabel(awayUntil)}.`
     : inDraft
-      ? `In the team.${addsSpoken} Tap to take them off.`
-      : adds === null
-        ? 'Free.'
-        : crewFull
-          ? `Free, but the crew is full.${addsSpoken}`
-          : `Free.${addsSpoken} Tap to add to the team.`;
-  const label = `${worker.name}, ${worker.role}. ${skillsSpoken}. Quirk: ${worker.quirk.tag} ${signed(worker.quirk.mod)}.${STATUS_SPOKEN[worker.status]} ${stateSpoken}`;
+      ? `In the team${draftIndex === 0 ? ' as leader' : ''}. Tap to take them off.`
+      : picking
+        ? 'Free. Tap to add to the team.'
+        : 'Free.';
+  const label = `${worker.name}, ${worker.role}. ${skillsSpoken}. Quirk: ${worker.quirk.text} (${worker.quirk.tag} ${signed(worker.quirk.mod)}).${STATUS_SPOKEN[worker.status]} ${stateSpoken}`;
 
   return (
     <button
@@ -82,8 +68,7 @@ export const WorkerBadge = ({
       aria-pressed={inDraft}
       data-away={away}
       data-inspected={inspected}
-      data-pick={adds !== null && !inDraft && !crewFull}
-      data-full={crewFull && !inDraft}
+      data-pick={picking && !away && !inDraft}
       onClick={onTap}
     >
       {inDraft && (
@@ -118,10 +103,7 @@ export const WorkerBadge = ({
           </span>
         ))}
       </span>
-      <span
-        className="tag-chip quirk-chip max-w-full truncate"
-        data-hit={quirkHit ? (worker.quirk.mod > 0 ? 'good' : 'bad') : 'none'}
-      >
+      <span className="tag-chip quirk-chip max-w-full truncate">
         {worker.quirk.tag} {signed(worker.quirk.mod)}
       </span>
       <span
@@ -137,22 +119,10 @@ export const WorkerBadge = ({
               {hourLabel(awayUntil)}
             </span>
           </>
-        ) : adds !== null ? (
-          crewFull && !inDraft ? (
-            <span className="label text-[9px]! leading-[11px]! text-ink-soft">
-              Crew full
-            </span>
-          ) : (
-            adds.map((a) => (
-              <span
-                key={a.skill}
-                className="adds-line"
-                data-zero={a.n <= 0}
-              >
-                +{a.n} {SKILL_SHORT[a.skill]}
-              </span>
-            ))
-          )
+        ) : inDraft ? (
+          <span className="label text-accent-deep">In team</span>
+        ) : picking ? (
+          <span className="label text-accent-deep">+ Add</span>
         ) : (
           <span className="label text-accent-deep">Free</span>
         )}

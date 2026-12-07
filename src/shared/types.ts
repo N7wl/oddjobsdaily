@@ -27,7 +27,13 @@ export type WorkerDef = {
 };
 
 /**
- * `teamMax` is the most workers the job accepts (1, 2 or 3).
+ * `teamMax` is the intended crew size (1, 2 or 3), used only to write and
+ * validate needs and pay. It is not a limit: any number of free workers can
+ * be sent to any job, and the player never sees it.
+ * `needs` and `tags` are hidden during play; the title and blurb must make
+ * them clear in plain words. They are revealed on the result screen.
+ * `why` (at most 90 characters) is shown only on the result screen and
+ * explains the needs in a dry, funny way.
  * `lines` may use `{worker}` (the team leader's name: the first id in the
  * assignment's `workerIds`) and `{team}` (every member's name, e.g.
  * "Big Bruno and Pip"). The `missed` line uses neither.
@@ -37,6 +43,7 @@ export type JobDef = {
   title: string;
   client: string;
   blurb: string;
+  why: string;
   tags: Tag[];
   needs: Partial<Record<Skill, number>>;
   teamMax: 1 | 2 | 3;
@@ -62,7 +69,10 @@ export type Puzzle = {
   perfectScore: number;
 };
 
-/** A whole team is sent in one go. `workerIds[0]` is the team leader. */
+/**
+ * A whole team (1 to 5 distinct free workers, any job) is sent in one go.
+ * `workerIds[0]` is the team leader.
+ */
 export type Assignment = { jobId: string; workerIds: string[]; hour: number };
 
 /** `workerIds` is empty when the job was missed. */

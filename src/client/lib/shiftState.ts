@@ -1,14 +1,20 @@
 // Pure play-state logic for one shift. The rules themselves live in
 // src/shared/engine.ts; this module only tracks what the player is doing.
-import {
-  canAssign,
-  earnedFor,
-  previewRating,
-  workerFreeAt,
-} from '../../shared/engine';
-import type { Assignment, Puzzle, ShiftJob } from '../../shared/types';
+//
+// v3 hides every job's needs during play, so nothing here may tell the
+// player how well a team fits before that team is back from the job.
+import { canAssign, scoreShift, workerFreeAt } from '../../shared/engine';
+import type {
+  Assignment,
+  JobResult,
+  Puzzle,
+  ShiftJob,
+} from '../../shared/types';
 
 export const LAST_HOUR = 7;
+
+/** Hour index at which the shift closes (5pm). */
+export const CLOSING_HOUR = LAST_HOUR + 1;
 
 export type SavedProgress = { hour: number; assignments: Assignment[] };
 
@@ -35,6 +41,16 @@ export type PlayAction =
   | { type: 'arm' }
   | { type: 'nextHour' };
 
+/** A team out on a job sent in an earlier hour. */
+export type AwayJob = { job: ShiftJob; assignment: Assignment };
+
+/** A team that is back: its job, the engine's result and the hour it returned. */
+export type ReturnedJob = {
+  job: ShiftJob;
+  result: JobResult;
+  backAt: number;
+};
+
 export const initialPlayState = (saved: SavedProgress | null): PlayState => ({
   hour: saved?.hour ?? 0,
   assignments: saved?.assignments ?? [],
@@ -57,6 +73,10 @@ const isOpen = (job: ShiftJob, hour: number): boolean =>
 export const hoursLeft = (job: ShiftJob, hour: number): number =>
   job.arrives + job.patience - hour;
 
+/** Hour the team on `assignment` comes back (may be after closing). */
+export const backAt = (job: ShiftJob, assignment: Assignment): number =>
+  assignment.hour + job.duration;
+
 /** Tickets on the board: open and unassigned, or assigned this very hour. */
 export const boardJobs = (
   puzzle: Puzzle,
@@ -68,7 +88,55 @@ export const boardJobs = (
     return a ? a.hour === hour : isOpen(job, hour);
   });
 
-/** Only the very next hour's arrivals; later jobs must stay hidden. */
+/** Teams sent in an earlier hour that are still out, soonest back first. */
+export const awayJobs = (
+  puzzle: Puzzle,
+  hour: number,
+  assignments: Assignment[]
+): AwayJob[] =>
+  puzzle.jobs
+    .flatMap((job) => {
+      const a = findAssignment(assignments, job.id);
+      return a && a.hour < hour && backAt(job, a) > hour
+        ? [{ job, assignment: a }]
+        : [];
+    })
+    .sort((x, y) => backAt(x.job, x.assignment) - backAt(y.job, y.assignment));
+
+/**
+ * Jobs whose team is back by `hour` (rule 15), newest first, with the
+ * engine's rating, pay and outcome line. Teams still out are left out, so
+ * nothing about them leaks. Empty if the engine rejects the assignments.
+ */
+export const returnedJobs = (
+  puzzle: Puzzle,
+  hour: number,
+  assignments: Assignment[]
+): ReturnedJob[] => {
+  const back = assignments.flatMap((a) => {
+    const job = puzzle.jobs.find((j) => j.id === a.jobId);
+    return job && backAt(job, a) <= hour ? [{ job, at: backAt(job, a) }] : [];
+  });
+  if (back.length === 0) return [];
+  let results: JobResult[];
+  try {
+    results = scoreShift(puzzle, assignments).jobs;
+  } catch {
+    return [];
+  }
+  return back
+    .flatMap(({ job, at }) => {
+      const result = results.find((r) => r.jobId === job.id);
+      return result ? [{ job, result, backAt: at }] : [];
+    })
+    .sort((x, y) => y.backAt - x.backAt);
+};
+
+/** Pay from teams that are back. Teams still out count for nothing yet. */
+export const earnedSoFar = (returned: ReturnedJob[]): number =>
+  returned.reduce((sum, r) => sum + r.result.earned, 0);
+
+/** Next hour's arrivals; later jobs must stay hidden. */
 export const previewJobs = (puzzle: Puzzle, hour: number): ShiftJob[] =>
   hour >= LAST_HOUR ? [] : puzzle.jobs.filter((j) => j.arrives === hour + 1);
 
@@ -78,19 +146,6 @@ export const isFree = (
   workerId: string,
   hour: number
 ): boolean => workerFreeAt(puzzle, assignments, workerId) <= hour;
-
-/** Predicted pay for everything sent so far. */
-export const earnedSoFar = (
-  puzzle: Puzzle,
-  assignments: Assignment[]
-): number =>
-  assignments.reduce((sum, a) => {
-    const job = puzzle.jobs.find((j) => j.id === a.jobId);
-    if (!job) return sum;
-    return (
-      sum + earnedFor(job.pay, previewRating(puzzle, a.workerIds, a.jobId))
-    );
-  }, 0);
 
 /** Unassigned jobs that are gone once this hour ends. */
 export const expiringJobs = (
@@ -105,41 +160,31 @@ export const expiringJobs = (
       (hour >= LAST_HOUR || hoursLeft(job, hour) <= 1)
   );
 
-/** Every team of 1..max workers drawn from ids, in roster order. */
-const teamsUpTo = (ids: string[], max: number): string[][] => {
-  const out: string[][] = [];
-  const walk = (rest: string[], team: string[]) => {
-    rest.forEach((id, i) => {
-      const next = [...team, id];
-      out.push(next);
-      if (next.length < max) walk(rest.slice(i + 1), next);
-    });
-  };
-  walk(ids, []);
-  return out;
-};
-
 /**
- * Expiring jobs that could still get a team earning more than $0 from the
- * workers free right now. These make "Next hour" ask for a second tap.
+ * Expiring jobs with no team while someone is still free. These make "Next
+ * hour" ask for a second tap. Fit is never checked: that would give away
+ * the hidden needs.
  */
-export const savableExpiring = (
+export const unstaffedExpiring = (
   puzzle: Puzzle,
   hour: number,
   assignments: Assignment[]
 ): ShiftJob[] => {
-  const free = puzzle.workers
-    .map((w) => w.id)
-    .filter((id) => isFree(puzzle, assignments, id, hour));
-  if (free.length === 0) return [];
-  return expiringJobs(puzzle, hour, assignments).filter((job) =>
-    teamsUpTo(free, job.teamMax).some(
-      (workerIds) =>
-        canAssign(puzzle, assignments, { jobId: job.id, workerIds, hour }) &&
-        earnedFor(job.pay, previewRating(puzzle, workerIds, job.id)) > 0
-    )
+  const anyoneFree = puzzle.workers.some((w) =>
+    isFree(puzzle, assignments, w.id, hour)
   );
+  return anyoneFree ? expiringJobs(puzzle, hour, assignments) : [];
 };
+
+/** The draft team as an assignment for the selected job, or null. */
+export const draftAssignment = (state: PlayState): Assignment | null =>
+  state.selectedJobId === null || state.draftWorkerIds.length === 0
+    ? null
+    : {
+        jobId: state.selectedJobId,
+        workerIds: state.draftWorkerIds,
+        hour: state.hour,
+      };
 
 export const makePlayReducer =
   (puzzle: Puzzle) =>
@@ -179,10 +224,8 @@ export const makePlayReducer =
             armed: false,
           };
         }
-        if (
-          state.draftWorkerIds.length >= job.teamMax ||
-          !isFree(puzzle, state.assignments, workerId, state.hour)
-        ) {
+        // Any free worker can join; there is no crew-size cap (rule 7).
+        if (!isFree(puzzle, state.assignments, workerId, state.hour)) {
           return state;
         }
         return {
@@ -192,14 +235,10 @@ export const makePlayReducer =
         };
       }
       case 'sendTeam': {
-        if (state.selectedJobId === null || state.draftWorkerIds.length === 0)
+        const next = draftAssignment(state);
+        if (next === null || !canAssign(puzzle, state.assignments, next)) {
           return state;
-        const next: Assignment = {
-          jobId: state.selectedJobId,
-          workerIds: state.draftWorkerIds,
-          hour: state.hour,
-        };
-        if (!canAssign(puzzle, state.assignments, next)) return state;
+        }
         return {
           ...state,
           assignments: [...state.assignments, next],

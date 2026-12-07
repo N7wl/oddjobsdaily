@@ -10,8 +10,11 @@ export type StoredPlay = { result: ShiftResult; assignments: Assignment[] };
 
 /** A shift has at most 14 jobs, so 20 leaves room without allowing abuse. */
 const MAX_ASSIGNMENTS = 20;
-/** The largest team any job accepts (teamMax is 1, 2 or 3). */
-const MAX_TEAM = 3;
+/**
+ * The largest team: any number of the shift's 5 workers can go on any job.
+ * scoreShift checks that every member is a real, free worker of the shift.
+ */
+const MAX_TEAM = 5;
 /** Content ids are short kebab-case strings; anything longer is garbage. */
 const MAX_ID_LENGTH = 64;
 
@@ -32,7 +35,7 @@ const isStringArray = (value: unknown): value is string[] =>
 const isDistinct = (values: string[]): boolean =>
   new Set(values).size === values.length;
 
-/** 1 to 3 distinct worker ids. */
+/** 1 to 5 distinct worker ids. */
 const isTeam = (value: unknown): value is string[] =>
   isStringArray(value) &&
   value.length >= 1 &&

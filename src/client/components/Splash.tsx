@@ -54,8 +54,8 @@ export const Splash = () => {
           </p>
         ) : (
           <p className="m-0 mt-1 text-[clamp(12px,3.6vw,15px)] leading-[1.35]">
-            Five workers. A dozen odd jobs. Build crews, beat the clock. Same
-            shift for everyone.
+            Five workers, a dozen odd jobs. Read each job, send who fits, see
+            how it went. Same shift for everyone.
           </p>
         )}
       </div>

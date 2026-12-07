@@ -8,6 +8,7 @@ import {
   MAX_GENERATION_TRIES,
   MAX_GREEDY_SHARE,
   MAX_JOBS_PER_SHIFT,
+  MAX_TEAM_SIZE,
   MIN_GREEDY_SHARE,
   MIN_JOBS_PER_SHIFT,
   MIN_PERFECT_SHARE,
@@ -82,6 +83,7 @@ const CY = worker('cy', [2, 2, 5], 'crowds', 2);
 //   x2 pair  food    brains 7,  1h, pay 60, window hour 1
 //   x4 solo  food    charm 3,   1h, pay 20, window hour 2
 //   x3 trio  crowds  charm 10,  3h, pay 90, window hour 7 (runs past 5pm)
+// ("solo", "pair", "trio" are the intended crew sizes; teamMax is not a limit.)
 const X1 = timed(job('x1', ['animals'], { muscle: 4 }, 2, 30, 1), 0, 2);
 const X2 = timed(job('x2', ['food'], { brains: 7 }, 1, 60, 2), 1, 1);
 const X4 = timed(job('x4', ['food'], { charm: 3 }, 1, 20, 1), 2, 1);
@@ -106,7 +108,10 @@ const at = (jobId: string, workerIds: string[], hour: number): Assignment => ({
 
 // ---------------------------------------------------------------------------
 // Independent brute force: decide job by job (not hour by hour), trying every
-// team up to teamMax at every legal hour, with team skill computed here.
+// team of every size (1 to all workers, or 1 to maxSize) at every legal hour,
+// with team skill computed here. Unlike the solver it keeps every paying team,
+// minimal or not, and merges no workers. Its only pruning is the plain bound
+// "pay so far + best pay of every job left".
 // ---------------------------------------------------------------------------
 
 const bruteTeamPay = (team: readonly ShiftWorker[], def: JobDef): number => {
@@ -125,11 +130,15 @@ const bruteTeamPay = (team: readonly ShiftWorker[], def: JobDef): number => {
   return earnedFor(def.pay, ratingFor(missing));
 };
 
-const bruteForce = (workers: ShiftWorker[], jobs: ShiftJob[]): number => {
+const bruteForce = (
+  workers: ShiftWorker[],
+  jobs: ShiftJob[],
+  maxSize: number = workers.length
+): number => {
   const indexes = workers.map((_, w) => w);
   const options = jobs.map((def) => {
     const list: { team: number[]; gain: number }[] = [];
-    for (let size = 1; size <= def.teamMax; size++) {
+    for (let size = 1; size <= maxSize; size++) {
       for (const team of combos(indexes, size)) {
         const gain = bruteTeamPay(
           team.map((w) => must(workers[w])),
@@ -139,38 +148,34 @@ const bruteForce = (workers: ShiftWorker[], jobs: ShiftJob[]): number => {
         if (gain > 0) list.push({ team, gain });
       }
     }
-    return list;
+    // Best pay first (stable), so good totals are found early.
+    return list.sort((a, b) => b.gain - a.gain);
   });
-  const suffixPay: number[] = new Array<number>(jobs.length + 1).fill(0);
+  // suffixBest[i]: the most jobs i.. could pay if every one got its best team.
+  const suffixBest: number[] = new Array<number>(jobs.length + 1).fill(0);
   for (let i = jobs.length - 1; i >= 0; i--) {
-    suffixPay[i] = (suffixPay[i + 1] ?? 0) + (jobs[i]?.pay ?? 0);
+    suffixBest[i] = (suffixBest[i + 1] ?? 0) + (options[i]?.[0]?.gain ?? 0);
   }
-  const busy: boolean[][] = workers.map(() => new Array<boolean>(20).fill(false));
-  const free = (team: number[], from: number, to: number): boolean =>
-    team.every((w) => {
-      for (let h = from; h < to; h++) if (busy[w]?.[h] === true) return false;
-      return true;
-    });
-  const mark = (team: number[], from: number, to: number, value: boolean): void => {
-    for (const w of team) {
-      const row = must(busy[w]);
-      for (let h = from; h < to; h++) row[h] = value;
-    }
-  };
+  // busy[w]: bit h set while worker w is out at hour h.
+  const busy = workers.map(() => 0);
+  const hoursMask = (from: number, to: number): number =>
+    ((1 << to) - 1) & ~((1 << from) - 1);
   let best = 0;
   const go = (index: number, value: number): void => {
     if (value > best) best = value;
     const def = jobs[index];
     if (def === undefined) return;
-    if (value + (suffixPay[index] ?? 0) <= best) return;
+    if (value + (suffixBest[index] ?? 0) <= best) return;
+    const last = Math.min(HOURS_PER_SHIFT - 1, def.arrives + def.patience - 1);
     for (const { team, gain } of options[index] ?? []) {
-      const last = Math.min(HOURS_PER_SHIFT - 1, def.arrives + def.patience - 1);
+      // Sorted by pay: no later team of this job can beat the best either.
+      if (value + gain + (suffixBest[index + 1] ?? 0) <= best) break;
       for (let hour = def.arrives; hour <= last; hour++) {
-        const end = hour + def.duration;
-        if (!free(team, hour, end)) continue;
-        mark(team, hour, end, true);
+        const bits = hoursMask(hour, hour + def.duration);
+        if (team.some((w) => ((busy[w] ?? 0) & bits) !== 0)) continue;
+        for (const w of team) busy[w] = (busy[w] ?? 0) | bits;
         go(index + 1, value + gain);
-        mark(team, hour, end, false);
+        for (const w of team) busy[w] = (busy[w] ?? 0) & ~bits;
       }
     }
     go(index + 1, value);
@@ -179,8 +184,8 @@ const bruteForce = (workers: ShiftWorker[], jobs: ShiftJob[]): number => {
   return best;
 };
 
-// Random small cases: any skills 1-5, any quirk and status, teamMax 1-3 with
-// team-sized needs, durations 1-4, patience 1-3, arrivals 0-8. Sometimes a
+// Random small cases: any skills 1-5, any quirk and status, intended crew
+// size 1-3 with crew-sized needs, durations 1-4, patience 1-3, arrivals 0-8. Sometimes a
 // worker has an exact clone, to exercise the interchangeable-worker merge.
 const STATUSES: WorkerStatus[] = ['normal', 'normal', 'burntOut', 'firedUp'];
 
@@ -397,11 +402,12 @@ void test('canAssign: window edges (rule 6)', () => {
 
 void test('canAssign: team size, duplicates, unknown ids, double assignment', () => {
   const puzzle = rulePuzzle();
-  // Too big for teamMax (1, 2), empty.
-  assert.equal(canAssign(puzzle, [], at('x1', ['ada', 'bob'], 0)), false);
-  assert.equal(canAssign(puzzle, [], at('x2', ['ada', 'bob', 'cy'], 1)), false);
+  // teamMax is not a limit (rule 7): any team of distinct free workers goes,
+  // whatever it rates. An empty team never does.
+  assert.equal(canAssign(puzzle, [], at('x1', ['ada', 'bob'], 0)), true);
+  assert.equal(canAssign(puzzle, [], at('x1', ['cy', 'bob', 'ada'], 0)), true);
+  assert.equal(canAssign(puzzle, [], at('x2', ['ada', 'bob', 'cy'], 1)), true);
   assert.equal(canAssign(puzzle, [], at('x2', [], 1)), false);
-  // Any size up to teamMax is fine, whatever it rates.
   assert.equal(canAssign(puzzle, [], at('x2', ['ada'], 1)), true);
   assert.equal(canAssign(puzzle, [], at('x3', ['ada', 'bob'], 7)), true);
   // Duplicate member.
@@ -416,6 +422,37 @@ void test('canAssign: team size, duplicates, unknown ids, double assignment', ()
   assert.equal(canAssign(puzzle, [], at('x1', ['ada'], Number.NaN)), false);
   // Double assignment of a job.
   assert.equal(canAssign(puzzle, [at('x1', ['ada'], 0)], at('x1', ['bob'], 1)), false);
+});
+
+void test('canAssign: a whole five-worker shift can go to one solo job, six never', () => {
+  assert.equal(MAX_TEAM_SIZE, 5);
+  const five = ROSTER.slice(0, 5).map((def) => staffed(def));
+  const ids = five.map((w) => w.id);
+  const solo = timed(job('solo', ['food'], { muscle: 3 }, 2, 30, 1), 0, 2);
+  const other = timed(job('other', ['food'], { charm: 3 }, 1, 20, 1), 1, 1);
+  const puzzle = puzzleOf(five, [solo, other]);
+  const all = at('solo', ids, 0);
+  assert.equal(canAssign(puzzle, [], all), true);
+  // Everyone is busy for hours 0-1, so nobody can take `other` at hour 1.
+  for (const id of ids) {
+    assert.equal(canAssign(puzzle, [all], at('other', [id], 1)), false);
+    assert.equal(workerFreeAt(puzzle, [all], id), 2);
+  }
+  const result = scoreShift(puzzle, [all]);
+  assert.equal(result.jobs[0]?.rating, 'great');
+  assert.equal(result.jobs[0]?.line, 'Big Bruno, Kai, Gus, Nadia and Pip aced solo. Go Big Bruno!');
+  // Six distinct workers exceed MAX_TEAM_SIZE (only possible off a real shift).
+  const six = ROSTER.slice(0, 6).map((def) => staffed(def));
+  const sixPuzzle = puzzleOf(six, [solo]);
+  const sixIds = six.map((w) => w.id);
+  assert.equal(canAssign(sixPuzzle, [], at('solo', sixIds, 0)), false);
+  assert.equal(canAssign(sixPuzzle, [], at('solo', sixIds.slice(1), 0)), true);
+  assert.throws(() => scoreShift(sixPuzzle, [at('solo', sixIds, 0)]), (error: unknown) => {
+    assert.ok(error instanceof Error);
+    assert.match(error.message, /1 to 5 workers/);
+    assert.doesNotMatch(error.message, /teamMax/);
+    return true;
+  });
 });
 
 void test('canAssign: busy members (rule 7)', () => {
@@ -548,7 +585,6 @@ void test('scoreShift throws on every kind of illegal input', () => {
     [at('nope', ['ada'], 0)],
     [at('x1', ['nobody'], 0)],
     [at('x1', [], 0)],
-    [at('x1', ['ada', 'bob'], 0)],
     [at('x2', ['bob', 'bob'], 1)],
     [at('x3', ['ada', 'bob', 'cy', 'ada'], 7)],
     [at('x1', ['ada'], 0), at('x1', ['bob'], 1)],
@@ -567,24 +603,62 @@ void test('scoreShift throws on every kind of illegal input', () => {
   for (const assignments of bad) {
     assert.throws(() => scoreShift(puzzle, assignments), Error, JSON.stringify(assignments));
   }
+  // Error messages never mention teamMax (it is not a rule any more).
+  for (const assignments of bad) {
+    try {
+      scoreShift(puzzle, assignments);
+    } catch (error) {
+      assert.ok(error instanceof Error);
+      assert.doesNotMatch(error.message, /teamMax/);
+    }
+  }
+  // A crew bigger than the intended size is legal and scored normally.
+  const big = scoreShift(puzzle, [at('x1', ['bob', 'ada', 'cy'], 0)]);
+  assert.equal(big.jobs[0]?.rating, 'great');
+  assert.equal(big.jobs[0]?.line, 'Bob, Ada and Cy aced x1. Go Bob!');
 });
 
-void test('stars thresholds (rule 9)', () => {
+void test('stars thresholds (rule 9): 85%, 60%, 35%', () => {
   assert.equal(starsFor(100, 100), 3);
-  assert.equal(starsFor(90, 100), 3);
-  assert.equal(starsFor(89, 100), 2);
-  assert.equal(starsFor(70, 100), 2);
-  assert.equal(starsFor(69, 100), 1);
-  assert.equal(starsFor(40, 100), 1);
-  assert.equal(starsFor(39, 100), 0);
+  assert.equal(starsFor(85, 100), 3);
+  assert.equal(starsFor(84, 100), 2);
+  assert.equal(starsFor(60, 100), 2);
+  assert.equal(starsFor(59, 100), 1);
+  assert.equal(starsFor(35, 100), 1);
+  assert.equal(starsFor(34, 100), 0);
   assert.equal(starsFor(0, 100), 0);
   assert.equal(starsFor(0, 0), 0);
-  assert.equal(starsFor(189, 210), 3);
-  assert.equal(starsFor(188, 210), 2);
-  assert.equal(starsFor(147, 210), 2);
-  assert.equal(starsFor(146, 210), 1);
-  assert.equal(starsFor(84, 210), 1);
-  assert.equal(starsFor(83, 210), 0);
+  assert.equal(starsFor(10, 0), 0);
+  // 210: 85% is 178.5, 60% is 126, 35% is 73.5.
+  assert.equal(starsFor(179, 210), 3);
+  assert.equal(starsFor(178, 210), 2);
+  assert.equal(starsFor(126, 210), 2);
+  assert.equal(starsFor(125, 210), 1);
+  assert.equal(starsFor(74, 210), 1);
+  assert.equal(starsFor(73, 210), 0);
+  // Exact boundaries where floating point would be at risk (20 * 0.85 etc).
+  assert.equal(starsFor(17, 20), 3);
+  assert.equal(starsFor(12, 20), 2);
+  assert.equal(starsFor(7, 20), 1);
+  assert.equal(starsFor(357, 420), 3);
+  assert.equal(starsFor(356, 420), 2);
+  assert.equal(starsFor(147, 420), 1);
+  assert.equal(starsFor(146, 420), 0);
+  // Every perfect score up to 2000: the first score at each line gets the
+  // stars, one less does not. Lines worked out in whole numbers here.
+  const ceilDiv = (a: number, b: number): number => Math.floor((a + b - 1) / b);
+  for (let perfect = 1; perfect <= 2000; perfect++) {
+    const lines: [number, 1 | 2 | 3][] = [
+      [ceilDiv(perfect * 17, 20), 3],
+      [ceilDiv(perfect * 3, 5), 2],
+      [ceilDiv(perfect * 7, 20), 1],
+    ];
+    for (const [first, stars] of lines) {
+      assert.ok(starsFor(first, perfect) >= stars, `${first}/${perfect}`);
+      assert.ok(starsFor(first - 1, perfect) < stars, `${first - 1}/${perfect}`);
+    }
+    assert.equal(starsFor(perfect, perfect), 3);
+  }
   const zero: Puzzle = { ...rulePuzzle(), perfectScore: 0 };
   assert.equal(scoreShift(zero, []).stars, 0);
 });
@@ -607,10 +681,23 @@ void test('greedy: smallest great team, roster order on ties', () => {
 
 void test('greedy: lowest shortfall otherwise (smaller team, then roster order)', () => {
   const trio = [staffed(ADA), staffed(BOB), staffed(CY)];
-  // charm 8: ada+cy and bob+cy both reach 7 (shortfall 1); ada+cy is first.
+  // charm 8 (intended pair): no pair is great (ada+cy and bob+cy reach 7),
+  // but all three reach 9, so the greedy player sends all three.
   const hard = timed(job('hard', ['food'], { charm: 8 }, 1, 50, 2), 0, 1);
-  assert.deepEqual(greedyPlan(trio, [hard]), [at('hard', ['ada', 'cy'], 0)]);
-  assert.equal(greedyScore(trio, [hard]), 30);
+  assert.deepEqual(greedyPlan(trio, [hard]), [at('hard', ['ada', 'bob', 'cy'], 0)]);
+  assert.equal(greedyScore(trio, [hard]), 50);
+  // On a tech job bob adds 0 charm: ada+cy and ada+bob+cy tie at shortfall
+  // 1, so the pair goes.
+  const techy = timed(job('techy', ['tech'], { charm: 8 }, 1, 50, 2), 0, 1);
+  assert.deepEqual(greedyPlan(trio, [techy]), [at('techy', ['ada', 'cy'], 0)]);
+  assert.equal(greedyScore(trio, [techy]), 30);
+  // A solo job (intended crew 1) that no single worker does well still gets
+  // the best team of any size.
+  const soloJob = timed(job('lone', ['food'], { muscle: 6 }, 1, 40, 1), 0, 1);
+  assert.deepEqual(greedyPlan(trio, [soloJob]), [at('lone', ['ada', 'bob'], 0)]);
+  // Same size, same shortfall: roster order (ada+bob before ada+cy).
+  const even = timed(job('even', ['food'], { muscle: 7 }, 1, 40, 1), 0, 1);
+  assert.deepEqual(greedyPlan(trio, [even]), [at('even', ['ada', 'bob'], 0)]);
   // zed adds 0 muscle on water jobs: ada alone and ada+zed tie at shortfall
   // 2, so the smaller team goes.
   const zed = staffed(worker('zed', [1, 4, 4], 'water', -2));
@@ -651,6 +738,7 @@ void test('greedy: arrival order wins workers; busy workers wait', () => {
 });
 
 void test('greedy plans are legal and score what scoreShift says', () => {
+  let bigger = 0;
   for (let seed = 1; seed <= 100; seed++) {
     const { workers, jobs } = randomCase(seed, 5, 12);
     const puzzle = puzzleOf(workers, jobs);
@@ -659,10 +747,14 @@ void test('greedy plans are legal and score what scoreShift says', () => {
     assert.equal(result.score, greedyScore(workers, jobs), `seed ${seed}`);
     for (const a of plan) {
       const def = must(jobs.find((j) => j.id === a.jobId));
-      assert.ok(a.workerIds.length >= 1 && a.workerIds.length <= def.teamMax);
+      assert.ok(a.workerIds.length >= 1 && a.workerIds.length <= MAX_TEAM_SIZE);
+      assert.ok(canAssign(puzzle, plan.filter((b) => b !== a), a), JSON.stringify(a));
+      if (a.workerIds.length > def.teamMax) bigger++;
       assert.ok(must(result.jobs.find((r) => r.jobId === a.jobId)).earned > 0);
     }
   }
+  // Teams bigger than the intended crew size do happen.
+  assert.ok(bigger > 0);
 });
 
 // ---------------------------------------------------------------------------
@@ -689,9 +781,19 @@ void test('solvePerfect: simple and team cases', () => {
   // Only a pair can do x2 well.
   assert.equal(solvePerfect([staffed(BOB)], [X2]), 18);
   assert.equal(solvePerfect([staffed(BOB), staffed(CY)], [X2]), 60);
-  // teamMax caps the team: charm 10 needs three, but only two may go.
-  const capped = timed(job('cap', ['crowds'], { charm: 10 }, 1, 90, 2), 0, 1);
-  assert.equal(solvePerfect([staffed(ADA), staffed(BOB), staffed(CY)], [capped]), 54);
+  // teamMax does not cap the team: charm 10 (intended pair) needs three,
+  // and three may go.
+  const uncapped = timed(job('cap', ['crowds'], { charm: 10 }, 1, 90, 2), 0, 1);
+  assert.equal(solvePerfect([staffed(ADA), staffed(BOB), staffed(CY)], [uncapped]), 90);
+  // A solo job done by a pair because no one can do it alone.
+  const heavy = timed(job('heavy', ['food'], { muscle: 7 }, 1, 40, 1), 0, 1);
+  assert.equal(solvePerfect([staffed(ADA), staffed(BOB)], [heavy]), 40);
+  // Five workers, one job that needs all of them: muscle 5+4+5+(3+2 food)+1
+  // = 20. The best four reach 19 (ok).
+  const five = ROSTER.slice(0, 5).map((def) => staffed(def));
+  const everyone = timed(job('all', ['food'], { muscle: 20 }, 1, 120, 3), 0, 1);
+  assert.equal(solvePerfect(five, [everyone]), 120);
+  assert.equal(bruteForce(five, [everyone], 4), 72);
 });
 
 void test('solvePerfect: leaving a useless member at home frees them', () => {
@@ -706,12 +808,12 @@ void test('solvePerfect: leaving a useless member at home frees them', () => {
 
 void test('solvePerfect equals an independent brute force on small random cases', () => {
   let checked = 0;
-  for (let seed = 1; seed <= 200; seed++) {
+  for (let seed = 1; seed <= 300; seed++) {
     const { workers, jobs } = randomCase(seed, 3, 5 + (seed % 2));
     assert.equal(solvePerfect(workers, jobs), bruteForce(workers, jobs), `3w seed ${seed}`);
     checked++;
   }
-  for (let seed = 500; seed < 620; seed++) {
+  for (let seed = 500; seed < 800; seed++) {
     const { workers, jobs } = randomCase(seed, 4, 6 + (seed % 2));
     assert.equal(solvePerfect(workers, jobs), bruteForce(workers, jobs), `4w seed ${seed}`);
     checked++;
@@ -721,25 +823,34 @@ void test('solvePerfect equals an independent brute force on small random cases'
     assert.equal(solvePerfect(workers, jobs), bruteForce(workers, jobs), `2w seed ${seed}`);
     checked++;
   }
-  // Bigger: four workers and 8 jobs, five workers and 7 jobs. Also check that
-  // teams matter: forcing every job to solo usually scores less.
+  // Bigger: four workers and 8 jobs, five workers (a real shift, teams of
+  // up to all five) and 5-7 jobs. Five workers and 7 jobs costs the brute
+  // force about 0.3 s a case, so fewer of those. Also check that big teams
+  // matter: capping teams at 1, or at 3, often scores less.
   let teamsMatter = 0;
+  let bigTeamsMatter = 0;
   const bigger = [
-    [4, 8, 2000, 80],
-    [5, 7, 3000, 50],
+    [4, 8, 2000, 100],
+    [5, 5, 6000, 300],
+    [5, 6, 4000, 200],
+    [5, 7, 3000, 40],
   ] as const;
   for (const [workerCount, jobCount, firstSeed, cases] of bigger) {
     for (let seed = firstSeed; seed < firstSeed + cases; seed++) {
       const { workers, jobs } = randomCase(seed, workerCount, jobCount);
       const perfect = solvePerfect(workers, jobs);
       assert.equal(perfect, bruteForce(workers, jobs), `${workerCount}w seed ${seed}`);
-      const soloOnly = jobs.map((j): ShiftJob => ({ ...j, teamMax: 1 }));
-      if (solvePerfect(workers, soloOnly) < perfect) teamsMatter++;
+      if (bruteForce(workers, jobs, 1) < perfect) teamsMatter++;
+      if (workerCount === 5 && bruteForce(workers, jobs, 3) < perfect) bigTeamsMatter++;
       checked++;
     }
   }
-  assert.ok(teamsMatter >= 100, `teams mattered in only ${teamsMatter} cases`);
-  console.log(`solvePerfect matched brute force on ${checked} random cases`);
+  assert.ok(teamsMatter >= 150, `teams mattered in only ${teamsMatter} cases`);
+  assert.ok(bigTeamsMatter >= 10, `teams of 4-5 mattered in only ${bigTeamsMatter} cases`);
+  console.log(
+    `solvePerfect matched brute force on ${checked} random cases ` +
+      `(teams beat solo in ${teamsMatter}, teams of 4-5 beat teams of 3 in ${bigTeamsMatter})`
+  );
 });
 
 void test('solvePerfect merges identical workers exactly', () => {
@@ -975,7 +1086,7 @@ void test('impossible gate: falls back to the closest of all tries', () => {
   // Nobody can do most of these well, so perfect is far below 70% of pay.
   const hardPool = FIXTURE_POOL.map((def, i) => ({
     ...def,
-    needs: i % 3 === 0 ? def.needs : { muscle: 14, brains: 14 },
+    needs: i % 3 === 0 ? def.needs : { muscle: 40, brains: 40 },
   }));
   const day = '2026-12-25';
   const report = generateReport(day, NO_MODS, ROSTER, hardPool);

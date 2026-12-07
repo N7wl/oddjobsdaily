@@ -156,3 +156,66 @@ on their own first.
 - localStorage keys (progress and coach marks) moved to the `ojd:v2:` prefix, so v1 progress
   is dropped and returning players see the new tips once.
 - The burnout teaser says "on N jobs today", because use counts each member once per job.
+
+## v3: hidden needs, free team size (2026-12-07)
+
+v2 is tagged `v2-teams`. Work was done on branch `hidden-needs`, then merged into `main` with
+`--no-ff`.
+
+### Rules
+
+- **teamMax stays in content as the intended crew size.** It drives needs and pay ranges, the
+  solo/crew mix per shift and the content tests. It is never a limit and never shown.
+- **Team size is 1 to 5** (`MAX_TEAM_SIZE` in the engine, `MAX_TEAM` in the server guard). A
+  real shift has exactly 5 workers, so the cap only matters for test puzzles.
+- **Stars** at 85/60/35%, compared in whole numbers (`score*20 >= perfect*17`, `score*5 >=
+  perfect*3`, `score*20 >= perfect*7`). Tested at every line for perfect scores 1 to 2000.
+- **Greedy player** tries free teams of every size; ties go to the smaller team, then roster
+  order. It may send all 5 to one job if that has the lowest shortfall. It still knows the
+  needs: it only measures how hard a day is.
+- **Solver** is unchanged in method, now over teams of up to 5. Keeping only minimal paying
+  teams stays exact, because adding a worker never lowers pay. A brute-force solver that
+  keeps every paying team matched it on 1290 random cases.
+- **Quality gate thresholds and `MAX_GENERATION_TRIES` (60) are unchanged.** The balance test
+  now fails if fewer than 90% of 60 real-content days pass the gate.
+- **Needs are hidden in the UI only.** The full puzzle, needs included, still reaches the
+  client, which needs it to stamp returning teams and to score offline players.
+
+### Server
+
+- **Every per-day Redis key moved to v3** (`puzzle:v3:` and the rest). Today's v2 puzzle has
+  no why lines and a perfect score computed with capped teams, so it cannot be reused. The
+  first v3 day has no community modifiers. Streak keys are unversioned, and a player who
+  played v2 today does not get the streak moved twice.
+
+### Content
+
+- 66 of 75 blurbs and one title rewritten ("Arcade Cabinet, Down the Steps": "pier" hinted at
+  water). Every job has a `why` line of at most 90 characters.
+- **One tag added:** tea-room-coach-party is now `food` + `crowds`; its outcome lines are about
+  fifty coach passengers. No needs, crew sizes, durations, pay or lines changed.
+- **Cue-word tests.** Per skill, per tag and for crew size there is a list of plain cue words.
+  Every needed skill and tag must have a cue in the title or blurb; no job may cue a skill or
+  tag it does not have (no red herrings); crew jobs must say one person is not enough ("bring a
+  friend", "between you"), solo jobs must not; every cue word must be used somewhere.
+- Titles, blurbs and why lines may not contain muscle, brains or charm (or variants); titles
+  and blurbs may not contain digits.
+- A group of children is `kids`, not `crowds`. Scene words do not make a tag: steps alone are
+  not heights, a swan pedalo is not animals, a bakery nearby is not food.
+- Where a blurb lost a detail its outcome lines still mention (the pedalo's sandwiches, the
+  arcade's pier), the line reads as a surprise on the result screen.
+
+### Client
+
+- Play screen tickets show title, client, blurb, duration, pay and time left only. No bars,
+  tag chips, crew marks or predicted rating; badges no longer show a "+N" or quirk-hit colour
+  for the selected job, since both leaked needs and tags.
+- The board shows, top to bottom: expired notice, "Back at X" reports stamped this hour, open
+  tickets, "Out on jobs" (team and back time, no outcome), "Done earlier" (past reports). Earned
+  total counts returned jobs only. Teams back at 5pm or later are stamped on the result screen.
+- "Next hour" asks for a second tap when an expiring job has no team and someone is free, so
+  the prompt never hints at fit.
+- `canAssign` is the only legality check; a refused team shows a toast.
+- The result screen reveals per job: team, stamp, line, tag chips, need bars against engine
+  `teamSkills` (overshoot as "11/9", zeros when missed) and the why line.
+- localStorage moved to `ojd:v3:`, so v2 progress is dropped and the new tips show once.
