@@ -17,19 +17,21 @@ luck. Sending the right person to the right job fits that: the rules are small, 
 the hard part, and a good plan can be proven to be the best one. A recruitment agency gives
 it a setting Reddit already jokes about every day: the tech job hunt. The CV lines, job posts
 and rejection lines are written in the voice of job-hunt communities such as r/csMajors and
-r/recruitinghell. The research notes are in `docs/humour-notes.md`.
+r/recruitinghell. The applicants come from there too: the Larper, OpenToWork, the
+Vibecoder and others like them. The research notes are in `docs/humour-notes.md`.
 
 TODO: CONFIRM OR DELETE THIS SENTENCE: The core idea came from the game Dispatch, where you send the right team member to each call.
 
 ## What it does
 
-You are a recruiter at a small tech recruitment agency for one shift, 9am to 5pm, played in 8
-one-hour turns. Your lobby has 5 seats. Three regulars come every day (Eddie, Zed and
-Marisol), 2 new applicants join them at 9am, and 10 walk-ins wait in a queue. 12 to 14 job
+You are a recruiter at a tech recruitment agency in a glass office tower, for one shift,
+9am to 5pm, played in 8 one-hour turns. Your lobby has 5 seats. Three regulars come every
+day (Larper, OpenToWork and Vibecoder), 2 new applicants join them at 9am, and 10 walk-ins
+wait in a queue. Every applicant is a job-hunt character with a short, funny description. 12 to 14 job
 posts arrive during the shift and expire after 1 or 2 hours.
 
 A post shows its role, its tags and what it needs in three skills: Code, Logic and People.
-An applicant shows a CV line and a score in each skill. Every applicant also has a hidden
+An applicant shows a description, a CV line and a score in each skill. Every applicant also has a hidden
 trait tied to one tag. On a post with that tag it adds 2 or takes away 2. The CV line hints
 at it. "Camera off since 2021. Mic off since 2022." is not someone to send to a post tagged
 "Lots of meetings".
@@ -68,6 +70,8 @@ awarded at 85%, 60% and 35% of perfect.
 
 ### Polish
 
+- The look is a recruitment agency in a city office tower: a skyline behind the glass, navy
+  and cobalt colours and clean sans-serif type.
 - The play screen fits a 360 x 640 window with no page scroll. Only the job board list
   scrolls.
 - `docs/screens/` holds screenshots of the screens at 360 x 640 and 1024 x 768, including
@@ -109,11 +113,11 @@ awarded at 85%, 60% and 35% of perfect.
 
 - A new shift is generated from the UTC date. A scheduled job creates the day's post at
   00:05 UTC with no manual step. A moderator menu item can also create it.
-- Shifts are built from parts: 64 names, 16 traits, 73 CV lines, 60 normal posts and 8 team
-  posts. A day uses 12 new applicants and 12 to 14 posts.
+- Shifts are built from parts: a cast of job-hunt characters, 16 traits, CV lines, 60 normal
+  posts and 8 team posts. A day uses 12 new applicants and 12 to 14 posts.
 - A normal post is not used again on the next 2 days, and a team post not on the next 3.
-- The three regulars return every day with a fixed trait, so players learn them. Each has 6
-  CV lines that rotate by day.
+- The three regulars, Larper, OpenToWork and Vibecoder, return every day with a fixed trait,
+  so players learn them.
 - An exact solver computes the perfect score for every day. A quality gate regenerates a day,
   up to 24 tries, when it is too easy or too harsh for a simple greedy player.
 - Each day depends on the day before through the burnt out and fired up regulars.

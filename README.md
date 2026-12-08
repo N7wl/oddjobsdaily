@@ -2,12 +2,16 @@
 
 A daily puzzle game for Reddit, built on Devvit Web.
 
-You are a recruiter at a small tech recruitment agency. Each day brings one shift, from 9am to
-5pm. Applicants wait in your lobby. Job posts arrive on the board and expire. You read the
+You are a recruiter at a tech recruitment agency high up in a glass office tower. Each day
+brings one shift, from 9am to 5pm. Applicants wait in your lobby. They are characters from
+the tech job hunt, like the Larper, OpenToWork and the Vibecoder. Job posts arrive on the board and expire. You read the
 posts and the CVs, then send applicants to interviews. Hired applicants earn you a fee and a
 new walk-in takes their seat. Rejected applicants come back and tell you what went wrong.
 Everyone gets the same shift, and there is no luck, so there is an exact perfect score to
 chase.
+
+The look is a city office: a skyline behind the glass, navy and cobalt colours and clean
+sans-serif type.
 
 The Reddit app name and the repository are still `oddjobsdaily`. The name on screen, in post
 titles and in share text is Now Hiring (`GAME_NAME` in `src/shared/config.ts`).
@@ -15,7 +19,7 @@ titles and in share text is Now Hiring (`GAME_NAME` in `src/shared/config.ts`).
 ## Screens
 
 These images are in `docs/screens/`. They come from the dev preview, which uses one fixed
-practice shift, so the names in them are not the day's real applicants.
+practice shift, so the applicants in them are not the day's real ones.
 
 | File | Shows |
 | ---- | ----- |
@@ -34,11 +38,13 @@ Most scenes also have a 1024x768 version in the same folder.
 
 - The shift is 8 one-hour turns. The first turn starts at 9am, the last starts at 4pm, and
   the shift ends at 5pm.
-- The lobby has 5 seats. At 9am it holds 3 regulars, who come every day (Eddie, Zed and
-  Marisol), and 2 new applicants. Another 10 walk-ins wait in a queue.
+- The lobby has 5 seats. At 9am it holds 3 regulars, who come every day (Larper, OpenToWork
+  and Vibecoder), and 2 new applicants. Another 10 walk-ins wait in a queue. Walk-ins are
+  other job-hunt characters of the same kind.
 - Each day has 12 to 14 job posts. A post shows its title, client, role, tags, pay, interview
   length, how long it stays open, and what it needs in three skills: Code, Logic and People.
-- Each applicant shows a name, a CV line and a score from 1 to 5 in each skill.
+- Each applicant shows a character name, a short description, a CV line and a score from 1
+  to 5 in each skill.
 - Every applicant has one hidden trait. A trait is tied to one tag, for example "Lots of
   meetings" or "Fully remote". On a post with that tag the trait adds 2 or takes away 2 from
   every needed skill. The trait shows as "???" until it is revealed. The CV line often hints
@@ -109,13 +115,12 @@ average score. One button posts a spoiler-free summary as a comment on the post.
 
 - The day is the UTC date. The shift is generated from a seed based on that date, so the same
   date always gives the same shift and every player gets the same one.
-- A shift is built from parts in `src/shared/content/`: 64 first names, 16 traits (one that
-  adds 2 and one that takes away 2 for each of the 8 tags), 73 CV lines (49 hint at a trait,
-  24 are neutral), 60 normal posts (12 for each of the 5 roles), 8 team posts and 3 regulars
-  with 6 CV lines each.
-- The 12 new applicants of a day each get a name, three skills that add up to 9, a trait, a
-  CV line and a short role text. Two times out of three the CV line is one that hints at the
-  trait. Names do not repeat within a day.
+- A shift is built from parts in `src/shared/content/`: a cast of job-hunt characters, 16
+  traits (one that adds 2 and one that takes away 2 for each of the 8 tags), CV lines, 60
+  normal posts (12 for each of the 5 roles), 8 team posts and the 3 regulars.
+- The 12 new applicants of a day are characters from the cast. Each gets three skills that
+  add up to 9, a trait, a short description and a CV line that can hint at the trait. No
+  character appears twice in a day.
 - The day gets 12 to 14 posts, and exactly 1 of them is the team post. 2 or 3 posts arrive at
   9am, at most 3 arrive per hour, and none arrive in the last hour. Each post stays open for 1
   or 2 hours.
@@ -174,7 +179,7 @@ the labels on screen. `src/shared/config.ts` maps them to Code, Logic and People
 | `src/client/dev`         | Dev-only preview of every screen with a fixed practice shift. Not part of the build. |
 | `src/server`             | Hono server: API routes, menu item, install trigger, scheduled job. |
 | `src/shared`             | Types, config, the engine, the seeded random generator and unit tests. |
-| `src/shared/content`     | Names, traits, CV lines, regulars, posts and team posts.           |
+| `src/shared/content`     | Characters, traits, CV lines, regulars, posts and team posts.      |
 | `docs/RECRUITER_SPEC.md` | The current rules. This is the source of truth.                    |
 | `SPEC.md`                | The rules of the earlier version (v3). Kept for history.           |
 | `DECISIONS.md`           | Choices made during the build, with reasons.                       |

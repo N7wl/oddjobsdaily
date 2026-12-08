@@ -42,9 +42,10 @@ Times that matter on the last morning (Malaysia time, Wed 9 Dec):
 ## Step 3: set up the subreddit
 
 - [ ] The app is installed on the test subreddit
-- [ ] The subreddit runs the new version: the post in the feed shows the NOW HIRING sign.
-      If it still shows the earlier game, the subreddit is on an old version of the app and
-      needs updating before anything else.
+- [ ] The subreddit runs the new version: the post in the feed has the city look (navy and
+      cobalt, skyline) and the lobby has Larper, OpenToWork and Vibecoder. If it still shows
+      the cork board or Eddie, Zed and Marisol, the subreddit is on an old version of the app
+      and needs updating before anything else.
 - [ ] The subreddit type is set to PUBLIC in its settings
 - [ ] The subreddit has under 200 members
 
@@ -55,7 +56,7 @@ Times that matter on the last morning (Malaysia time, Wed 9 Dec):
 - [ ] If the title shows the earlier game's name, the post was made before the rename. The
       app makes one post per UTC day per subreddit and never renames it. Use the next day's
       post instead: it appears at 08:05 Malaysia time, or from the menu item after 08:00.
-- [ ] The post in the feed shows the sign, the shift number and "Start shift"
+- [ ] The post in the feed shows the city look, the shift number and "Start shift"
 - [ ] "Start shift" opens the game
 - [ ] Played one full shift on mobile
 - [ ] Played one full shift on desktop
