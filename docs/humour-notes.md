@@ -1,6 +1,6 @@
 # Humour notes: job hunting and tech hiring (Dec 2026)
 
-For Odd Jobs Daily CV lines and returning-applicant feedback. All paraphrased. Priority: csMajors voice, then recruitinghell, then wider job-hunt subs.
+For Now Hiring CV lines and returning-applicant feedback. All paraphrased. Priority: csMajors voice, then recruitinghell, then wider job-hunt subs.
 
 ## 1. Sources
 
