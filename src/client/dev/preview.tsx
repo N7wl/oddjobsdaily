@@ -359,9 +359,13 @@ const view = () => {
       return play(2, 1, true);
     case 'result':
     case 'resultpromo':
+    case 'resultopen':
+    case 'resultnostats':
     case 'resultfew':
     case 'resultlocal':
     case 'resultarchive': {
+      // resultopen: every interview listed; resultnostats: nobody else has finished yet.
+      if (scene === 'resultopen') click('.all-toggle', 150);
       const result = previewResult();
       const local = scene === 'resultlocal';
       return (
@@ -379,7 +383,7 @@ const view = () => {
                   result,
                   assignments: null,
                 },
-            community: local ? null : community(scene === 'resultfew' ? 3 : 132),
+            community: local || scene === 'resultnostats' ? null : community(scene === 'resultfew' ? 3 : 132),
             local,
             fresh: true,
           }}

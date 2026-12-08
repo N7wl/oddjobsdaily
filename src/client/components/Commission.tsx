@@ -15,6 +15,8 @@ type CommissionProps = {
   delayMs: number;
   className: string;
   style: CSSProperties | undefined;
+  /** Inside the result hero: no panel or heading; today's fees already show above it. */
+  bare?: boolean;
 };
 
 const COUNT_MS = 900;
@@ -24,7 +26,7 @@ const COUNT_MS = 900;
  * rank title, a bar to the next rank and, when today's fees crossed a
  * threshold, the promotion (old title to new title).
  */
-export const Commission = ({ career, day, archive, animate, delayMs, className, style }: CommissionProps) => {
+export const Commission = ({ career, day, archive, animate, delayMs, className, style, bare = false }: CommissionProps) => {
   const counted = !archive && career.lastDay === day;
   const today = counted ? career.lastFees : 0;
   const before = career.fees - today;
@@ -48,11 +50,18 @@ export const Commission = ({ career, day, archive, animate, delayMs, className, 
   const progress = go ? career.progress : startProgress;
   const toNext = career.nextAt !== null ? career.nextAt - career.fees : 0;
 
+  const Wrap = bare ? 'div' : 'section';
   return (
-    <section className={`panel commission px-4 py-3 ${className}`} style={style} aria-labelledby="commission-title">
-      <h2 id="commission-title" className="label m-0 text-steel">
-        Commission
-      </h2>
+    <Wrap
+      className={bare ? `hero-rank ${className}` : `panel commission px-4 py-3 ${className}`}
+      style={style}
+      aria-labelledby={bare ? undefined : 'commission-title'}
+    >
+      {!bare && (
+        <h2 id="commission-title" className="label m-0 text-steel">
+          Commission
+        </h2>
+      )}
       {promoted && (
         <div
           className="promo mt-2"
@@ -69,6 +78,18 @@ export const Commission = ({ career, day, archive, animate, delayMs, className, 
           </span>
         </div>
       )}
+      {bare ? (
+        <div className="mt-2 flex items-end justify-between gap-3">
+          <p className="m-0 min-w-0">
+            <span className="label block text-steel">{archive ? 'Your rank (archive shifts are off the books)' : 'Your rank'}</span>
+            <span className="hero-rank-title">{career.title}</span>
+          </p>
+          <p className="m-0 shrink-0 text-right">
+            <span className="font-display text-[16px] leading-[20px] font-bold tabular-nums">{bigMoney(shown)}</span>
+            <span className="label block text-steel">lifetime</span>
+          </p>
+        </div>
+      ) : (
       <div className="mt-2 flex items-end justify-between gap-2">
         <p className="m-0 text-[13px] leading-[18px]">
           {archive ? (
@@ -84,7 +105,8 @@ export const Commission = ({ career, day, archive, animate, delayMs, className, 
           <span className="label block text-steel">lifetime</span>
         </p>
       </div>
-      <p className="m-0 mt-1 font-display text-[17px] leading-[21px] font-bold">{career.title}</p>
+      )}
+      {!bare && <p className="m-0 mt-1 font-display text-[17px] leading-[21px] font-bold">{career.title}</p>}
       <div
         className="rank-bar mt-[6px]"
         role="progressbar"
@@ -103,6 +125,6 @@ export const Commission = ({ career, day, archive, animate, delayMs, className, 
         {career.hires} {career.hires === 1 ? 'hire' : 'hires'} in {career.shifts}{' '}
         {career.shifts === 1 ? 'shift' : 'shifts'}
       </p>
-    </section>
+    </Wrap>
   );
 };

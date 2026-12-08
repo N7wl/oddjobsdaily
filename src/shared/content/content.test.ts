@@ -13,6 +13,7 @@ import { CHEMISTRY } from './chemistry.ts';
 import { CONTENT } from './index.ts';
 import { type Strength, needStrength, readWant } from './jargon.ts';
 import { POSTS } from './posts.ts';
+import { OPENING_PROMPTS, REVIEW_LINES, TEASERS } from './voice.ts';
 import { REGULARS } from './regulars.ts';
 import { TEAM_POSTS } from './teamPosts.ts';
 import { TRAITS } from './traits.ts';
@@ -120,6 +121,9 @@ const playerText = (): [string, string][] => {
   for (const b of BIG_TECH) {
     out.push([`big tech ${b.id} name`, b.name], [`big tech ${b.id} team`, b.team], [`big tech ${b.id} personality`, b.personality]);
   }
+  for (const [g, lines] of Object.entries(REVIEW_LINES)) lines.forEach((l, i) => out.push([`review ${g} ${i}`, l]));
+  OPENING_PROMPTS.forEach((l, i) => out.push([`opening prompt ${i}`, l]));
+  TEASERS.forEach((l, i) => out.push([`teaser ${i}`, l]));
   return out;
 };
 

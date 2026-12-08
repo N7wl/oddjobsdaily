@@ -2,12 +2,13 @@ import { navigateTo, showToast } from '@devvit/web/client';
 import { type CSSProperties, useEffect, useState } from 'react';
 import { beatPercent, gradeFor } from '../../shared/career';
 import { GAME_NAME, ROLE_LABELS, TAG_LABELS } from '../../shared/config';
-import { allApplicants, effectiveSkills, teamKey, teamLabel } from '../../shared/engine';
+import { allApplicants, buildShareText, effectiveSkills, teamKey, teamLabel } from '../../shared/engine';
+import { type Highlight, countdownLabel, funStat, highlightsOf, msToNextShift, reviewLine } from '../../shared/payoff';
 import type { CommunityStats, JobResult, Outcome, Puzzle, ShiftJob, ShiftWorker, Skill } from '../../shared/types';
 import { useCountUp, useReducedMotion } from '../hooks/useMotion';
 import type { Archive, ResultView } from '../hooks/useShift';
 import { postShare } from '../lib/api';
-import { BIG_TECH_TAG, bigTechVerdict, isBigTech } from '../lib/bigTech';
+import { BIG_TECH_TAG, isBigTech } from '../lib/bigTech';
 import { cardMoney, cardMoneyText } from '../lib/feedback';
 import { crowdLine } from '../lib/liveHour';
 import {
@@ -282,6 +283,47 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
   );
 };
 
+/** Ticks every second: the live countdown to the next shift. */
+const useNow = (live: boolean): number => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!live) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [live]);
+  return now;
+};
+
+type HighlightCardProps = { item: Highlight };
+
+/** One highlight: faces, the heading, name and post in one line, a figure. */
+const HighlightCard = ({ item }: HighlightCardProps) => (
+  <li className="hl-card" data-kind={item.kind}>
+    <span className="hl-faces" aria-hidden="true">
+      {item.workers.length === 0 ? (
+        <span className="hl-empty" />
+      ) : (
+        item.workers.slice(0, 3).map((w) => (
+          <span key={w.id} className="mini-portrait">
+            <WorkerPortrait name={w.name} age={w.age} look={w.look} size={item.workers.length > 1 ? 30 : 40} />
+          </span>
+        ))
+      )}
+    </span>
+    <span className="flex min-w-0 flex-1 flex-col">
+      <span className="hl-heading label">
+        {item.bigTech && <span className="big-tag">{BIG_TECH_TAG}</span>}
+        {item.heading}
+      </span>
+      <span className="hl-line">
+        <strong>{item.name}</strong>
+        <span className="text-steel"> · {item.post}</span>
+      </span>
+    </span>
+    <span className="hl-figure">{item.figure}</span>
+  </li>
+);
+
 export const ResultScreen = ({
   puzzle,
   view,
@@ -291,10 +333,12 @@ export const ResultScreen = ({
   const { result, player, community, local } = view;
   const [share, setShare] = useState<ShareState>('idle');
   const [refreshing, setRefreshing] = useState(false);
+  const [allOpen, setAllOpen] = useState(false);
   const reduced = useReducedMotion();
   const [intro, setIntro] = useState(() => view.fresh && !reduced);
   const shownScore = useCountUp(result.score, SCORE_COUNT_MS, intro, intro ? 0 : result.score);
   const fadeAt = restAt(result.stars);
+  const now = useNow(!reduced && archive === null);
 
   useEffect(() => {
     if (!intro) return;
@@ -302,7 +346,7 @@ export const ResultScreen = ({
     return () => window.clearTimeout(id);
   }, [intro, fadeAt]);
 
-  // Everything but the score and stars waits for them during the intro.
+  // Everything but the score, grade and stars waits for them during the intro.
   const late = intro ? 'anim-fade' : '';
   const lateStyle: CSSProperties | undefined = intro ? { animationDelay: `${fadeAt}ms` } : undefined;
   const skipIntro = () => {
@@ -337,75 +381,126 @@ export const ResultScreen = ({
     }
   };
 
-  const pct = percentOf(result.score, result.perfectScore);
   const grade = gradeFor(result.score, result.perfectScore);
-  const beat = community !== null ? beatPercent(community.scoreCounts, result.score) : null;
-  // The day's one Big Tech post gets its own line under the score.
-  const bigJob = puzzle.jobs.find(isBigTech);
-  const bigResult = result.jobs.find((jr) => jr.jobId === bigJob?.id);
-  const bigLine = bigTechVerdict(
-    bigJob,
-    bigResult,
-    teamLabel((bigResult?.workerIds ?? []).flatMap((id) => applicants.filter((w) => w.id === id)).map((w) => w.name))
-  );
-  const hasCommunity = community !== null && community.players >= 1;
+  const review = reviewLine(grade.grade, puzzle.day);
+  const highlights = highlightsOf(puzzle, result);
+  const beat = community !== null ? beatPercent(community.scoreCounts ?? {}, result.score) : null;
+  const fun = funStat(puzzle, community, MIN_PLAYERS_FOR_PICKS);
+  const hasCommunity = community !== null && community.players >= 1 && (beat !== null || fun !== null);
   const burnt = community ? workerName(community.tomorrow.burntOutId) : null;
   const fired = community ? workerName(community.tomorrow.firedUpId) : null;
   const timesSent = (id: string | null): number =>
     id === null ? 0 : (community?.workerUse[id] ?? 0);
+  const shareText = buildShareText(puzzle, result, player?.career.title);
+  const gradeDelay = intro ? { animationDelay: `${SCORE_COUNT_MS}ms` } : undefined;
 
   return (
-<div className="screen office overflow-y-auto" onPointerDown={skipIntro} onKeyDown={skipIntro}>
-      <main className="mx-auto flex w-full max-w-[560px] flex-col gap-3 px-3 py-4">
-        <section className="panel px-4 pt-4 pb-3 text-center">
+    <div className="screen office overflow-y-auto" onPointerDown={skipIntro} onKeyDown={skipIntro}>
+      <main className="result-col mx-auto flex w-full flex-col gap-4 px-3 py-4">
+        <section className="panel hero" aria-labelledby="hero-title">
           <p className={`label m-0 text-steel ${late}`} style={lateStyle}>
             {archive !== null
-              ? `Archive shift #${puzzle.shiftNumber} · ${shortDay(puzzle.day)} · Placement report`
-              : `${GAME_NAME} · Shift #${puzzle.shiftNumber} · Placement report`}
+              ? `Archive shift #${puzzle.shiftNumber} · ${shortDay(puzzle.day)} · Performance review`
+              : `${GAME_NAME} · Shift #${puzzle.shiftNumber} · Performance review`}
           </p>
-          <div className="mt-2 flex items-center justify-center gap-3">
-            <Stars count={result.stars} size={44} startMs={intro ? SCORE_COUNT_MS : null} />
-            <span className={`grade-badge ${late}`} style={lateStyle} data-grade={grade.grade}>
-              <span className="sr-only">Grade </span>
-              {grade.grade}
-            </span>
-          </div>
-          <h1 className="m-0 mt-1 font-display text-[28px] leading-[34px] font-bold">
-            <span className="sr-only">
-              {money(result.score)} of {money(result.perfectScore)}
-            </span>
-            <span aria-hidden="true">
-              <span className="tabular-nums">{money(shownScore)}</span>{' '}
-              <span className="text-[17px] font-normal">
-                of {money(result.perfectScore)}
+          <div className="hero-top">
+            <div className="grade-stamp-wrap">
+              <span
+                className={`grade-stamp ${intro ? 'anim-slam' : ''}`}
+                style={gradeDelay}
+                data-grade={grade.grade}
+              >
+                <span className="sr-only">Grade </span>
+                {grade.grade}
               </span>
-            </span>
-          </h1>
-          <p className={`m-0 text-[13px] leading-[18px] text-steel ${late}`} style={lateStyle}>
-            {pct}% of a perfect shift
-          </p>
-          <p className={`grade-verdict m-0 mt-1 ${late}`} style={lateStyle}>
-            {grade.verdict}
-          </p>
-          {beat !== null && (
-            <p className={`m-0 mt-1 text-[13px] leading-[18px] font-bold ${late}`} style={lateStyle}>
-              You beat {beat}% of today&apos;s recruiters
+              <Stars count={result.stars} size={22} startMs={intro ? SCORE_COUNT_MS : null} />
+            </div>
+            <div className="hero-money">
+              <p className="label m-0 text-steel">Today&apos;s commission</p>
+              <h1 id="hero-title" className="hero-score m-0">
+                <span className="sr-only">
+                  {money(result.score)} of {money(result.perfectScore)} perfect
+                </span>
+                <span aria-hidden="true" className="tabular-nums">
+                  {money(shownScore)}
+                </span>
+              </h1>
+              <p className="hero-of m-0" aria-hidden="true">
+                of {money(result.perfectScore)} perfect
+              </p>
+            </div>
+          </div>
+          <blockquote className={`review-line ${late}`} style={lateStyle}>
+            {review}
+          </blockquote>
+          {!local && player !== null && (
+            <Commission
+              career={player.career}
+              day={puzzle.day}
+              archive={archive !== null}
+              animate={view.fresh && !reduced}
+              delayMs={view.fresh && !reduced ? fadeAt + FADE_MS : 0}
+              className={late}
+              style={lateStyle}
+              bare
+            />
+          )}
+          {local && (
+            <p className={`memo m-0 mt-3 px-3 py-2 text-left text-[13px] leading-[18px] ${late}`} style={lateStyle}>
+              Scored on this device only. Log in to save your shift, climb the ranks, keep a streak and see how
+              everyone else did.
             </p>
           )}
-          {bigLine !== null && (
-            <p className={`big-line m-0 mt-2 ${late}`} style={lateStyle} data-landed={bigLine.landed}>
-              <span className="big-tag">{BIG_TECH_TAG}</span>
-              <span className="min-w-0 flex-1">{bigLine.text}</span>
+        </section>
+
+        {highlights.length > 0 && (
+          <section className={`panel section-pad ${late}`} style={lateStyle} aria-labelledby="hl-title">
+            <h2 id="hl-title" className="section-title">
+              Shift highlights
+            </h2>
+            <ul className="hl-list">
+              {highlights.map((h) => (
+                <HighlightCard key={h.kind} item={h} />
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {!local && hasCommunity && community !== null && (
+          <section className={`panel section-pad ${late}`} style={lateStyle} aria-live="polite">
+            <h2 className="section-title">Today&apos;s recruiters</h2>
+            {beat !== null && (
+              <p className="beat-line m-0">
+                You beat <strong>{beat}%</strong> of today&apos;s recruiters
+              </p>
+            )}
+            {fun !== null && <p className="fun-line m-0">{fun}</p>}
+            <p className="m-0 mt-2 text-[13px] leading-[18px] text-steel">
+              {community.players} {community.players === 1 ? 'recruiter has' : 'recruiters have'} clocked out ·
+              average {money(Math.round(community.avgScore))}
             </p>
-          )}
-          {(!local || archive !== null) && (
-            <div className={`score-actions mt-3 pt-3 ${late}`} style={lateStyle}>
+          </section>
+        )}
+
+        {(!local || archive !== null) && (
+          <section className={`panel section-pad ${late}`} style={lateStyle} aria-labelledby="back-title">
+            <h2 id="back-title" className="section-title">
+              {archive === null ? 'Come back tomorrow' : 'This was an archive shift'}
+            </h2>
+            <div className="comeback">
               {archive === null && player !== null && (
-                <p className="m-0 shrink-0 text-left">
-                  <span className="block font-display text-[17px] leading-[21px] font-bold">
-                    {player.streak}-day streak
+                <p className="streak-box m-0">
+                  <span className="streak-num">{player.streak}</span>
+                  <span className="flex flex-col">
+                    <strong>{player.streak === 1 ? 'day streak' : 'day streak'}</strong>
+                    <span className="label text-steel">Best {player.bestStreak}</span>
                   </span>
-                  <span className="label block text-steel">Best: {player.bestStreak}</span>
+                </p>
+              )}
+              {archive === null && (
+                <p className="next-shift m-0">
+                  <span className="label text-steel">Next shift in</span>
+                  <span className="next-clock tabular-nums">{countdownLabel(msToNextShift(now))}</span>
                 </p>
               )}
               {archive !== null && archive.todayPostUrl !== null && (
@@ -419,72 +514,66 @@ export const ResultScreen = ({
                   Today&apos;s shift
                 </button>
               )}
-              {!local && (
-                <button
-                  type="button"
-                  className="btn-primary flex-auto"
-                  disabled={share !== 'idle'}
-                  onClick={() => void shareResult()}
-                >
-                  {share === 'pending'
-                    ? 'Posting...'
-                    : share === 'done'
-                      ? 'Shared'
-                      : 'Share to comments'}
-                </button>
+              {archive !== null && archive.todayPostUrl === null && (
+                <p className="m-0 text-[13px] leading-[18px] text-steel">
+                  Today&apos;s shift is posted just after midnight UTC.
+                </p>
               )}
             </div>
-          )}
-          {archive !== null && archive.todayPostUrl === null && (
-            <p className={`m-0 mt-2 text-[12px] leading-[17px] text-steel ${late}`} style={lateStyle}>
-              Today&apos;s shift is posted just after midnight UTC.
-            </p>
-          )}
-          {local && (
-            <p className={`memo m-0 mt-3 px-3 py-2 text-left text-[12px] leading-[17px] ${late}`} style={lateStyle}>
-              Scored on this device only. Log in to save your shift, keep a
-              streak and see how everyone else did.
-            </p>
-          )}
-        </section>
-
-        {!local && player !== null && (
-          <Commission
-            career={player.career}
-            day={puzzle.day}
-            archive={archive !== null}
-            animate={view.fresh && !reduced}
-            delayMs={view.fresh && !reduced ? fadeAt + FADE_MS : 0}
-            className={late}
-            style={lateStyle}
-          />
+          </section>
         )}
 
-        <section
-          aria-labelledby="reveal-title"
-          className={`panel px-3 pt-3 pb-1 ${late}`}
-          style={lateStyle}
-        >
-          <h2 id="reveal-title" className="label m-0 text-steel">
-            Post by post: tap one to see who really fitted
-          </h2>
-          <ul className="m-0 mt-1 list-none p-0">
-            {result.jobs.map((jr, i) => (
-              <ResultRow
-                key={jr.jobId}
-                puzzle={puzzle}
-                applicants={applicants}
-                jr={jr}
-                first={i === 0}
-                picked={pickLine(community, jr)}
-              />
-            ))}
-          </ul>
+        {!local && (
+          <section className={`panel section-pad share-panel ${late}`} style={lateStyle} aria-labelledby="share-title">
+            <h2 id="share-title" className="section-title">
+              Tell the thread
+            </h2>
+            <button
+              type="button"
+              className="btn-primary w-full"
+              disabled={share !== 'idle'}
+              onClick={() => void shareResult()}
+            >
+              {share === 'pending' ? 'Posting...' : share === 'done' ? 'Shared to comments' : 'Share to comments'}
+            </button>
+            <p className="label m-0 mt-3 text-steel">What gets posted (no spoilers)</p>
+            <pre className="share-preview">{shareText}</pre>
+          </section>
+        )}
+
+        <section className={`panel section-pad ${late}`} style={lateStyle} aria-labelledby="reveal-title">
+          <button
+            type="button"
+            className="all-toggle"
+            aria-expanded={allOpen}
+            aria-controls="reveal-list"
+            onClick={() => setAllOpen((v) => !v)}
+          >
+            <span id="reveal-title" className="section-title m-0">
+              See every interview
+            </span>
+            <span className="label text-steel">{result.jobs.length} posts</span>
+            <span className="result-caret" aria-hidden="true" data-open={allOpen} />
+          </button>
+          {allOpen && (
+            <ul id="reveal-list" className="m-0 mt-1 list-none p-0">
+              {result.jobs.map((jr, i) => (
+                <ResultRow
+                  key={jr.jobId}
+                  puzzle={puzzle}
+                  applicants={applicants}
+                  jr={jr}
+                  first={i === 0}
+                  picked={pickLine(community, jr)}
+                />
+              ))}
+            </ul>
+          )}
         </section>
 
         {!local && (
-          <section className={`panel px-4 py-3 ${late}`} style={lateStyle} aria-live="polite">
-            <h2 className="label m-0 text-steel">Tomorrow at the agency</h2>
+          <section className={`panel section-pad ${late}`} style={lateStyle} aria-live="polite">
+            <h2 className="section-title">Tomorrow at the agency</h2>
             <div className="memo mt-2 px-3 py-2 text-[13px] leading-[19px]">
               {burnt === null && fired === null ? (
                 <p className="m-0">Too close to call. More shifts needed.</p>
@@ -505,23 +594,14 @@ export const ResultScreen = ({
                 </>
               )}
             </div>
-            {hasCommunity && community && (
-              <p className="m-0 mt-2 text-[12px] leading-[17px]">
-                {community.players}{' '}
-                {community.players === 1 ? 'player has' : 'players have'}{' '}
-                finished the shift · average {money(Math.round(community.avgScore))}
-              </p>
-            )}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn-quiet flex-1"
-                disabled={refreshing}
-                onClick={() => void refresh()}
-              >
-                {refreshing ? 'Refreshing...' : 'Refresh community'}
-              </button>
-            </div>
+            <button
+              type="button"
+              className="btn-quiet mt-3 w-full"
+              disabled={refreshing}
+              onClick={() => void refresh()}
+            >
+              {refreshing ? 'Refreshing...' : 'Refresh community'}
+            </button>
           </section>
         )}
       </main>

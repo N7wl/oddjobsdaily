@@ -585,6 +585,329 @@
     line-height: 16px;
   }
 
+  /* ---------- result: the payoff ---------- */
+
+  .result-col {
+    max-width: 560px;
+  }
+
+  .section-pad {
+    padding: 16px 18px 18px;
+  }
+
+  .section-title {
+    margin: 0 0 12px;
+    font-family: var(--font-display);
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 800;
+    color: var(--color-ink);
+  }
+
+  /* the hero: the review card, navy band on top like the sign */
+  .hero {
+    padding: 16px 18px 18px;
+    border-top: 6px solid var(--color-tower);
+    border-radius: 8px 8px 14px 14px;
+  }
+
+  .hero-top {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-top: 14px;
+  }
+
+  .grade-stamp-wrap {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* the grade, pressed on like a rubber stamp */
+  .grade-stamp {
+    display: grid;
+    place-items: center;
+    width: 84px;
+    height: 84px;
+    border: 4px solid currentColor;
+    border-radius: 12px;
+    color: var(--color-ink);
+    background: var(--color-card);
+    box-shadow: inset 0 0 0 3px var(--color-card), inset 0 0 0 5px currentColor;
+    font-family: var(--font-display);
+    font-size: 54px;
+    line-height: 1;
+    font-weight: 900;
+    rotate: -6deg;
+  }
+
+  .grade-stamp[data-grade='S'] {
+    color: var(--color-tower);
+    background: var(--color-lanyard);
+    box-shadow: inset 0 0 0 3px var(--color-lanyard), inset 0 0 0 5px currentColor;
+  }
+
+  .grade-stamp[data-grade='A'] {
+    color: var(--color-great);
+  }
+
+  .grade-stamp[data-grade='B'] {
+    color: var(--color-cobalt);
+  }
+
+  .grade-stamp[data-grade='C'] {
+    color: var(--color-ok);
+  }
+
+  .grade-stamp[data-grade='D'] {
+    color: var(--color-rejected);
+  }
+
+  .hero-money {
+    min-width: 0;
+  }
+
+  .hero-score {
+    font-family: var(--font-display);
+    font-size: clamp(40px, 12vw, 54px);
+    line-height: 1;
+    font-weight: 900;
+    color: var(--color-ink);
+    margin-top: 4px;
+  }
+
+  .hero-of {
+    margin-top: 4px;
+    font-size: 14px;
+    line-height: 18px;
+    color: var(--color-steel);
+  }
+
+  /* the manager's one line */
+  .review-line {
+    margin: 16px 0 0;
+    padding: 10px 14px;
+    border-left: 4px solid var(--color-lanyard);
+    border-radius: 0 8px 8px 0;
+    background: var(--color-card-dim);
+    font-size: 15px;
+    line-height: 21px;
+    font-style: italic;
+  }
+
+  .hero-rank {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-hairline);
+  }
+
+  .hero-rank-title {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 19px;
+    line-height: 23px;
+    font-weight: 800;
+  }
+
+  .hero-rank .rank-bar {
+    height: 12px;
+    margin-top: 8px;
+  }
+
+  /* highlights: three compact cards */
+  .hl-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hl-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-hairline);
+    border-left: 5px solid var(--color-great);
+    border-radius: 10px;
+    background: var(--color-card);
+  }
+
+  .hl-card[data-kind='miss'] {
+    border-left-color: var(--color-rejected);
+  }
+
+  .hl-card[data-kind='ghosted'] {
+    border-left-color: var(--color-missed);
+    background: var(--color-card-dim);
+  }
+
+  .hl-faces {
+    display: flex;
+    flex: none;
+    margin-left: 2px;
+  }
+
+  .hl-faces > .mini-portrait + .mini-portrait {
+    margin-left: -10px;
+  }
+
+  .hl-empty {
+    width: 40px;
+    height: 40px;
+    border: 2px dashed var(--color-hairline);
+    border-radius: 6px;
+  }
+
+  .hl-heading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-steel);
+  }
+
+  .hl-heading .big-tag {
+    font-size: 10px;
+    line-height: 14px;
+    padding: 0 5px;
+  }
+
+  .hl-line {
+    margin-top: 2px;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 19px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hl-figure {
+    flex: none;
+    font-family: var(--font-display);
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 800;
+  }
+
+  .hl-card[data-kind='hire'] .hl-figure {
+    color: var(--color-great);
+  }
+
+  .hl-card[data-kind='miss'] .hl-figure {
+    color: var(--color-rejected);
+  }
+
+  .hl-card[data-kind='ghosted'] .hl-figure {
+    color: var(--color-missed);
+    font-size: 13px;
+  }
+
+  /* the crowd */
+  .beat-line {
+    font-family: var(--font-display);
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 700;
+  }
+
+  .beat-line strong {
+    color: var(--color-cobalt);
+  }
+
+  .fun-line {
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--color-cobalt-wash);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  /* come back: streak and the clock to the next shift */
+  .comeback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .streak-box,
+  .next-shift {
+    display: flex;
+    flex: 1 1 140px;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--color-card-dim);
+  }
+
+  .streak-num {
+    font-family: var(--font-display);
+    font-size: 36px;
+    line-height: 1;
+    font-weight: 900;
+    color: var(--color-cobalt);
+  }
+
+  .next-shift {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    background: var(--color-tower);
+  }
+
+  .next-shift .label {
+    color: #b8c4d6;
+  }
+
+  .next-clock {
+    font-family: var(--font-display);
+    font-size: 22px;
+    line-height: 26px;
+    font-weight: 800;
+    color: var(--color-lanyard);
+  }
+
+  /* share: the button and exactly what gets posted */
+  .share-preview {
+    margin: 6px 0 0;
+    padding: 10px 12px;
+    border: 1px dashed var(--color-hairline);
+    border-radius: 8px;
+    background: var(--color-card-dim);
+    font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    font-size: 12px;
+    line-height: 18px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* "See every interview" */
+  .all-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-ink);
+    font: inherit;
+    text-align: left;
+  }
+
+  .all-toggle .section-title {
+    flex: 1;
+  }
+
   /* the Big Tech line on the result screen */
   .big-line {
     display: flex;
