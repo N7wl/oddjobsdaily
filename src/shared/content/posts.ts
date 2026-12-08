@@ -27,7 +27,7 @@ const FRONTEND: JobDef[] = [
     lines: {
       great:
         '{worker} got the job and a family nickname on day one. Nobody asked {worker} first.',
-      ok: '{worker} got hired, just about. The family is "still getting used to" {worker}.',
+      ok: '{worker} got hired, just about. The family "does not do pay rises", but there is a meditation app.',
       missed: 'Nobody was sent. The family ate the quarterly pizza alone.',
     },
   },
@@ -67,7 +67,7 @@ const FRONTEND: JobDef[] = [
     pay: 50,
     lines: {
       great:
-        '{worker} locked in and built the page in one night. The founder cried a little. Hired on the spot.',
+        '{worker} built the page in one night and got the offer at sunrise. {worker}: "THE WAR IS OVER."',
       ok: '{worker} shipped the page with a typo in the company name. Close enough. Hired.',
       missed:
         'Nobody was sent. The launch is now "tomorrow", as it has been all month. Delulu.',
@@ -141,7 +141,7 @@ const FRONTEND: JobDef[] = [
     title: 'Remote UI Dev, Camera Optional',
     client: 'Sofa Systems',
     blurb:
-      "Work from anywhere with wifi. Nobody on the team has ever met. We think it's going great. Hard to tell.",
+      "Fully remote, so 8,000 people applied in 5 days. Nobody on the team has ever met. We think it's going great. Hard to tell.",
     role: 'frontend',
     tags: ['remote'],
     needs: { muscle: 4 },
@@ -268,7 +268,7 @@ const BACKEND: JobDef[] = [
     title: 'Entry-Level Backend Dev',
     client: 'Moss & Modem',
     blurb:
-      'Entry level, they said. Needs 5 years with a tool that came out last year. Must be cracked. Job title: junior.',
+      'Entry level. Needs 5 years with a tool from last year, two degrees and 3 languages. Must be cracked. Job title: junior.',
     role: 'backend',
     tags: ['startup'],
     needs: { muscle: 4, brains: 4 },
@@ -302,7 +302,7 @@ const BACKEND: JobDef[] = [
         '{worker} passed all 7 rounds. The dog was the hardest one. Hired.',
       ok: 'The dog was not sure about {worker}. The other 6 rounds said yes. Hired, just about.',
       missed:
-        'Nobody was sent. They added an 8th round anyway. At this point it is rage bait.',
+        'Nobody was sent. After 7 rounds they picked an "internal candidate". It was the dog.',
     },
   },
   {
@@ -352,7 +352,7 @@ const BACKEND: JobDef[] = [
     title: 'Remote Systems Plumber',
     client: 'Pipe Dream Hosting',
     blurb:
-      'Connect system A to system B from home. Nobody will speak to you for weeks. Some people call that a perk.',
+      'Connect system A to system B from home. Nobody will speak to you for weeks. After 2,000 unanswered applications, you are ready.',
     role: 'backend',
     tags: ['remote'],
     needs: { muscle: 5 },
@@ -435,7 +435,7 @@ const BACKEND: JobDef[] = [
     title: "Fix-It Dev at the Client's Desk",
     client: 'Pointing Finger Group',
     blurb:
-      "You sit in the client's office, five days a week, and fix whatever they point at. They point a lot.",
+      'Sit in the client\'s office, five days a week, and fix what they point at. Week one is an unpaid "trial task". They point a lot.',
     role: 'backend',
     tags: ['clients', 'office'],
     needs: { muscle: 3, brains: 2 },
@@ -540,7 +540,7 @@ const DATA: JobDef[] = [
     title: 'AI Trainer: Cat or Not Cat',
     client: 'Not Cat Labs',
     blurb:
-      'Click "cat" or "not cat" 6,000 times a day, from home, so the AI can feel smart. Dogs are a trick question.',
+      'Click "cat" or "not cat" 6,000 times a day, from home, so the AI can feel smart. Degree required. Dogs are a trick question.',
     role: 'data',
     tags: ['ai', 'remote'],
     needs: { brains: 3 },
@@ -603,7 +603,7 @@ const DATA: JobDef[] = [
     title: 'Night Shift Number Watcher',
     client: 'Nightlight Cloud',
     blurb:
-      'Watch the numbers all night. If the line goes red, wake up somebody braver. That is the whole job.',
+      'Watch the numbers all night. If the line goes red, wake up somebody braver. Entry level. Needs 5 years of staying awake.',
     role: 'data',
     tags: ['oncall'],
     needs: { brains: 3 },
@@ -613,7 +613,7 @@ const DATA: JobDef[] = [
     pay: 30,
     lines: {
       great:
-        '{worker} spotted the red line at 4am and woke the right person. Hired.',
+        "{worker} saw the red line at 4am and woke the right person. The first reply of {worker}'s job hunt. Hired.",
       ok: '{worker} woke the wrong person, but politely. The line got fixed. Hired.',
       missed:
         'Nobody was sent. The line went red at 4am. Nobody was there to see it.',
@@ -645,7 +645,7 @@ const DATA: JobDef[] = [
     title: 'Data Scientist, AI in Everything',
     client: 'Lukewarm Labs',
     blurb:
-      'AI-maxxing: we put AI in the office kettle, the lift and the payroll. Come in and find out if any of it works. Quietly.',
+      'AI-maxxing: there is AI in the office kettle, the lift, payroll and the interview you are about to have. Come in and see what works.',
     role: 'data',
     tags: ['ai', 'office'],
     needs: { brains: 6 },
@@ -784,7 +784,7 @@ const QA: JobDef[] = [
     lines: {
       great:
         "{worker} got hired. For real. The job existed all along. We're so back.",
-      ok: '{worker} got an offer after 14 months of this post. The client seemed surprised too. Hired.',
+      ok: '{worker} got the offer after 14 months. It was rescinded, then un-rescinded by lunch. Hired.',
       missed: 'Nobody was sent. The post will be back on Monday. It always is.',
     },
   },
@@ -895,7 +895,7 @@ const QA: JobDef[] = [
     title: 'Remote Game Tester',
     client: 'Grindset Games',
     blurb:
-      'Walk into the same wall 400 times and write down what happens. From home. Not a side quest. The whole quest.',
+      'Walk into the same wall 400 times and write down what happens. From home. After 1,000 job applications, you know the feeling.',
     role: 'qa',
     tags: ['remote'],
     needs: { brains: 3 },
@@ -957,7 +957,7 @@ const QA: JobDef[] = [
     title: 'Chatbot Manners Tester',
     client: 'Polite Reply AI',
     blurb:
-      'Our support bot keeps telling customers "skill issue". Chat with it all day. Report every rude reply.',
+      'Our support bot keeps telling customers "skill issue". It also screens our job applicants. Chat with it all day. Report every rude reply.',
     role: 'qa',
     tags: ['ai', 'clients'],
     needs: { brains: 2, charm: 3 },
@@ -978,7 +978,7 @@ const QA: JobDef[] = [
     title: 'Sign-Off Lead, Real Pen',
     client: 'Stamp & Seal Software',
     blurb:
-      'Nothing ships without 5 meetings and your signature. In the office. On paper. With a pen that we provide.',
+      'Nothing ships without 5 meetings and your signature. In the office. On paper. Perks: a pen. The pen is the whole benefits package.',
     role: 'qa',
     tags: ['meetings', 'office'],
     needs: { brains: 3, charm: 4 },
@@ -1044,7 +1044,7 @@ const INTERN: JobDef[] = [
     title: 'Intern (3 Jobs in 1)',
     client: 'Scrappy & Co',
     blurb:
-      'The pay is "experience" plus a small number. You will do 3 jobs. One of them is the founder\'s.',
+      'The pay is "exposure". You will do 3 jobs. One is the founder\'s. Requires 2 past internships. Yes, for an internship.',
     role: 'intern',
     tags: ['startup'],
     needs: { muscle: 2, charm: 2 },
@@ -1095,7 +1095,7 @@ const INTERN: JobDef[] = [
     pay: 20,
     lines: {
       great:
-        '{worker} said hello in all 40 chats and 6 people replied. That never happens. Hired.',
+        '{worker} said hello in all 40 chats and got 6 replies. That beats 2,000 job applications. Hired.',
       ok: '{worker} was hired, just about. Half the team still thinks {worker} is a bot.',
       missed: 'Nobody was sent. The 40 group chats stay as quiet as the void.',
     },
@@ -1105,7 +1105,7 @@ const INTERN: JobDef[] = [
     title: 'Intern for the Old System',
     client: 'Hand-Me-Down Systems',
     blurb:
-      'Nobody else wants to touch it, so it is yours. The manual is a photo of a whiteboard from 2012. Half of it is wiped.',
+      'Nobody else will touch it, so it is yours. "We will train you": the manual is a photo of a whiteboard from 2012. Half is wiped.',
     role: 'intern',
     tags: ['legacy'],
     needs: { muscle: 2, brains: 3 },
@@ -1125,7 +1125,7 @@ const INTERN: JobDef[] = [
     title: 'Support Desk Intern',
     client: 'Hold Music Ltd',
     blurb:
-      'Answer the phones, nights included. Everyone who calls is upset. None of it is your fault. The callers will not agree.',
+      'Answer the phones, nights included. Every caller is upset. None of it is your fault. There were 3 interview rounds for this. Three.',
     role: 'intern',
     tags: ['clients', 'oncall'],
     needs: { charm: 3, brains: 2 },
@@ -1179,7 +1179,7 @@ const INTERN: JobDef[] = [
         '{worker} got the internship and a "we\'ll see" about the return offer. That is the best case.',
       ok: '{worker} got in, just about. The return offer is still "being discussed".',
       missed:
-        'Nobody was sent. The return offer was discussed again. No result.',
+        "Nobody was sent. The return offer went to a director's godson, who never interned.",
     },
   },
   {
@@ -1229,7 +1229,7 @@ const INTERN: JobDef[] = [
     title: 'Intern, You Are the Scanner',
     client: 'Tall Pile Paperworks',
     blurb:
-      'Type 3,000 paper forms into the office computer. The scanner broke in 2016. You are the scanner now.',
+      "Type 3,000 paper forms into the office computer. The scanner broke in 2016. You are the scanner now. Master's degree preferred.",
     role: 'intern',
     tags: ['legacy', 'office'],
     needs: { muscle: 2, brains: 2 },

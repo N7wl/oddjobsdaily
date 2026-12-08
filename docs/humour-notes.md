@@ -155,3 +155,25 @@ Marks: [S] means safe to use, [D] means dated, [A] means avoid.
 8. Returning applicants are petty but harmless, never threatening.
 9. CV lines should be specific and weird, with exact counts and odd skills.
 10. Skip memes tied to one month.
+
+## 8. What the top posts say (read directly, Dec 2026)
+
+Section 1 was written without Reddit access. This list comes from saved copies of the 100 top posts of r/csMajors and of r/recruitinghell (titles and post text only; the files stay out of the repo). These are the jokes and complaints that come up most, in our own words. Game text uses the ideas, never a sentence from a post.
+
+1. People send hundreds or thousands of applications and hear nothing back, and they post the count like a score.
+2. One opening draws thousands of applicants in a few days, so nobody believes a person reads the CV.
+3. Entry-level posts ask for years of experience, extra degrees and several languages, and internships ask for past internships.
+4. A gap on the CV is treated like a crime, even when the gap was spent applying.
+5. The job goes to somebody's friend, relative or "internal candidate", and referrals beat everything else.
+6. AI interviewers and chatbots run the first rounds, and candidates troll them until they break.
+7. Online tests are passed in full and still end in an automatic rejection, or get sent by mistake and taken back.
+8. Offers are rescinded after they are accepted, sometimes after the person has already resigned.
+9. Ghost jobs stay posted for months and get reposted, and the first "offer" in a year turns out to be a scam.
+10. When an offer finally lands, the post is a victory cry: "the war is over", followed by the stats.
+11. Hiring takes five or more rounds, even for low-paid roles, and can still end in silence or a last-minute cancellation.
+12. The same person is told they are underqualified for one role and overqualified for the next one down.
+13. Employers say nobody wants to work while refusing to train anyone, and outsiders answer with "learn a trade".
+14. Interviews turn into free work: long take-home tasks and "trial" projects on real client jobs.
+15. Students lean on AI for everything, vibe code projects they cannot explain, and feel like frauds when it works.
+
+Also common, and left out of the game on purpose: offer-comparison brag posts that depend on real company names, and posts about despair, health and discrimination (see section 6).

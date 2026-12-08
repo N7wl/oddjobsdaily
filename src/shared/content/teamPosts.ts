@@ -12,7 +12,7 @@ export const TEAM_POSTS: JobDef[] = [
     title: 'Demo Day Launch Squad',
     client: 'Napkin Sketch Ventures',
     blurb:
-      'Three people, one app, 48 hours until the investors arrive. The app is a drawing on a napkin. Time to lock in.',
+      'Three people, one app, 48 hours until the investors arrive. The app is a drawing on a napkin. The pay is equity in the napkin.',
     role: 'frontend',
     tags: ['startup'],
     needs: { muscle: 10, charm: 9 },
@@ -148,7 +148,7 @@ export const TEAM_POSTS: JobDef[] = [
     lines: {
       great:
         '{team} won the hackathon without ever meeting. The hoodie is being cut in three. All hired.',
-      ok: '{team} came second. {worker} fell asleep during the final demo. All three hired anyway.',
+      ok: '{team} came second to one student and 5 chatbots. {worker} slept through the demo. All three hired.',
       missed:
         'Nobody was sent. First prize went to one vibe coder and a chatbot.',
     },
@@ -168,7 +168,7 @@ export const TEAM_POSTS: JobDef[] = [
     pay: 80,
     lines: {
       great:
-        "{team} cleared all 212 bugs by Sunday night. Monday's launch was boring. Not cooked. Hired.",
+        '{team} cleared all 212 bugs by Sunday night. Monday was boring. THE WAR IS OVER. All three hired.',
       ok: '{team} fixed 200 bugs. The last 12 are now called "known issues". All three hired.',
       missed:
         'Nobody was sent. They launched with 212 bugs. Then there were 213.',

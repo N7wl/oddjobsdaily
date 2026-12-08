@@ -7,10 +7,13 @@ import { teamKey } from '../../shared/engine';
  * Per-day game data carries a schema version {V}, so data written under
  * other rules is never read back or mixed into the counts:
  *
- *   v5c  "Recruiting Heaven", the job-hunt cast, with chemistry
+ *   v6c  "Recruiting Heaven", the job-hunt cast, with chemistry
  *        (CHEMISTRY_ENABLED true)
- *   v5   "Recruiting Heaven", the job-hunt cast, without chemistry
+ *   v6   "Recruiting Heaven", the job-hunt cast, without chemistry
  *        (CHEMISTRY_ENABLED false)
+ *   v5c/v5 were the same game before the post, CV and feedback texts were
+ *        rewritten. A frozen puzzle holds its texts, so they are never
+ *        read: the day of the rewrite was rebuilt with the new lines.
  *   v4c/v4 were "Now Hiring" with first-name applicants (Eddie, Zed,
  *        Marisol). Their frozen puzzles hold the old names, so they are
  *        never read: the day the cast shipped got a fresh puzzle and post.
@@ -42,7 +45,7 @@ import { teamKey } from '../../shared/engine';
  *   shared:{V}:{day}:{userId}   string  counter; 1 = share comment claimed/posted.
  *
  * The day's Reddit post belongs to the theme, not to the flag: these two
- * carry the FIXED theme version v5, whatever CHEMISTRY_ENABLED says, so
+ * carry the FIXED theme version v5, whatever CHEMISTRY_ENABLED or {V} says, so
  * switching the flag never creates a second post for a day, and a subreddit
  * that already has an older post recorded for a day (an odd-jobs post under
  * the unversioned `day:post:{day}`, or a "Now Hiring" post under
@@ -63,11 +66,11 @@ import { teamKey } from '../../shared/engine';
  * {day} is the UTC date string, {userId} is context.userId (t2_...).
  * Modifiers for day D come from D-1's puzzle and use counts of its 3 regulars
  * under the same version; with no such puzzle for D-1 there are none (so the
- * first v5 day has no burnt out or fired up regular).
+ * first day of a new version has no burnt out or fired up regular).
  */
 
 /** Version of the per-day game data: follows CHEMISTRY_ENABLED (see above). */
-const V = CHEMISTRY_ENABLED ? 'v5c' : 'v5';
+const V = CHEMISTRY_ENABLED ? 'v6c' : 'v6';
 /** Version of the day's post keys: the theme, never the chemistry flag. */
 const POST_V = 'v5';
 
