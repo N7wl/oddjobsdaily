@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ROLE_LABELS, TAG_LABELS } from '../../shared/config';
 import { teamLabel } from '../../shared/engine';
 import type { ApplicantState, ShiftWorker } from '../../shared/types';
@@ -80,6 +81,21 @@ export const PostSheet = ({
   );
   const wants = job.wants ?? [];
 
+  // While picking, the listing never gets shorter than "What they want": the desk gives way first.
+  const wantsRef = useRef<HTMLDivElement>(null);
+  const [floor, setFloor] = useState(0);
+  const [jobOpen, setJobOpen] = useState(false);
+  useLayoutEffect(() => {
+    const box = wantsRef.current;
+    if (state !== 'open' || box === null) return;
+    // Room for the clues and the listing's bottom padding; what is above them scrolls.
+    const measure = () => setFloor(box.offsetHeight + 12);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, [state]);
+
   const big = isBigTech(job);
   const company = companyOf(job);
 
@@ -128,7 +144,12 @@ export const PostSheet = ({
       onClose={onClose}
       maxShare={0.9}
     >
-      <div className="relative px-3 pb-3">
+      <div className={state === 'open' ? 'post-split' : 'relative px-3 pb-3'}>
+        {/* While picking, the listing scrolls on its own above the desk, "What they want" pinned in view. */}
+        <div
+          className={state === 'open' ? 'post-listing' : undefined}
+          style={state === 'open' && floor > 0 ? { minHeight: floor } : undefined}
+        >
         {job.team && (
           <p className="team-note m-0 mb-2">
             <strong>Team post.</strong> Send exactly three. Their skills are added up and judged together: all
@@ -145,10 +166,25 @@ export const PostSheet = ({
           </div>
         )}
         <h3 className="post-part">The job</h3>
-        <p className="post-job">{job.blurb}</p>
+        {state === 'open' ? (
+          // While picking, the blurb is one line until "more" opens it.
+          <div className="post-job-row" data-open={jobOpen}>
+            <p className="post-job">{job.blurb}</p>
+            <button
+              type="button"
+              className="post-more"
+              aria-expanded={jobOpen}
+              onClick={() => setJobOpen((was) => !was)}
+            >
+              {jobOpen ? 'less' : 'more'}
+            </button>
+          </div>
+        ) : (
+          <p className="post-job">{job.blurb}</p>
+        )}
         {wants.length > 0 && (
-          <>
-            <h3 className="post-part mt-2">
+          <div ref={wantsRef} className="post-wants-box">
+            <h3 className="post-part pt-2">
               What they want{job.team ? ', from the three together' : job.slots > 1 ? ', from each person' : ''}
             </h3>
             <ul className="post-wants">
@@ -156,7 +192,7 @@ export const PostSheet = ({
                 <li key={line}>{line}</li>
               ))}
             </ul>
-          </>
+          </div>
         )}
         <div className="mt-2 flex flex-wrap gap-[5px]" aria-label="Tags">
           {job.tags.map((tag) => (
@@ -171,9 +207,10 @@ export const PostSheet = ({
           <li>{payLabel(job)}</li>
           {state === 'open' && <li data-last={left <= 1}>{leftLabel(left)}</li>}
         </ul>
+        </div>
 
         {state === 'open' && (
-          <>
+          <div className="post-desk">
             {coachStep === 1 && <CoachMark step={1} onDismiss={onCoachDismiss} placement="above-picks" />}
             <CardDesk
               job={job}
@@ -182,7 +219,7 @@ export const PostSheet = ({
               draftWorkerIds={draftWorkerIds}
               onToggleWorker={onToggleWorker}
             />
-          </>
+          </div>
         )}
 
         {(state === 'sent' || state === 'out') && assignment !== null && (
