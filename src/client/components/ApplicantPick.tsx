@@ -34,7 +34,8 @@ export const ApplicantPick = ({ worker, state, picked, needed, onTap }: Applican
     : picked
       ? 'Picked. Tap to take them off.'
       : 'Free. Tap to pick.';
-  const label = `${worker.name}${worker.regular ? ', regular' : ''}. ${spokenSkills}.${
+  const stage = worker.stage !== undefined && worker.stage !== '' ? worker.stage : null;
+  const label = `${worker.name}${worker.regular ? ', regular' : ''}.${stage !== null ? ` ${stage}.` : ''} ${spokenSkills}.${
     ribbon !== null ? ` ${ribbon}.` : ''
   } CV: ${worker.bio} ${trait ?? ''} ${status}`;
 
@@ -49,7 +50,7 @@ export const ApplicantPick = ({ worker, state, picked, needed, onTap }: Applican
       onClick={onTap}
     >
       <span className="pick-face" aria-hidden="true">
-        <WorkerPortrait workerId={worker.id} size={36} />
+        <WorkerPortrait name={worker.name} age={worker.age} size={36} />
         {picked && (
           <span className="pick-tick anim-thunk">
             <svg width="12" height="12" viewBox="0 0 12 12">
@@ -84,6 +85,7 @@ export const ApplicantPick = ({ worker, state, picked, needed, onTap }: Applican
             ))}
           </span>
         </span>
+        {stage !== null && <span className="pick-stage">{stage}</span>}
         {away ? (
           <span className="pick-cv">At interview, {due}.</span>
         ) : (

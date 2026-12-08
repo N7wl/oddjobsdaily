@@ -108,7 +108,9 @@ export type RegularDef = Omit<WorkerDef, 'stage' | 'age' | 'about' | 'bio' | 'qu
 };
 
 /**
- * A job post. `needs` and `tags` are VISIBLE during play.
+ * A job post. `tags` are VISIBLE during play; `needs` show only as a clue
+ * per skill (some, solid, heavy: client needLevel) until the interview is
+ * over, then as exact numbers in the report.
  * `slots`: how many people the post takes. Normal posts (team false) take
  * 1 or 2, and each applicant sent is judged ALONE against `needs`, earning
  * `pay` each when hired. The team post (team true) takes exactly 3, judged on

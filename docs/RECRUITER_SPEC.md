@@ -14,9 +14,14 @@ perfect score. Same applicants and posts for everyone each day. The existing com
 (players, average score, "x% sent the same people") stay.
 
 ## What is visible
-- Post: title, client (fictional company), blurb, role, tags (chips), needs (bars with numbers),
-  slots, interview length, pay, time left.
-- Applicant: name, role text, CV line, three skills (Code, Logic, People), status (regulars only).
+- Post: title, client (fictional company), blurb, role, tags (chips), slots, interview length,
+  pay, time left, and a CLUE per needed skill, never the number: "some" (need up to 3),
+  "solid" (4), "heavy" (5 or more). On the team post the bands are for three people
+  together: up to 9, 10-11, 12 or more. Screen reader labels use the same words.
+- After the interview: the report card and the result screen show the exact need next to what
+  the applicant really had (trait and status included).
+- Applicant: name, stage in life, role text, CV line, three skills as numbers (Code, Logic,
+  People), status (regulars only).
 - Hidden: the trait (`quirk`). Revealed only after the applicant comes back rejected, or on the
   result screen. The CV line often hints at it.
 

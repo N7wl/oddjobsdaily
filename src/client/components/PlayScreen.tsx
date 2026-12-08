@@ -286,6 +286,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
             <ReportCards
               cards={cards.list}
               index={cards.index}
+              puzzle={puzzle}
               applicants={applicants}
               timed={timedCards ?? !reduced}
               onNext={nextCard}

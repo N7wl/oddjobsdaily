@@ -30,7 +30,7 @@ day (Larper, OpenToWork and Vibecoder), 2 new applicants join them at 9am, and 1
 wait in a queue. Every applicant is a job-hunt character with a short, funny description. 12 to 14 job
 posts arrive during the shift and expire after 1 or 2 hours.
 
-A post shows its role, its tags and what it needs in three skills: Code, Logic and People.
+A post shows its role, its tags and a clue for each skill it needs (Code, Logic, People): "some", "solid" or "heavy", never the number. The exact need shows in the report after the interview.
 An applicant shows a description, a CV line and a score in each skill. Every applicant also has a hidden
 trait tied to one tag. On a post with that tag it adds 2 or takes away 2. The CV line hints
 at it. "Camera off since 2021. Mic off since 2022." is not someone to send to a post tagged
@@ -53,9 +53,10 @@ awarded at 85%, 60% and 35% of perfect.
 
 - The whole loop is three actions: tap a post, tap people, press "Send". Then press "Next
   hour".
-- Nothing a player needs is hidden behind a number they cannot see. Needs, tags, pay,
-  interview length and time left are on every post. The only secret is the trait, and the CV
-  line is the clue.
+- A post gives clues, not numbers: each needed skill reads "some", "solid" or "heavy". Tags,
+  pay, interview length and time left are on every post, and every report shows the exact
+  need against what the applicant had, so each interview teaches the next one. The other
+  secret is the trait, and the CV line is its clue.
 - A wrong guess is not wasted. The rejected applicant comes back, the feedback line is a
   joke, and the trait is now known for the rest of the shift.
 - After each hour, report cards show what you heard back, one at a time, with a stamp
