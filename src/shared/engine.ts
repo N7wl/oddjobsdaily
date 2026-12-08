@@ -642,16 +642,10 @@ type PayTables = {
    */
   slotValues: number[][];
   /**
-   * Chemistry bound, part 1: pairs of applicants with a positive rule between
-   * them (`plus` = the sum of their positive bonuses). A send in which one of
-   * the two is hired can collect it only once: after that one of them is gone.
+   * Pairs of applicants with a positive rule between them (`plus` = the sum
+   * of their positive bonuses), for the solver's chemistry bound.
    */
   plusPairs: { mask: number; plus: number }[];
-  /**
-   * Chemistry bound, part 2: per post, the most a send with nobody hired can
-   * pay (rules only). Those sends can repeat: everyone comes back.
-   */
-  repeatCap: number[];
 };
 
 /**
@@ -700,10 +694,8 @@ const payTables = (
 
   const options: Option[][] = [];
   const slotValues: number[][] = [];
-  const repeatCap: number[] = [];
   jobs.forEach((job) => {
     const out: Option[] = [];
-    let cap = 0;
     if (job.team) {
       let bestBase = 0;
       for (let a = 0; a < n; a++) {
@@ -716,7 +708,6 @@ const payTables = (
             const mask = (1 << a) | (1 << b) | (1 << c);
             out.push({ mask, hired: base > 0 ? mask : 0, gain, hires: base > 0 ? TEAM_SIZE : 0 });
             bestBase = Math.max(bestBase, base);
-            if (base <= 0) cap = Math.max(cap, gain);
           }
         }
       }
@@ -735,7 +726,6 @@ const payTables = (
           // A rejected partner must add pay; two rejected must pay at all.
           if (hires < 2 && gain <= gx + gy) continue;
           out.push({ mask: (1 << x) | (1 << y), hired, gain, hires });
-          if (hires === 0) cap = Math.max(cap, gain);
         }
       }
       slotValues.push(
@@ -746,9 +736,8 @@ const payTables = (
       );
     }
     options.push(out.sort((p, q) => q.gain - p.gain || p.hires - q.hires || p.mask - q.mask));
-    repeatCap.push(cap);
   });
-  return { options, slotValues, plusPairs, repeatCap };
+  return { options, slotValues, plusPairs };
 };
 
 const idsOf = (applicants: readonly ShiftWorker[], mask: number): string[] => {
@@ -781,11 +770,19 @@ export const greedyPlay = (
   chemistry: readonly ChemistryRule[] = []
 ): SolveResult => {
   const applicants = [...workers, ...walkIns];
-  const { options } = payTables(applicants, jobs, chemistry);
+  return greedyOn(applicants, workers.length, jobs, payTables(applicants, jobs, chemistry).options);
+};
+
+/** greedyPlay on ready-made pay tables. `lobby`: how many applicants start in the lobby. */
+const greedyOn = (
+  applicants: readonly ShiftWorker[],
+  lobby: number,
+  jobs: readonly ShiftJob[],
+  options: readonly Option[][]
+): SolveResult => {
+  const queue = applicants.length - lobby;
   let free = 0;
-  workers.forEach((_, i) => {
-    free |= 1 << i;
-  });
+  for (let i = 0; i < lobby; i++) free |= 1 << i;
   let queued = 0;
   const pulls = new Array<number>(HOURS_PER_SHIFT + 4).fill(0);
   const returns = new Array<number>(HOURS_PER_SHIFT + 4).fill(0);
@@ -794,8 +791,8 @@ export const greedyPlay = (
   let score = 0;
   for (let hour = 0; hour < HOURS_PER_SHIFT; hour++) {
     free |= returns[hour] ?? 0;
-    const arriving = Math.min(pulls[hour] ?? 0, walkIns.length - queued);
-    for (let k = 0; k < arriving; k++) free |= 1 << (workers.length + queued + k);
+    const arriving = Math.min(pulls[hour] ?? 0, queue - queued);
+    for (let k = 0; k < arriving; k++) free |= 1 << (lobby + queued + k);
     queued += arriving;
     jobs.forEach((job, j) => {
       if (done[j] === true) return;
@@ -960,22 +957,29 @@ const solve = (
     for (const value of values) slotValues.push({ j, value });
   });
   slotValues.sort((x, y) => y.value - x.value);
-  const repeatPosts: { j: number; cap: number }[] = [];
-  tables.repeatCap.forEach((cap, j) => {
-    if (cap > 0) repeatPosts.push({ j, cap });
+  // Chemistry bound tables.
+  // hiredPairs: pairs with a positive rule, and the posts on which a send
+  // holding both hires at least one of them.
+  const hiredPairs = tables.plusPairs.map(({ mask, plus }) => {
+    let posts = 0;
+    options.forEach((list, j) => {
+      if (list.some((o) => o.hires > 0 && (o.mask & mask) === mask)) posts |= 1 << j;
+    });
+    return { mask, plus, posts };
   });
-  const { plusPairs } = tables;
+  // idleSends: per post, the sends that hire nobody (they pay by rules only), best first.
+  const idleSends: { j: number; sends: Option[] }[] = [];
+  options.forEach((list, j) => {
+    const sends = list.filter((o) => o.hires === 0);
+    if (sends.length > 0) idleSends.push({ j, sends });
+  });
   /**
-   * Upper bound on the pay still to come. `remaining`: posts still
-   * reachable. `capacity`: applicants who could still be hired. `around`:
-   * those applicants (in the lobby, coming back, or still queued).
-   * Hired pay: every hire uses a different applicant, so at most the best
-   * `capacity` slot values of the remaining posts. Chemistry: a pair with a
-   * positive rule collects it at most once in a send where one of them is
-   * hired (then one is gone); sends with nobody hired pay at most each
-   * remaining post's repeatCap.
+   * Upper bound on the hired pay still to come (no chemistry), by head count.
+   * `remaining`: posts still reachable. `capacity`: applicants who could
+   * still be hired. Every hire uses a different applicant, so at most the
+   * best `capacity` slot values of the remaining posts.
    */
-  const boundOf = (remaining: number, capacity: number, around: number): number => {
+  const headBound = (remaining: number, capacity: number): number => {
     let total = 0;
     let left = capacity;
     for (const { j, value } of slotValues) {
@@ -984,13 +988,114 @@ const solve = (
       total += value;
       left--;
     }
-    for (const { mask, plus } of plusPairs) {
-      if ((mask & ~around) === 0) total += plus;
+    return total;
+  };
+  /**
+   * Upper bound on what chemistry can still add on top of hired pay.
+   * `around`: applicants in the lobby, coming back, or still queued.
+   * A send that hires someone adds at most the positive rules between its
+   * pairs, and each such pair meets that way at most once (then one of the
+   * two is gone), on a remaining post where that can happen. A send that
+   * hires nobody pays by rules only and can repeat on other posts (everyone
+   * comes back): at most each remaining post's best such send among the
+   * applicants around.
+   */
+  const chemistryBound = (remaining: number, around: number): number => {
+    let total = 0;
+    for (const { mask, plus, posts } of hiredPairs) {
+      if ((mask & ~around) === 0 && (posts & remaining) !== 0) total += plus;
     }
-    for (const { j, cap } of repeatPosts) {
-      if ((remaining & (1 << j)) !== 0) total += cap;
+    for (const { j, sends } of idleSends) {
+      if ((remaining & (1 << j)) === 0) continue;
+      for (const send of sends) {
+        if ((send.mask & ~around) !== 0) continue;
+        total += send.gain;
+        break;
+      }
     }
     return total;
+  };
+
+  // Seat bound: the shift with identities forgotten. Every applicant counts
+  // as a seat that can take any slot at that slot's best pay; only time and
+  // head count remain: a post takes seats inside its window, a hire's seat
+  // is empty until the interview ends and is then refilled from the queue.
+  // fills[j]: the ways to fill post j (seats used, best pay for that many).
+  const fills: { seats: number; pay: number }[][] = jobs.map((job, j) => {
+    const values = tables.slotValues[j] ?? [];
+    if (values.length === 0) return [];
+    let pay = 0;
+    const out: { seats: number; pay: number }[] = [];
+    values.forEach((value, k) => {
+      pay += value;
+      if (!job.team) out.push({ seats: k + 1, pay });
+    });
+    // The team post is all or nothing: three seats, the best triple's pay.
+    if (job.team) out.push({ seats: TEAM_SIZE, pay: Math.round(pay) });
+    return out;
+  });
+  // newAt[h]: posts (with a worthwhile send) that arrive at hour h.
+  const newAt = new Array<number>(HOURS_PER_SHIFT + 1).fill(0);
+  jobs.forEach((job, j) => {
+    if ((options[j]?.length ?? 0) > 0 && job.arrives >= 0 && job.arrives < HOURS_PER_SHIFT) {
+      newAt[job.arrives] = (newAt[job.arrives] ?? 0) | (1 << j);
+    }
+  });
+  const seatMemo = new Map<number, number>();
+  const seatRadix = queue + 1;
+  const seatSpan = applicants.length + 1;
+  /**
+   * Most hired pay from the start of hour `h` on, identities forgotten.
+   * `avail`: open posts not sent to yet (posts arriving later are all
+   * available). `seats`: applicants free now. `n1`-`n3`: hires whose
+   * interviews end in 1, 2, 3 hours; each brings a walk-in while the queue
+   * (`q` left) lasts. Never below the true best: any real plan is a plan
+   * here with the same sends, where each hire pays at most its slot's best.
+   */
+  const seatBound = (h: number, avail: number, seats: number, n1: number, n2: number, n3: number, q: number): number => {
+    if (h >= HOURS_PER_SHIFT) return 0;
+    if (n1 > q) n1 = q;
+    if (n2 > q - n1) n2 = q - n1;
+    if (n3 > q - n1 - n2) n3 = q - n1 - n2;
+    if (seats + n1 + n2 + n3 === 0) return 0;
+    const key =
+      (((((h * 2 ** jobCount + avail) * seatSpan + seats) * seatRadix + n1) * seatRadix + n2) * seatRadix + n3) *
+        seatRadix +
+      q;
+    const cached = seatMemo.get(key);
+    if (cached !== undefined) return cached;
+    const open: number[] = [];
+    for (let rest = avail; rest !== 0; rest &= rest - 1) open.push(lowestBitIndex(rest));
+    const arrivingNext = newAt[h + 1] ?? 0;
+    let best = 0;
+    const go = (k: number, free: number, m1: number, m2: number, m3: number, carry: number, gain: number): void => {
+      const j = open[k];
+      if (j === undefined) {
+        const arriving = Math.min(n1 + m1, q);
+        const value = gain + seatBound(h + 1, carry | arrivingNext, free + arriving, n2 + m2, n3 + m3, 0, q - arriving);
+        if (value > best) best = value;
+        return;
+      }
+      go(k + 1, free, m1, m2, m3, (lastHour[j] ?? 0) > h ? carry | (1 << j) : carry, gain);
+      const duration = durations[j] ?? 1;
+      const inShift = h + duration < HOURS_PER_SHIFT;
+      for (const fill of fills[j] ?? []) {
+        if (fill.seats > free) break;
+        const pulls = inShift ? fill.seats : 0;
+        go(
+          k + 1,
+          free - fill.seats,
+          m1 + (duration === 1 ? pulls : 0),
+          m2 + (duration === 2 ? pulls : 0),
+          m3 + (duration === 3 ? pulls : 0),
+          carry,
+          gain + fill.pay
+        );
+      }
+    };
+    go(0, seats, 0, 0, 0, 0, 0);
+    seatMemo.set(key, best);
+    return best;
   };
 
   // Pending pulls never exceed the lobby size (present + pending <= lobby).
@@ -1068,8 +1173,6 @@ const solve = (
   };
 
   type Placement = { j: number; option: Option };
-  const memo = new Map<number | string, number>();
-  const choices = new Map<number | string, Placement[]>();
 
   /**
    * A set of sends made so far within one hour. Two sets that leave the same
@@ -1078,7 +1181,7 @@ const solve = (
    */
   type Node = {
     free: number;
-    /** Posts sent to this hour (post bits). */
+    /** Posts sent to this hour, and open posts decided so far that close after it (post bits). */
     placed: number;
     gain: number;
     /** Hires made this hour ending in 1, 2, 3 hours (walk-in pulls). */
@@ -1089,8 +1192,6 @@ const solve = (
     r1: number;
     r2: number;
     r3: number;
-    /** gain + an upper bound on everything after this node. */
-    potential: number;
     parent: Node | null;
     last: Placement | null;
   };
@@ -1114,33 +1215,201 @@ const solve = (
       r1: node.r1 | (duration === 1 ? back : 0),
       r2: node.r2 | (duration === 2 ? back : 0),
       r3: node.r3 | (duration === 3 ? back : 0),
-      potential: 0,
       parent: node,
       last: { j, option },
     };
   };
 
-  const valueOf = (s: State | null): number => {
-    if (s === null) return 0;
-    const key = keyOf(s);
-    const cached = memo.get(key);
-    if (cached !== undefined) return cached;
+  /** Applicants still in the queue after `queued` have come (applicant bits). */
+  const queueMask = (queued: number): number =>
+    queued >= queue ? 0 : (2 ** (queue - queued) - 1) * 2 ** (lobby + queued);
+
+  /** Upper bound on the pay from state `s` on (see headBound, seatBound, chemistryBound). */
+  const stateBound = (s: State): number => {
+    const here = s.present | s.b1 | s.b2;
+    const hereCount = bitCount(here);
+    const queueLeft = queue - s.queued;
+    const byHead = headBound(s.reachable, hereCount + queueLeft);
+    const bySeat = seatBound(s.hour, s.reachable & (openAt[s.hour] ?? 0), hereCount, s.p1, s.p2, 0, queueLeft);
+    return Math.min(byHead, bySeat) + chemistryBound(s.reachable, here | queueMask(s.queued));
+  };
+
+  /** A state the search has reached, with the best way found to get there. */
+  type Reached = {
+    state: State;
+    /** Most pay collected before this state, over the ways found so far. */
+    paid: number;
+    /** Upper bound on the pay from this state on. */
+    bound: number;
+    /** The state before and that hour's sends (a Node chain); null at the start. */
+    from: Reached | null;
+    via: Node | null;
+    /** `paid` when its sends were last tried (-1: never). */
+    triedAt: number;
+  };
+  const reached = new Map<number | string, Reached>();
+
+  // The search front: reached states waiting for their sends to be tried,
+  // best first (a binary heap on paid + bound, later hours first on ties so
+  // that whole shifts get finished and raise `best` early).
+  type Waiting = { reach: number; paid: number; item: Reached };
+  const front: Waiting[] = [];
+  const ahead = (x: Waiting, y: Waiting): boolean =>
+    x.reach > y.reach || (x.reach === y.reach && x.item.state.hour > y.item.state.hour);
+  const pushFront = (entry: Waiting): void => {
+    let at = front.length;
+    front.push(entry);
+    while (at > 0) {
+      const up = (at - 1) >> 1;
+      const parent = front[up];
+      if (parent === undefined || !ahead(entry, parent)) break;
+      front[at] = parent;
+      at = up;
+    }
+    front[at] = entry;
+  };
+  const popFront = (): Waiting | undefined => {
+    const top = front[0];
+    const last = front.pop();
+    if (top === undefined || last === undefined || front.length === 0) return top;
+    let at = 0;
+    for (;;) {
+      let down = 2 * at + 1;
+      const left = front[down];
+      if (left === undefined) break;
+      const right = front[down + 1];
+      let child = left;
+      if (right !== undefined && ahead(right, left)) {
+        child = right;
+        down++;
+      }
+      if (!ahead(child, last)) break;
+      front[at] = child;
+      at = down;
+    }
+    front[at] = last;
+    return top;
+  };
+
+  // The best whole plan found so far: the greedy player's to begin with.
+  const greedy = greedyOn(applicants, lobby, jobs, options);
+  let best = greedy.score;
+  /** The last sends of the best plan when the search beat the greedy one. */
+  const ending: { last: { from: Reached; via: Node } | null } = { last: null };
+
+  /**
+   * Tries every worthwhile set of sends at a reached state. Any pay total on
+   * the way is a real plan's score (stop sending there), so it can raise
+   * `best`; next states that could still beat `best` join the front. Returns
+   * the most promising of those (null when there is none).
+   */
+  const tryState = (origin: Reached): Reached | null => {
+    const s = origin.state;
     const { hour, mask, queued } = s;
+    const paidBefore = origin.paid;
     const queueLeft = queue - queued;
     // Applicants not free now who could still be hired: coming back, or queued.
-    const waiting = s.b1 | s.b2 | (queueLeft <= 0 ? 0 : (2 ** queueLeft - 1) * 2 ** (lobby + queued));
+    const waiting = s.b1 | s.b2 | queueMask(queued);
     const waitingCount = bitCount(waiting);
-    /** Sets node.potential given the open posts decided so far that expire this hour. */
-    const rate = (node: Node, expired: number): number => {
+    const openNow = openAt[hour] ?? 0;
+    const backCount = bitCount(s.b1 | s.b2);
+    /**
+     * Upper bound on a node's final score: pay so far plus a bound on
+     * everything after it. Hired pay is at most the head-count bound and at
+     * most the seat bound (applicants coming back count as free now, posts
+     * left waiting as still open now: both only loosen it).
+     */
+    const reachOf = (node: Node): number => {
       const here = node.free | node.r1 | node.r2 | node.r3;
-      node.potential =
-        node.gain + boundOf(s.reachable & ~(node.placed | expired), bitCount(here) + waitingCount, here | waiting);
-      return node.potential;
+      const hereCount = bitCount(here);
+      const remaining = s.reachable & ~node.placed;
+      const byHead = headBound(remaining, hereCount + waitingCount);
+      const bySeat = seatBound(hour, remaining & openNow, hereCount + backCount, s.p1 + node.e1, s.p2 + node.e2, node.e3, queueLeft);
+      return paidBefore + node.gain + Math.min(byHead, bySeat) + chemistryBound(remaining, here | waiting);
     };
-    const nextOf = (node: Node): State | null =>
-      enter(
+    /**
+     * Drops from a node what can no longer change anything, so that sets of
+     * sends leading to the same future merge early. `expired`: open posts
+     * already decided this hour that close after it; they count as handled.
+     * Applicants (free or coming back) in no worthwhile send on a post still
+     * to decide or still to come are dropped; pulls are capped by the queue.
+     */
+    const trim = (node: Node, expired: number): void => {
+      node.placed |= expired;
+      const left = s.reachable & ~node.placed;
+      for (let rest = node.free | node.r1 | node.r2 | node.r3; rest !== 0; rest &= rest - 1) {
+        const a = lowestBitIndex(rest);
+        if (((usefulOn[a] ?? 0) & left) !== 0) continue;
+        const bit = ~(1 << a);
+        node.free &= bit;
+        node.r1 &= bit;
+        node.r2 &= bit;
+        node.r3 &= bit;
+      }
+      if (node.e1 > queueLeft) node.e1 = queueLeft;
+      if (node.e2 > queueLeft) node.e2 = queueLeft;
+      if (node.e3 > queueLeft) node.e3 = queueLeft;
+    };
+
+    // The open posts, each with the sends its free applicants allow.
+    type Open = { j: number; duration: number; inShift: boolean; list: Option[] };
+    const open: Open[] = [];
+    let expiring = 0;
+    for (let rest = openNow & ~mask; rest !== 0; rest &= rest - 1) {
+      const j = lowestBitIndex(rest);
+      if ((lastHour[j] ?? 0) <= hour) expiring |= 1 << j;
+      const list = (options[j] ?? []).filter((o) => (o.mask & ~s.present) === 0);
+      if (list.length === 0) continue;
+      const duration = durations[j] ?? 1;
+      open.push({ j, duration, inShift: hour + duration < HOURS_PER_SHIFT, list });
+    }
+
+    // One layer per open post: every node either leaves the post waiting or
+    // makes one of its sends. Each new node is trimmed to what still matters
+    // and nodes with the same key merge (best pay wins). A node that cannot
+    // beat `best` is dropped.
+    let layer: Node[] = [
+      { free: s.present, placed: 0, gain: 0, e1: 0, e2: 0, e3: 0, r1: 0, r2: 0, r3: 0, parent: null, last: null },
+    ];
+    let decided = 0;
+    for (const { j, duration, inShift, list } of open) {
+      decided |= 1 << j;
+      const expired = expiring & decided;
+      const next = new Map<number | string, Node>();
+      const keep = (node: Node): void => {
+        trim(node, expired);
+        if (reachOf(node) <= best) return;
+        const key = nodeKey(node);
+        const existing = next.get(key);
+        if (existing === undefined || node.gain > existing.gain) next.set(key, node);
+      };
+      for (const node of layer) {
+        for (const option of list) {
+          if ((option.mask & ~node.free) !== 0) continue;
+          work++;
+          keep(childOf(node, j, option, duration, inShift));
+        }
+        // Leaving the post waiting: the node itself (its sends above are built already).
+        keep(node);
+      }
+      layer = [...next.values()];
+    }
+    if (work > workLimit) throw new WorkLimitError();
+
+    for (const node of layer) {
+      if (node.last === null) continue;
+      const paid = paidBefore + node.gain;
+      if (paid > best) {
+        best = paid;
+        ending.last = { from: origin, via: node };
+      }
+    }
+    let onward: Reached | null = null;
+    let onwardReach = 0;
+    for (const node of layer) {
+      const next = enter(
         hour + 1,
-        mask | node.placed,
+        mask | node.placed | expiring,
         queued,
         s.p1 + node.e1,
         s.p2 + node.e2,
@@ -1150,136 +1419,74 @@ const solve = (
         s.b2 | node.r2,
         node.r3
       );
-
-    // The open posts, each with the sends its free applicants allow.
-    type Open = { j: number; duration: number; inShift: boolean; list: Option[] };
-    const open: Open[] = [];
-    let expiring = 0;
-    for (let rest = (openAt[hour] ?? 0) & ~mask; rest !== 0; rest &= rest - 1) {
-      const j = lowestBitIndex(rest);
-      if ((lastHour[j] ?? 0) <= hour) expiring |= 1 << j;
-      const list = (options[j] ?? []).filter((o) => (o.mask & ~s.present) === 0);
-      if (list.length === 0) continue;
-      const duration = durations[j] ?? 1;
-      open.push({ j, duration, inShift: hour + duration < HOURS_PER_SHIFT, list });
-    }
-
-    const root: Node = {
-      free: s.present,
-      placed: 0,
-      gain: 0,
-      e1: 0,
-      e2: 0,
-      e3: 0,
-      r1: 0,
-      r2: 0,
-      r3: 0,
-      potential: 0,
-      parent: null,
-      last: null,
-    };
-    // Seed: the greedy set of sends (each post in turn takes its best send).
-    // Its exact value lets the search below drop weak sets as it builds them.
-    let seed = root;
-    for (const { j, duration, inShift, list } of open) {
-      const free = seed.free;
-      const option = list.find((o) => (o.mask & ~free) === 0);
-      if (option !== undefined) seed = childOf(seed, j, option, duration, inShift);
-    }
-    let best = seed.gain + valueOf(nextOf(seed));
-    let bestNode: Node = seed;
-
-    // One layer per open post: every node either leaves the post waiting or
-    // makes one of its sends; nodes with the same key merge (best pay wins).
-    // A node whose pay plus the bound on the rest cannot beat `best` is dropped.
-    let layer: Node[] = [root];
-    let decided = 0;
-    for (const { j, duration, inShift, list } of open) {
-      decided |= 1 << j;
-      const expired = expiring & decided;
-      const next = new Map<number | string, Node>();
-      for (const node of layer) {
-        // Leaving the post waiting keeps the node (its key is unique in the layer).
-        if (rate(node, expired) > best) next.set(nodeKey(node), node);
-        for (const option of list) {
-          if ((option.mask & ~node.free) !== 0) continue;
-          const child = childOf(node, j, option, duration, inShift);
-          work++;
-          if (rate(child, expired) <= best) continue;
-          const childKey = nodeKey(child);
-          const existing = next.get(childKey);
-          if (existing === undefined || child.gain > existing.gain) next.set(childKey, child);
-        }
+      if (next === null) continue;
+      const paid = paidBefore + node.gain;
+      const key = keyOf(next);
+      let item = reached.get(key);
+      if (item === undefined) {
+        item = { state: next, paid, bound: stateBound(next), from: origin, via: node, triedAt: -1 };
+        reached.set(key, item);
+      } else if (paid > item.paid) {
+        item.paid = paid;
+        item.from = origin;
+        item.via = node;
+      } else {
+        continue;
       }
-      layer = [...next.values()];
-    }
-    if (work > workLimit) throw new WorkLimitError();
-
-    // Each node left is one distinct next state. Try them most promising
-    // first; stop when the potential cannot beat the best found, so the
-    // state's value stays exact.
-    for (const node of layer) rate(node, expiring);
-    layer.sort((x, y) => y.potential - x.potential || y.gain - x.gain);
-    for (const node of layer) {
-      if (node.potential <= best) break;
-      const value = node.gain + valueOf(nextOf(node));
-      if (value > best) {
-        best = value;
-        bestNode = node;
+      const reach = paid + item.bound;
+      if (reach <= best) continue;
+      pushFront({ reach, paid, item });
+      if (onward === null || reach > onwardReach || (reach === onwardReach && paid > onward.paid)) {
+        onward = item;
+        onwardReach = reach;
       }
     }
-    const bestChoice: Placement[] = [];
-    for (let node: Node | null = bestNode; node !== null; node = node.parent) {
-      if (node.last !== null) bestChoice.push(node.last);
-    }
-    memo.set(key, best);
-    choices.set(key, bestChoice.reverse());
-    return best;
-  };
-
-  /** The state after `chosen` sends at state `s` (plan replay). */
-  const after = (s: State, chosen: readonly Placement[]): State | null => {
-    let free = s.present;
-    let placed = 0;
-    const pulls = [0, 0, 0, 0];
-    const back = [0, 0, 0, 0];
-    for (const { j, option } of chosen) {
-      const duration = durations[j] ?? 1;
-      free &= ~option.mask;
-      placed |= 1 << j;
-      if (s.hour + duration < HOURS_PER_SHIFT) {
-        pulls[duration] = (pulls[duration] ?? 0) + option.hires;
-        back[duration] = (back[duration] ?? 0) | (option.mask & ~option.hired);
-      }
-    }
-    return enter(
-      s.hour + 1,
-      s.mask | placed,
-      s.queued,
-      s.p1 + (pulls[1] ?? 0),
-      s.p2 + (pulls[2] ?? 0),
-      pulls[3] ?? 0,
-      free,
-      s.b1 | (back[1] ?? 0),
-      s.b2 | (back[2] ?? 0),
-      back[3] ?? 0
-    );
+    return onward;
   };
 
   const start = enter(0, 0, 0, 0, 0, 0, (1 << lobby) - 1, 0, 0, 0);
-  const score = valueOf(start);
-
-  // Replay the stored choices to get a plan that reaches the score.
-  const plan: Assignment[] = [];
-  let state = start;
-  while (state !== null) {
-    const s: State = state;
-    const chosen = choices.get(keyOf(s)) ?? [];
-    for (const { j, option } of chosen) {
-      const job = jobs[j];
-      if (job !== undefined) plan.push({ jobId: job.id, workerIds: idsOf(applicants, option.mask), hour: s.hour });
+  if (start !== null) {
+    const first: Reached = { state: start, paid: 0, bound: stateBound(start), from: null, via: null, triedAt: -1 };
+    reached.set(keyOf(start), first);
+    pushFront({ reach: first.bound, paid: 0, item: first });
+  }
+  // Best first: once the most promising waiting state cannot beat `best`,
+  // nothing can. A state reached again with more pay is tried again.
+  // Each state taken from the front is followed to the end of the shift
+  // through its most promising next state, so `best` rises early.
+  for (let top = popFront(); top !== undefined && top.reach > best; top = popFront()) {
+    if (top.paid < top.item.paid) continue;
+    for (let item: Reached | null = top.item; item !== null && item.triedAt < item.paid; ) {
+      if (item.paid + item.bound <= best) break;
+      item.triedAt = item.paid;
+      item = tryState(item);
     }
-    state = after(s, chosen);
+  }
+
+  // The plan: the greedy one unless the search beat it, else walk back from
+  // the last sends of the best plan to the start.
+  const score = best;
+  let plan: Assignment[] = greedy.plan;
+  if (ending.last !== null) {
+    const steps: { hour: number; sends: Placement[] }[] = [];
+    let origin: Reached | null = ending.last.from;
+    let via: Node | null = ending.last.via;
+    while (origin !== null) {
+      const sends: Placement[] = [];
+      for (let node: Node | null = via; node !== null; node = node.parent) {
+        if (node.last !== null) sends.push(node.last);
+      }
+      steps.push({ hour: origin.state.hour, sends: sends.reverse() });
+      via = origin.via;
+      origin = origin.from;
+    }
+    plan = [];
+    for (const { hour, sends } of steps.reverse()) {
+      for (const { j, option } of sends) {
+        const job = jobs[j];
+        if (job !== undefined) plan.push({ jobId: job.id, workerIds: idsOf(applicants, option.mask), hour });
+      }
+    }
   }
   return { score, plan, work };
 };
