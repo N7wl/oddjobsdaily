@@ -18,6 +18,7 @@ export const TEAM_POSTS: JobDef[] = [
     needs: { muscle: 10, charm: 9 },
     slots: 3,
     team: true,
+    tier: 'normal',
     duration: 2,
     pay: 110,
     lines: {
@@ -38,6 +39,7 @@ export const TEAM_POSTS: JobDef[] = [
     needs: { muscle: 10, brains: 10 },
     slots: 3,
     team: true,
+    tier: 'normal',
     duration: 3,
     pay: 120,
     lines: {
@@ -59,6 +61,7 @@ export const TEAM_POSTS: JobDef[] = [
     needs: { muscle: 12 },
     slots: 3,
     team: true,
+    tier: 'normal',
     duration: 2,
     pay: 100,
     lines: {
@@ -80,6 +83,7 @@ export const TEAM_POSTS: JobDef[] = [
     needs: { brains: 12 },
     slots: 3,
     team: true,
+    tier: 'normal',
     duration: 2,
     pay: 100,
     lines: {
@@ -101,6 +105,7 @@ export const TEAM_POSTS: JobDef[] = [
     needs: { charm: 11 },
     slots: 3,
     team: true,
+    tier: 'normal',
     duration: 2,
     pay: 90,
     lines: {
@@ -122,6 +127,7 @@ export const TEAM_POSTS: JobDef[] = [
     needs: { brains: 9, charm: 9 },
     slots: 3,
     team: true,
+    tier: 'normal',
     duration: 3,
     pay: 100,
     lines: {
@@ -143,6 +149,7 @@ export const TEAM_POSTS: JobDef[] = [
     needs: { muscle: 11 },
     slots: 3,
     team: true,
+    tier: 'normal',
     duration: 2,
     pay: 90,
     lines: {
@@ -164,6 +171,7 @@ export const TEAM_POSTS: JobDef[] = [
     needs: { brains: 10 },
     slots: 3,
     team: true,
+    tier: 'normal',
     duration: 2,
     pay: 80,
     lines: {

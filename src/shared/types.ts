@@ -24,6 +24,17 @@ export type Tag =
 
 export type Role = 'frontend' | 'backend' | 'data' | 'qa' | 'intern';
 
+/** How big the company behind a post is: see JobDef.tier. */
+export type Tier = 'normal' | 'big';
+
+/**
+ * One of the five Big Tech companies: fictional parodies of tech giants,
+ * never a real name. `name` is the `client` of its big tech posts, `team`
+ * the codename of the team that is hiring, `personality` one line about the
+ * place, shown on the post's sheet.
+ */
+export type BigTechDef = { id: string; name: string; team: string; personality: string };
+
 /**
  * great = shortfall 0, hired, 100% of pay.
  * ok = shortfall 1, hired, 60% of pay.
@@ -130,6 +141,14 @@ export type JobDef = {
   needs: Partial<Record<Skill, number>>;
   slots: 1 | 2 | 3;
   team: boolean;
+  /**
+   * 'big' = a Big Tech post: one opening at one of the five Big Tech
+   * companies (`client` is the company's name, see BigTechDef), judged like any normal
+   * post but paying 2.5 to 3 times as much and needing far more. Exactly one
+   * a shift. Every content post says its tier; a post without one (built by
+   * hand, or stored before the tier existed) is 'normal'.
+   */
+  tier?: Tier;
   duration: 1 | 2 | 3;
   pay: number;
   lines: { great: string; ok: string; missed: string };

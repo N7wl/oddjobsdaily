@@ -43,6 +43,8 @@ export type ContentPack = {
   regulars: RegularDef[];
   posts: JobDef[];
   teamPosts: JobDef[];
+  /** Big Tech posts (tier 'big'). A pack without any deals none. */
+  bigPosts?: JobDef[];
   chemistry: ChemistryRule[];
 };
 
@@ -184,6 +186,9 @@ export const starsFor = (score: number, perfectScore: number): 0 | 1 | 2 | 3 => 
   if (score * 20 >= perfectScore * 7) return 1;
   return 0;
 };
+
+/** True for a Big Tech post (JobDef.tier 'big'); a post without a tier is normal. */
+export const isBigTech = (job: Pick<JobDef, 'tier'>): boolean => job.tier === 'big';
 
 /** Most a post can pay: pay per slot on a normal post, pay once on the team post. */
 export const maxPayOf = (job: JobDef): number => (job.team ? job.pay : job.pay * job.slots);
@@ -1602,6 +1607,8 @@ export const repeatGapFor = (poolSize: number): number =>
   poolSize >= (REPEAT_GAP_DAYS + 1) * NORMAL_HAND_SIZE ? REPEAT_GAP_DAYS : SMALL_POOL_REPEAT_GAP_DAYS;
 /** The team post (1 a day, pool >= 6) does not repeat within 4 days. */
 export const TEAM_REPEAT_GAP_DAYS = 3;
+/** The Big Tech post (1 a day, pool of 10) does not repeat within 4 days either. */
+export const BIG_REPEAT_GAP_DAYS = 3;
 /** Dealing replays the decks from this day. Days before it start fresh. */
 export const DEAL_EPOCH = '2026-12-01';
 
@@ -1610,6 +1617,8 @@ export type DealtHand = {
   posts: JobDef[];
   /** The day's team post (1). */
   teamPosts: JobDef[];
+  /** The day's Big Tech post (1, or none when the pack has no Big Tech posts). */
+  bigPosts: JobDef[];
 };
 
 /**
@@ -1674,21 +1683,24 @@ class Deck {
 
 /**
  * The posts dealt for a day: deterministic in (day, pools), replayed day by
- * day from DEAL_EPOCH. Normal and team posts are dealt from separate decks.
+ * day from DEAL_EPOCH. Normal, team and Big Tech posts are dealt from
+ * separate decks, so adding one kind never changes what another deals.
  * Every candidate of the day's quality gate picks its posts from this hand.
  */
 export const dealHand = (
   day: string,
   posts: readonly JobDef[],
-  teamPosts: readonly JobDef[]
+  teamPosts: readonly JobDef[],
+  bigPosts: readonly JobDef[] = []
 ): DealtHand => {
   const normal = new Deck('post', posts, repeatGapFor(posts.length));
   const team = new Deck('team', teamPosts, TEAM_REPEAT_GAP_DAYS);
+  const big = new Deck('big', bigPosts, BIG_REPEAT_GAP_DAYS);
   const target = utcMillis(day);
   const epoch = utcMillis(DEAL_EPOCH);
-  let hand: DealtHand = { posts: [], teamPosts: [] };
+  let hand: DealtHand = { posts: [], teamPosts: [], bigPosts: [] };
   for (let at = Math.min(epoch, target); at <= target; at += MS_PER_DAY) {
-    hand = { posts: normal.deal(NORMAL_HAND_SIZE), teamPosts: team.deal(1) };
+    hand = { posts: normal.deal(NORMAL_HAND_SIZE), teamPosts: team.deal(1), bigPosts: big.deal(1) };
   }
   return hand;
 };
@@ -1814,18 +1826,22 @@ const PATIENCE_WEIGHTS = [1, 3] as const;
 const FIRST_HOUR_WEIGHTS = [1, 1] as const;
 
 /**
- * 12-14 distinct posts from the day's hand, exactly 1 of them the team post.
+ * 12-14 distinct posts from the day's hand, exactly 1 of them the team post
+ * and exactly 1 the Big Tech post (it takes the place of a normal post; a
+ * hand without one keeps that normal post).
  * Arrivals: 2-3 at hour 0, the rest spread over hours 1-6 with at most 3 per
  * hour. Patience 1-2. Sorted by arrival (stable).
  */
 const pickPosts = (rng: Rng, hand: DealtHand): ShiftJob[] => {
+  const bigPosts = hand.bigPosts.slice(0, 1);
   const normalCount = Math.min(
     hand.posts.length,
-    MIN_POSTS_PER_SHIFT - 1 + weightedIndex(rng, POST_COUNT_WEIGHTS)
+    MIN_POSTS_PER_SHIFT - 1 - bigPosts.length + weightedIndex(rng, POST_COUNT_WEIGHTS)
   );
   const chosen = shuffled(rng, [
     ...shuffled(rng, hand.posts).slice(0, normalCount),
     ...hand.teamPosts.slice(0, 1),
+    ...bigPosts,
   ]);
   const firstHour = 2 + weightedIndex(rng, FIRST_HOUR_WEIGHTS);
   const slots: number[] = [];
@@ -1886,7 +1902,7 @@ export const generateCandidate = (
   mods: DayModifiers,
   content: ContentPack,
   options: GenerationOptions = {},
-  hand: DealtHand = dealHand(day, content.posts, content.teamPosts)
+  hand: DealtHand = dealHand(day, content.posts, content.teamPosts, content.bigPosts)
 ): Puzzle => {
   checkContent(content);
   const rng = mulberry32(hashString(`${day}:${salt}`));
@@ -1931,7 +1947,7 @@ export const generateReport = (
 ): GenerationReport => {
   let best: GenerationReport | null = null;
   let tries = 0;
-  const hand = dealHand(day, content.posts, content.teamPosts);
+  const hand = dealHand(day, content.posts, content.teamPosts, content.bigPosts);
   while (tries < MAX_GENERATION_TRIES && (best === null || !best.passed)) {
     const salt = tries;
     tries++;

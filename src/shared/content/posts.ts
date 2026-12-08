@@ -22,6 +22,7 @@ const FRONTEND: JobDef[] = [
     needs: { muscle: 3, charm: 3 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 50,
     lines: {
@@ -42,6 +43,7 @@ const FRONTEND: JobDef[] = [
     needs: { muscle: 4 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 40,
     lines: {
@@ -63,6 +65,7 @@ const FRONTEND: JobDef[] = [
     needs: { muscle: 5 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 50,
     lines: {
@@ -84,6 +87,7 @@ const FRONTEND: JobDef[] = [
     needs: { muscle: 2, charm: 4 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 50,
     lines: {
@@ -105,6 +109,7 @@ const FRONTEND: JobDef[] = [
     needs: { muscle: 4, charm: 2 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 50,
     lines: {
@@ -126,6 +131,7 @@ const FRONTEND: JobDef[] = [
     needs: { muscle: 3, charm: 2 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 40,
     lines: {
@@ -147,6 +153,7 @@ const FRONTEND: JobDef[] = [
     needs: { muscle: 4 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 40,
     lines: {
@@ -167,6 +174,7 @@ const FRONTEND: JobDef[] = [
     needs: { muscle: 6 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 60,
     lines: {
@@ -188,6 +196,7 @@ const FRONTEND: JobDef[] = [
     needs: { muscle: 2, charm: 3 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 40,
     lines: {
@@ -208,6 +217,7 @@ const FRONTEND: JobDef[] = [
     needs: { muscle: 3, charm: 4 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 60,
     lines: {
@@ -229,6 +239,7 @@ const FRONTEND: JobDef[] = [
     needs: { charm: 4 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 40,
     lines: {
@@ -250,6 +261,7 @@ const FRONTEND: JobDef[] = [
     needs: { muscle: 3 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 30,
     lines: {
@@ -274,6 +286,7 @@ const BACKEND: JobDef[] = [
     needs: { muscle: 4, brains: 4 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 60,
     lines: {
@@ -295,6 +308,7 @@ const BACKEND: JobDef[] = [
     needs: { muscle: 3, brains: 3 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 50,
     lines: {
@@ -316,6 +330,7 @@ const BACKEND: JobDef[] = [
     needs: { muscle: 4, brains: 2 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 50,
     lines: {
@@ -337,6 +352,7 @@ const BACKEND: JobDef[] = [
     needs: { muscle: 4 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 40,
     lines: {
@@ -358,6 +374,7 @@ const BACKEND: JobDef[] = [
     needs: { muscle: 5 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 50,
     lines: {
@@ -378,6 +395,7 @@ const BACKEND: JobDef[] = [
     needs: { muscle: 2, brains: 4 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 50,
     lines: {
@@ -399,6 +417,7 @@ const BACKEND: JobDef[] = [
     needs: { brains: 5 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 50,
     lines: {
@@ -420,6 +439,7 @@ const BACKEND: JobDef[] = [
     needs: { muscle: 4, brains: 3 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 60,
     lines: {
@@ -441,6 +461,7 @@ const BACKEND: JobDef[] = [
     needs: { muscle: 3, brains: 2 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 40,
     lines: {
@@ -461,6 +482,7 @@ const BACKEND: JobDef[] = [
     needs: { muscle: 2, brains: 3 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 40,
     lines: {
@@ -481,6 +503,7 @@ const BACKEND: JobDef[] = [
     needs: { muscle: 3, brains: 4 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 60,
     lines: {
@@ -501,6 +524,7 @@ const BACKEND: JobDef[] = [
     needs: { muscle: 3, brains: 3 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 50,
     lines: {
@@ -525,6 +549,7 @@ const DATA: JobDef[] = [
     needs: { brains: 4 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 40,
     lines: {
@@ -546,6 +571,7 @@ const DATA: JobDef[] = [
     needs: { brains: 3 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 30,
     lines: {
@@ -567,6 +593,7 @@ const DATA: JobDef[] = [
     needs: { brains: 5 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 50,
     lines: {
@@ -588,6 +615,7 @@ const DATA: JobDef[] = [
     needs: { brains: 4, muscle: 2 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 50,
     lines: {
@@ -609,6 +637,7 @@ const DATA: JobDef[] = [
     needs: { brains: 3 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 30,
     lines: {
@@ -630,6 +659,7 @@ const DATA: JobDef[] = [
     needs: { brains: 3, muscle: 2 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 40,
     lines: {
@@ -651,6 +681,7 @@ const DATA: JobDef[] = [
     needs: { brains: 6 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 60,
     lines: {
@@ -672,6 +703,7 @@ const DATA: JobDef[] = [
     needs: { brains: 4 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 40,
     lines: {
@@ -693,6 +725,7 @@ const DATA: JobDef[] = [
     needs: { brains: 3, muscle: 4 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 60,
     lines: {
@@ -714,6 +747,7 @@ const DATA: JobDef[] = [
     needs: { brains: 4, muscle: 4 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 60,
     lines: {
@@ -735,6 +769,7 @@ const DATA: JobDef[] = [
     needs: { brains: 3, muscle: 3 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 50,
     lines: {
@@ -756,6 +791,7 @@ const DATA: JobDef[] = [
     needs: { brains: 4 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 40,
     lines: {
@@ -779,6 +815,7 @@ const QA: JobDef[] = [
     needs: { brains: 2, charm: 3 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 40,
     lines: {
@@ -799,6 +836,7 @@ const QA: JobDef[] = [
     needs: { brains: 5 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 50,
     lines: {
@@ -820,6 +858,7 @@ const QA: JobDef[] = [
     needs: { charm: 4 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 40,
     lines: {
@@ -839,6 +878,7 @@ const QA: JobDef[] = [
     needs: { brains: 4 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 40,
     lines: {
@@ -860,6 +900,7 @@ const QA: JobDef[] = [
     needs: { brains: 4, charm: 3 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 60,
     lines: {
@@ -880,6 +921,7 @@ const QA: JobDef[] = [
     needs: { brains: 3, charm: 3 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 50,
     lines: {
@@ -901,6 +943,7 @@ const QA: JobDef[] = [
     needs: { brains: 3 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 30,
     lines: {
@@ -922,6 +965,7 @@ const QA: JobDef[] = [
     needs: { charm: 5 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 50,
     lines: {
@@ -943,6 +987,7 @@ const QA: JobDef[] = [
     needs: { charm: 3 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 30,
     lines: {
@@ -963,6 +1008,7 @@ const QA: JobDef[] = [
     needs: { brains: 2, charm: 3 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 40,
     lines: {
@@ -984,6 +1030,7 @@ const QA: JobDef[] = [
     needs: { brains: 3, charm: 4 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 60,
     lines: {
@@ -1005,6 +1052,7 @@ const QA: JobDef[] = [
     needs: { brains: 2, charm: 4 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 50,
     lines: {
@@ -1029,6 +1077,7 @@ const INTERN: JobDef[] = [
     needs: { muscle: 2, brains: 2 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 20,
     lines: {
@@ -1050,6 +1099,7 @@ const INTERN: JobDef[] = [
     needs: { muscle: 2, charm: 2 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 20,
     lines: {
@@ -1070,6 +1120,7 @@ const INTERN: JobDef[] = [
     needs: { charm: 3 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 20,
     lines: {
@@ -1091,6 +1142,7 @@ const INTERN: JobDef[] = [
     needs: { brains: 2, charm: 2 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 20,
     lines: {
@@ -1111,6 +1163,7 @@ const INTERN: JobDef[] = [
     needs: { muscle: 2, brains: 3 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 30,
     lines: {
@@ -1131,6 +1184,7 @@ const INTERN: JobDef[] = [
     needs: { charm: 3, brains: 2 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 30,
     lines: {
@@ -1152,6 +1206,7 @@ const INTERN: JobDef[] = [
     needs: { brains: 3 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 20,
     lines: {
@@ -1172,6 +1227,7 @@ const INTERN: JobDef[] = [
     needs: { muscle: 2, charm: 3 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 2,
     pay: 30,
     lines: {
@@ -1193,6 +1249,7 @@ const INTERN: JobDef[] = [
     needs: { brains: 2, charm: 3 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 30,
     lines: {
@@ -1214,6 +1271,7 @@ const INTERN: JobDef[] = [
     needs: { brains: 2, charm: 2 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 20,
     lines: {
@@ -1235,6 +1293,7 @@ const INTERN: JobDef[] = [
     needs: { muscle: 2, brains: 2 },
     slots: 1,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 20,
     lines: {
@@ -1256,6 +1315,7 @@ const INTERN: JobDef[] = [
     needs: { charm: 3 },
     slots: 2,
     team: false,
+    tier: 'normal',
     duration: 1,
     pay: 20,
     lines: {
