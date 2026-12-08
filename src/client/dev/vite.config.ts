@@ -7,8 +7,8 @@
 // then open http://localhost:5199/dev/preview.html?scene=board
 // Scenes: board, start, post, postteam, bigtech, postbig (both with &live), applicant, applicantrevealed, mid,
 // sent, done, emptyseat, lasthour, archive, reports, reportrejected, reportghosted,
-// reportteam, reportmissed, result, resultfew, resultlocal, resultarchive,
-// tips, tips2, tips3, tips4, splash, loading, loaderror.
+// reportteam, reportmissed, result, resultpromo, resultfew, resultlocal, resultarchive,
+// tips, tips2, tips3, tips4, splash, splashrank, loading, loaderror.
 // Add &still (no motion, for screenshots), &fonts=fallback (generic
 // families only) or &fonts=wide (Verdana, Courier New, Georgia) to check
 // the layout without the bundled fonts, &stress for the longest texts the

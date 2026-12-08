@@ -4,6 +4,7 @@ import {
   careerFrom,
   EMPTY_CAREER,
   rankTitleFor,
+  type Career,
   type CareerRecord,
 } from '../../shared/career';
 import { scoreShift } from '../../shared/engine';
@@ -87,6 +88,8 @@ const readCareer = async (userId: string): Promise<CareerRecord> => {
     lastFees: toCount(raw.careerDayFees),
   };
 };
+
+export const getCareer = async (userId: string): Promise<Career> => careerFrom(await readCareer(userId));
 
 const CLAIM_TTL_SECONDS = 60 * 60 * 24 * 3;
 

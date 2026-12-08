@@ -57,6 +57,9 @@ export const clockLabel = (h: number, minutes = 0): string => {
 
 export const money = (n: number): string => `$${n}`;
 
+/** "$4,120": a lifetime total, with thousands separators. */
+export const bigMoney = (n: number): string => `$${Math.round(n).toLocaleString('en-US')}`;
+
 /** "+$10" or "-$10": a chemistry bonus. */
 export const signedMoney = (n: number): string => (n < 0 ? `-$${-n}` : `+$${n}`);
 

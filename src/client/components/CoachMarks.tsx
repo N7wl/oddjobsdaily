@@ -1,7 +1,7 @@
 export type CoachPlacement = 'board' | 'above-picks' | 'above-send' | 'above-next';
 
 type CoachMarkProps = {
-  /** 0: read the post, 1: decode what they want and match the CVs, 2: send and press Next hour, 3: the report shows the real numbers, or nothing at all on a ghosting. */
+  /** 0: read the post, 1: decode what they want and match the CVs, 2: send and press Next hour, 3: the report shows the real numbers (or nothing at all on a ghosting), and fees build the career rank. */
   step: number;
   placement: CoachPlacement;
   onDismiss: () => void;
@@ -13,7 +13,7 @@ const TIPS = [
   'Posts pop up as the clock runs. Tap one: the clues are in "What they want"',
   '"Rockstar who ships" = heavy Code. Match the skills, then check the CV',
   'Send your best match before it closes. The hour moves on by itself',
-  'The reply shows the real needs and your fit %. Bad misses may get ghosted',
+  'Replies show your fit %; big misses get ghosted. Fees earn you promotions',
 ];
 
 // board: at the foot of the board, pointing up at the posts. above-picks and

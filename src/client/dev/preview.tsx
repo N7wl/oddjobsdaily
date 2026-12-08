@@ -6,6 +6,7 @@ import '../index.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { startFitText } from '../lib/fitText';
+import { type Career, careerFrom } from '../../shared/career';
 import { canAssign, generatePuzzle, resultsUpTo, scoreShift, teamKey } from '../../shared/engine';
 import { type ReportCard, cardsFor, hired, reportsOf } from '../lib/feedback';
 import { arrivalsAt, boardItems, statesAt } from '../lib/shiftState';
@@ -248,6 +249,7 @@ const community = (players = 132): CommunityStats => {
     day: FIXTURE_DAY,
     players,
     avgScore: 212,
+    scoreCounts: { '320': 31, '410': 44, '480': 26, '560': 18, '640': 9, '700': 4 },
     picks,
     workerUse: Object.fromEntries(puzzle.workers.map((w, i) => [w.id, 40 + i * 23])),
     tomorrow: {
@@ -262,6 +264,15 @@ const community = (players = 132): CommunityStats => {
  * made-up hit is added to the first post two people were sent to, so the
  * chemistry line can be looked at. Dev preview only.
  */
+/**
+ * The career after today's shift. Promotion: Recruiter ($1,300) to Senior
+ * Recruiter; without: Senior Recruiter all along ($3,600 before today).
+ */
+const previewCareer = (score: number, promo: boolean): Career => {
+  const before = promo ? 1300 : 3600;
+  return careerFrom({ fees: before + score, hires: 21, shifts: 6, lastDay: FIXTURE_DAY, lastFees: score });
+};
+
 const previewResult = (): ShiftResult => {
   const result = scoreShift(puzzle, MOVES);
   if (live || result.jobs.some((j) => j.chemistry.length > 0)) return result;
@@ -347,6 +358,7 @@ const view = () => {
     case 'archive':
       return play(2, 1, true);
     case 'result':
+    case 'resultpromo':
     case 'resultfew':
     case 'resultlocal':
     case 'resultarchive': {
@@ -357,7 +369,16 @@ const view = () => {
           puzzle={puzzle}
           view={{
             result,
-            player: local ? null : { username: 'preview', streak: 3, bestStreak: 5, result, assignments: null },
+            player: local
+              ? null
+              : {
+                  username: 'preview',
+                  streak: 3,
+                  bestStreak: 5,
+                  career: previewCareer(result.score, scene === 'resultpromo'),
+                  result,
+                  assignments: null,
+                },
             community: local ? null : community(scene === 'resultfew' ? 3 : 132),
             local,
             fresh: true,
@@ -374,6 +395,18 @@ const view = () => {
     case 'splash':
       // The feed view, before (or without) the server's answer.
       return <Splash />;
+    case 'splashrank':
+      // The feed view once the server has answered: the rank line shows.
+      return (
+        <Splash
+          preview={{
+            shiftNumber: puzzle.shiftNumber,
+            result: null,
+            archive: null,
+            career: careerFrom({ fees: 4120, hires: 37, shifts: 9, lastDay: '', lastFees: 0 }),
+          }}
+        />
+      );
     case 'loading':
       return <LoadingScreen error={null} onRetry={() => undefined} />;
     case 'loaderror':

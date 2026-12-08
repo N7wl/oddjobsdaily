@@ -1,5 +1,6 @@
 import { navigateTo, showToast } from '@devvit/web/client';
 import { type CSSProperties, useEffect, useState } from 'react';
+import { beatPercent, gradeFor } from '../../shared/career';
 import { GAME_NAME, ROLE_LABELS, TAG_LABELS } from '../../shared/config';
 import { allApplicants, effectiveSkills, teamKey, teamLabel } from '../../shared/engine';
 import type { CommunityStats, JobResult, Outcome, Puzzle, ShiftJob, ShiftWorker, Skill } from '../../shared/types';
@@ -21,6 +22,7 @@ import {
   slotsLabel,
   traitEffect,
 } from '../lib/format';
+import { Commission } from './Commission';
 import { NeedBars } from './NeedBars';
 import { RatingStamp } from './RatingStamp';
 import { RollResult } from './ReportEmail';
@@ -336,6 +338,8 @@ export const ResultScreen = ({
   };
 
   const pct = percentOf(result.score, result.perfectScore);
+  const grade = gradeFor(result.score, result.perfectScore);
+  const beat = community !== null ? beatPercent(community.scoreCounts, result.score) : null;
   // The day's one Big Tech post gets its own line under the score.
   const bigJob = puzzle.jobs.find(isBigTech);
   const bigResult = result.jobs.find((jr) => jr.jobId === bigJob?.id);
@@ -359,8 +363,12 @@ export const ResultScreen = ({
               ? `Archive shift #${puzzle.shiftNumber} · ${shortDay(puzzle.day)} · Placement report`
               : `${GAME_NAME} · Shift #${puzzle.shiftNumber} · Placement report`}
           </p>
-          <div className="mt-2">
+          <div className="mt-2 flex items-center justify-center gap-3">
             <Stars count={result.stars} size={44} startMs={intro ? SCORE_COUNT_MS : null} />
+            <span className={`grade-badge ${late}`} style={lateStyle} data-grade={grade.grade}>
+              <span className="sr-only">Grade </span>
+              {grade.grade}
+            </span>
           </div>
           <h1 className="m-0 mt-1 font-display text-[28px] leading-[34px] font-bold">
             <span className="sr-only">
@@ -376,6 +384,14 @@ export const ResultScreen = ({
           <p className={`m-0 text-[13px] leading-[18px] text-steel ${late}`} style={lateStyle}>
             {pct}% of a perfect shift
           </p>
+          <p className={`grade-verdict m-0 mt-1 ${late}`} style={lateStyle}>
+            {grade.verdict}
+          </p>
+          {beat !== null && (
+            <p className={`m-0 mt-1 text-[13px] leading-[18px] font-bold ${late}`} style={lateStyle}>
+              You beat {beat}% of today&apos;s recruiters
+            </p>
+          )}
           {bigLine !== null && (
             <p className={`big-line m-0 mt-2 ${late}`} style={lateStyle} data-landed={bigLine.landed}>
               <span className="big-tag">{BIG_TECH_TAG}</span>
@@ -431,6 +447,18 @@ export const ResultScreen = ({
             </p>
           )}
         </section>
+
+        {!local && player !== null && (
+          <Commission
+            career={player.career}
+            day={puzzle.day}
+            archive={archive !== null}
+            animate={view.fresh && !reduced}
+            delayMs={view.fresh && !reduced ? fadeAt + FADE_MS : 0}
+            className={late}
+            style={lateStyle}
+          />
+        )}
 
         <section
           aria-labelledby="reveal-title"

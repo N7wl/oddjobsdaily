@@ -5,6 +5,7 @@
 // when CHEMISTRY_ENABLED); everything else reads puzzle.chemistry only.
 // NOTE: relative imports inside src/shared must keep the explicit `.ts`
 // extension so `node --test` can load these files directly.
+import { gradeFor } from './career.ts';
 import { CHEMISTRY_ENABLED, GAME_NAME } from './config.ts';
 import { CONTENT } from './content/index.ts';
 import { NO_REPLY_LINES } from './content/noReply.ts';
@@ -2167,10 +2168,18 @@ const squaresFor = (job: ShiftJob, result: JobResult | undefined): string => {
  * Spoiler-free result summary: "Recruiting Heaven #n · score/perfect ★★☆", then one
  * row per arrival hour with the squares of each post in arrival order.
  */
-export const buildShareText = (puzzle: Puzzle, result: ShiftResult): string => {
+/**
+ * Spoiler-free share text. The first line carries the score, stars, the
+ * day's grade and, when given, the player's rank title.
+ */
+export const buildShareText = (puzzle: Puzzle, result: ShiftResult, rankTitle?: string): string => {
   const byJob = new Map(result.jobs.map((r) => [r.jobId, r]));
   const stars = '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars);
-  const lines = [`${GAME_NAME} #${puzzle.shiftNumber} · ${result.score}/${result.perfectScore} ${stars}`];
+  const grade = gradeFor(result.score, result.perfectScore).grade;
+  const rank = rankTitle !== undefined && rankTitle !== '' ? ` · ${rankTitle}` : '';
+  const lines = [
+    `${GAME_NAME} #${puzzle.shiftNumber} · ${result.score}/${result.perfectScore} ${stars} · Grade ${grade}${rank}`,
+  ];
   const hours = [...new Set(puzzle.jobs.map((job) => job.arrives))].sort((a, b) => a - b);
   for (const hour of hours) {
     const squares = puzzle.jobs

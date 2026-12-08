@@ -1,23 +1,32 @@
 import { navigateTo, requestExpandedMode } from '@devvit/web/client';
 import { useEffect, useState } from 'react';
+import type { Career } from '../../shared/career';
 import { GAME_NAME } from '../../shared/config';
 import type { ShiftResult } from '../../shared/types';
 import { getShift } from '../lib/api';
-import { shortDay } from '../lib/format';
+import { bigMoney, shortDay } from '../lib/format';
 import { Stars } from './Stars';
 
-type SplashInfo = {
+export type SplashInfo = {
   shiftNumber: number;
   result: ShiftResult | null;
   /** Set on an old day's post. */
   archive: { day: string; todayPostUrl: string | null } | null;
+  /** null when logged out: no rank line then. */
+  career: Career | null;
 };
 
-export const Splash = () => {
-  const [info, setInfo] = useState<SplashInfo | null>(null);
+type SplashProps = {
+  /** Dev preview only: the server's answer, without asking it. */
+  preview?: SplashInfo;
+};
+
+export const Splash = ({ preview }: SplashProps) => {
+  const [info, setInfo] = useState<SplashInfo | null>(preview ?? null);
 
   // Render first, ask the server afterwards: the button works either way.
   useEffect(() => {
+    if (preview) return;
     let live = true;
     const load = async () => {
       const res = await getShift();
@@ -29,6 +38,7 @@ export const Splash = () => {
             res.data.puzzle.day === res.data.today
               ? null
               : { day: res.data.puzzle.day, todayPostUrl: res.data.todayPostUrl },
+          career: res.data.player.username === 'anonymous' ? null : res.data.player.career,
         });
       }
     };
@@ -36,10 +46,11 @@ export const Splash = () => {
     return () => {
       live = false;
     };
-  }, []);
+  }, [preview]);
 
   const result = info?.result ?? null;
   const archive = info?.archive ?? null;
+  const career = info?.career ?? null;
   const shiftLabel = (): string => {
     if (!info) return "Today's shift";
     if (archive) return `Archive #${info.shiftNumber} · ${shortDay(archive.day)}`;
@@ -76,6 +87,12 @@ export const Splash = () => {
           </p>
         )}
       </div>
+
+      {career !== null && (
+        <p className="splash-rank label m-0 anim-fade">
+          {career.title}, {bigMoney(career.fees)} lifetime
+        </p>
+      )}
 
       <button
         type="button"

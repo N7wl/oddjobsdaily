@@ -3,7 +3,7 @@ import { buildShareText } from '../../shared/engine';
 import type { Puzzle, ShareResponse } from '../../shared/types';
 import { HttpError } from './errors';
 import { sharedKey } from './keys';
-import { getStoredPlay, type Viewer } from './player';
+import { getCareer, getStoredPlay, type Viewer } from './player';
 
 const SHARED_TTL_SECONDS = 60 * 60 * 24 * 14;
 
@@ -48,7 +48,8 @@ export const shareShift = async (
     return { ok: true, message: 'Already shared' };
   }
   try {
-    await postComment(postId, username, buildShareText(puzzle, play.result));
+    const { title } = await getCareer(userId);
+    await postComment(postId, username, buildShareText(puzzle, play.result, title));
     await redis.expire(key, SHARED_TTL_SECONDS);
   } catch (error) {
     await redis.del(key);

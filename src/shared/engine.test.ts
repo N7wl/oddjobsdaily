@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { gradeFor } from './career.ts';
 import { GAME_NAME } from './config.ts';
 import { CONTENT } from './content/index.ts';
 import {
@@ -736,18 +737,21 @@ void test('buildShareText: one square per slot in arrival order, the team post o
     send('one', ['c'], 0),
     send('team', ['d', 'e', 'c'], 1),
   ]);
-  const text = buildShareText({ ...p, shiftNumber: 3 }, result);
+  const text = buildShareText({ ...p, shiftNumber: 3 }, result, 'Senior Recruiter');
   assert.equal(
     text,
     [
-      `${GAME_NAME} #3 · ${result.score}/${p.perfectScore} ${'★'.repeat(result.stars)}${'☆'.repeat(3 - result.stars)}`,
+      `${GAME_NAME} #3 · ${result.score}/${p.perfectScore} ${'★'.repeat(result.stars)}${'☆'.repeat(3 - result.stars)}` +
+        ` · Grade ${gradeFor(result.score, p.perfectScore).grade} · Senior Recruiter`,
       '9am 🟩🟨🟥',
       '10am 🟩',
       '11am ⬛⬛⬛',
     ].join('\n')
   );
   assert.ok(text.startsWith('Recruiting Heaven #3 · '));
-  for (const name of ['A', 'B', 'two', 'team']) assert.ok(!text.includes(` ${name} `));
+  for (const name of ['B', 'two', 'team']) assert.ok(!text.includes(` ${name} `));
+  // Without a rank the first line still carries the grade.
+  assert.ok(must(buildShareText(p, result).split(String.fromCharCode(10))[0]).endsWith(`Grade ${gradeFor(result.score, p.perfectScore).grade}`));
 });
 
 void test('buildShareText: a 2-slot post with one sent shows the rating then a missed square', () => {

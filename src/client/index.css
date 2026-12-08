@@ -495,6 +495,96 @@
     line-height: 17px;
   }
 
+  /* ---------- career: grade, commission, promotion, splash rank ---------- */
+
+  .grade-badge {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 3px solid var(--color-ink);
+    border-radius: 8px;
+    background: var(--color-card);
+    font-family: var(--font-display);
+    font-size: 26px;
+    line-height: 1;
+    font-weight: 800;
+    rotate: -4deg;
+  }
+
+  .grade-badge[data-grade='S'] {
+    background: var(--color-lanyard);
+  }
+
+  .grade-badge[data-grade='A'] {
+    color: var(--color-great);
+    border-color: var(--color-great);
+  }
+
+  .grade-badge[data-grade='D'] {
+    color: var(--color-rejected);
+    border-color: var(--color-rejected);
+  }
+
+  .grade-verdict {
+    font-size: 13px;
+    line-height: 18px;
+    font-style: italic;
+  }
+
+  .rank-bar {
+    height: 10px;
+    border-radius: 5px;
+    background: var(--color-card-dim);
+    box-shadow: inset 0 0 0 1px var(--color-hairline);
+    overflow: hidden;
+  }
+
+  .rank-bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: 5px;
+    background: var(--color-cobalt);
+  }
+
+  .promo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 8px 10px;
+    border: 2px solid var(--color-ink);
+    border-radius: 8px;
+    background: var(--color-lanyard);
+    font-size: 14px;
+    line-height: 19px;
+  }
+
+  .promo-kicker {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--color-ink);
+    color: var(--color-card);
+    font-family: var(--font-label);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .promo-old {
+    color: var(--color-steel);
+  }
+
+  .splash-rank {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--color-tower);
+    color: var(--color-card);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
   /* the Big Tech line on the result screen */
   .big-line {
     display: flex;
@@ -2581,6 +2671,16 @@
 
   .anim-fade {
     animation: fade-in 300ms ease-out both;
+  }
+
+  /* the commission block: the bar fills, a promotion stamps in */
+  .rank-bar-fill {
+    transition: width 900ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  .promo[data-animate='true'] {
+    animation: slam 520ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+    rotate: 0deg;
   }
 
   /* not decoration: a timer, so it runs as long as the card stays up
