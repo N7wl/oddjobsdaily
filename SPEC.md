@@ -1,3 +1,7 @@
+NOTE: this file describes the old v3 game, before the re-theme to Now Hiring. It is kept for history only.
+The current rule set is docs/RECRUITER_SPEC.md. Where the two files disagree, docs/RECRUITER_SPEC.md wins.
+The last v3 commit is tagged pre-recruiter.
+
 SPEC (v3: hidden needs, free team size)
 
 v1 (one worker per job) is tagged v1-solo. v2 (teams capped at teamMax, needs shown) is tagged

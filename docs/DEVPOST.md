@@ -1,107 +1,173 @@
-# Odd Jobs Daily - submission text
+# Now Hiring - submission text
 
-Odd Jobs Daily is a new project. It was built during the hackathon submission period.
+Now Hiring is a new project. It was built during the hackathon submission period.
 
-- App listing: `<app listing link>`
-- Demo post: `<demo post link>`
-- Test subreddit: `<test subreddit name>`
-- Video (optional): `<video link>`
+- App listing: https://developers.reddit.com/apps/oddjobsdaily
+- Demo post: TODO: DEMO POST LINK
+- Test subreddit: TODO: CONFIRM THE PUBLIC TEST SUBREDDIT (`devvit.json` uses `r/oddjobsdaily_dev2`)
+- Repository: https://github.com/N7wl/oddjobsdaily (TODO: CONFIRM THE JUDGES CAN OPEN IT AND THAT `main` HAS THIS VERSION)
+- Video (optional): TODO: VIDEO LINK OR DELETE THIS LINE
+
+The Reddit app name is `oddjobsdaily`. The game's name on screen is Now Hiring.
 
 ## Inspiration
 
 We wanted a daily game that people could compare in the comments without arguing about
-luck. Scheduling puzzles fit that: the rules are small, the plan is the hard part, and a
-good plan can be proven to be the best one. The odd-jobs agency theme gave us a reason to
-write short, dry outcome lines for every job, so a bad plan is still fun to read.
+luck. Sending the right person to the right job fits that: the rules are small, the plan is
+the hard part, and a good plan can be proven to be the best one. A recruitment agency gives
+it a setting Reddit already jokes about every day: the tech job hunt. The CV lines, job posts
+and rejection lines are written in the voice of job-hunt communities such as r/csMajors and
+r/recruitinghell. The research notes are in `docs/humour-notes.md`.
+
+TODO: CONFIRM OR DELETE THIS SENTENCE: The core idea came from the game Dispatch, where you send the right team member to each call.
 
 ## What it does
 
-You run a small odd-jobs agency for one shift, 9am to 5pm, played in 8 one-hour turns.
-12 to 14 jobs arrive during the shift and overlap, so there is always more work than hands.
-A job never shows its numbers. It only tells its story: a keeper who bought a grand piano
-for the top of a ninety-one-step lighthouse, a marquee trying to fly away mid-wedding with
-a crowd of guests inside. You read it, work out what it really takes, and send whoever you think
-fits, from one worker to all five. Everyone on the team is away for the job's duration and
-then comes back. Jobs that wait too long are missed.
+You are a recruiter at a small tech recruitment agency for one shift, 9am to 5pm, played in 8
+one-hour turns. Your lobby has 5 seats. Three regulars come every day (Eddie, Zed and
+Marisol), 2 new applicants join them at 9am, and 10 walk-ins wait in a queue. 12 to 14 job
+posts arrive during the shift and expire after 1 or 2 hours.
 
-Each worker has muscle, intelligence and charm, plus one quirk tied to something a job might
-involve, like water, heights or animals. A team adds up its members' skills. The closer the
-team matches the job's hidden needs, the better the rating: great pays 100%, OK 60%, messy
-30%, disaster 0%. You find out when the team comes back and the ticket gets stamped. A missed
-job pays nothing. Stars are awarded at 85%, 60% and 35% of the perfect score.
+A post shows its role, its tags and what it needs in three skills: Code, Logic and People.
+An applicant shows a CV line and a score in each skill. Every applicant also has a hidden
+trait tied to one tag. On a post with that tag it adds 2 or takes away 2. The CV line hints
+at it. "Camera off since 2021. Mic off since 2022." is not someone to send to a post tagged
+"Lots of meetings".
 
-After the shift the result card reveals every job: the team you sent, the true needs as paper
-bars against what your team had, the job's tags, and one dry line on why. It also shows your
-score against perfect, your streak, and how many players sent the same team to each job.
+You send applicants to interviews. They are away for 1 to 3 hours. A hired applicant leaves
+for good, earns you the fee and frees the seat for the next walk-in. A rejected applicant
+comes back with a feedback line that reveals the trait, and you can send them somewhere
+better. Normal posts take 1 or 2 people and judge each one alone. One team post per shift
+takes exactly 3 people and judges their combined skills.
 
-Why it suits a daily Reddit game:
+Your score is the fees you earned against the exact perfect score for the day. Stars are
+awarded at 85%, 60% and 35% of perfect.
 
-- **Same puzzle for everyone.** The puzzle is generated from the UTC date, so every player
-  compares the same shift.
-- **No luck.** An exact solver finds the best possible score, so there is a perfect score to
-  chase and a clear answer to "could I have done better?".
-- **Spoiler-free sharing.** One button posts your result to the post's comments as a grid
-  of coloured squares, one per job, with no job names.
-- **Each day links to the next.** The worker that all players used most today is burnt out
-  tomorrow (minus 1 on every skill). The least used worker is fired up (plus 1). The result
-  card shows who is heading for burnt out, so the comments can try to change it.
+- Certain pairs of traits have chemistry when they are sent to the same post, which adds a bonus or a penalty and a line on the result screen. TODO: KEEP THIS BULLET ONLY IF CHEMISTRY IS IN THE SUBMITTED BUILD.
+
+## How it meets the judging criteria
+
+### Delightful UX
+
+- The whole loop is three actions: tap a post, tap people, press "Send". Then press "Next
+  hour".
+- Nothing a player needs is hidden behind a number they cannot see. Needs, tags, pay,
+  interview length and time left are on every post. The only secret is the trait, and the CV
+  line is the clue.
+- A wrong guess is not wasted. The rejected applicant comes back, the feedback line is a
+  joke, and the trait is now known for the rest of the shift.
+- After each hour, report cards show what you heard back, one at a time, with a stamp
+  (Hired, Hired just, Rejected or Missed), the fee and a line. A hire card also shows which
+  walk-in took the seat.
+- Four short tips point at the real controls on the first visit. A "?" button shows them
+  again.
+- A send can be called back until the clock moves. "Next hour" asks for a second tap when
+  open posts are about to close.
+- The result screen shows, for every post, the needs against what each person really had and
+  whether their trait counted, so a player can see why each interview went the way it did.
+
+### Polish
+
+- The play screen fits a 360 x 640 window with no page scroll. Only the job board list
+  scrolls.
+- `docs/screens/` holds screenshots of the screens at 360 x 640 and 1024 x 768, including
+  versions with the longest allowed texts and with fallback fonts.
+- Fonts are bundled with the app. Nothing is loaded from outside it.
+- Players who ask for reduced motion get the final states without the count-ups and stamps.
+  Report cards are also read out through a screen-reader live region.
+- Progress is saved on the device during a shift. Opening the post again continues from the
+  same hour.
+- Loading and error states have their own screens, and the error screen has a "Try again"
+  button.
+- A logged-out player can still play. The result is scored on the device and the screen says
+  it was not saved.
+- The server scores every submitted shift again with the same engine the client uses, so a
+  stored result does not depend on the client.
+- The repository has more than 100 unit tests for the engine, the solver, the content and the
+  client logic. Content tests check text length limits, a list of banned real company and
+  product names, and that every normal post can be filled by some possible applicant.
+
+### Reddity
+
+- Everyone gets the same shift, so the comments can compare the same posts and the same
+  applicants.
+- One button posts your result as a comment on the day's post. It is a grid of coloured
+  squares, one per opening, grouped by the hour the posts arrived. It names no posts and no
+  people.
+- From 5 players on, each post on the result screen shows what share of players sent the
+  same people.
+- The community decides tomorrow. The regular that all players sent most today is burnt out
+  tomorrow (minus 1 on every skill). The regular sent least is fired up (plus 1). The result
+  screen shows who is heading for burnout and how often they were sent, so the comments can
+  try to change it.
+- The post in the feed shows your stars and score once you have played.
+- The humour is the tech job hunt as Reddit talks about it: ghost jobs, auto-apply bots,
+  "we're a family" offices, seven interview rounds. No real companies, products or people
+  are named.
+
+### Daily Content
+
+- A new shift is generated from the UTC date. A scheduled job creates the day's post at
+  00:05 UTC with no manual step. A moderator menu item can also create it.
+- Shifts are built from parts: 64 names, 16 traits, 73 CV lines, 60 normal posts and 8 team
+  posts. A day uses 12 new applicants and 12 to 14 posts.
+- A normal post is not used again on the next 2 days, and a team post not on the next 3.
+- The three regulars return every day with a fixed trait, so players learn them. Each has 6
+  CV lines that rotate by day.
+- An exact solver computes the perfect score for every day. A quality gate regenerates a day,
+  up to 24 tries, when it is too easy or too harsh for a simple greedy player.
+- Each day depends on the day before through the burnt out and fired up regulars.
+- Streaks count the days played in a row. An earlier day's post stays playable as an archive
+  shift and links to today's post.
 
 ## How we built it
 
 - Devvit Web, with a React 19 and Tailwind CSS 4 client, a Hono server, Vite, Redis and
   TypeScript.
 - One pure engine module is shared by client and server. The client uses it to check moves,
-  stamp returning teams and build the reveal. The server uses it to generate the puzzle and to score every
-  submission again, so the stored result does not depend on the client.
-- The daily generator is deterministic. A quality gate rejects days that are too easy or too
-  harsh by comparing a simple greedy player with the perfect score.
-- Each day's puzzle is generated once and frozen in Redis. A scheduled job creates the daily
-  post, and a moderator menu item can create it by hand.
-- The engine and the content are covered by unit tests that run on Node's built-in test
-  runner.
+  work out who is in the lobby and build the report cards. The server uses it to generate the
+  shift and to score every submission again.
+- The daily generator is deterministic. Each day's shift is generated once and frozen in
+  Redis.
+- Content lives in plain TypeScript files, one per kind of part, and is checked by unit tests
+  that run on Node's built-in test runner.
 
 ## Challenges we ran into
 
-- **An exact solver that is fast enough.** The perfect score has to be exact, not a guess,
-  and teams make the search much bigger. The solver is a depth-first search over the hours
-  with memoization and a branch-and-bound limit. It only tries teams where every member
-  adds something. It is checked against a brute-force solver on hundreds of small cases, and
-  a whole day generates in a few milliseconds.
-- **From solo to teams in one step.** The first version sent one worker per job. Moving to
-  overlapping jobs and crews changed the rules, the content, the server data and the screen
-  at once. We tagged the solo version first so we could roll back.
-- **Tuning difficulty without hand-made levels.** The quality gate retries generation with a
+- The perfect score has to be exact, not a guess. Hires bring walk-ins into the lobby, so the
+  best plan can depend on who gets hired early. The solver is a search over the hours with
+  memoized states and a branch-and-bound limit. It is checked against a brute-force solver on
+  small random shifts. A unit test fails if generating a day, all tries included, takes 2
+  seconds or more.
+- The theme changed late in the build. Rules, content, server data and screens all changed
+  together. The rules were written as a spec first (`docs/RECRUITER_SPEC.md`), with fixed
+  type and function names, so the engine, the content and the client could be built at the
+  same time. Stored data carries a version, so results from the earlier rules are never mixed
+  in.
+- Difficulty is tuned without hand-made levels. The quality gate retries generation with a
   new seed until the day is fair, and keeps the closest try if none pass.
-- **Making the words carry the puzzle.** With the numbers hidden, every job's title and blurb
-  has to make each needed skill, each tag and the size of the job clear in plain words, with
-  no red herrings. Unit tests check every job for cue words per skill and per tag, and ban the
-  skill names and digits from the text.
-- **From numbers to words in one step.** Version 2 showed need bars and a predicted rating.
-  Hiding them and dropping the crew-size cap changed the solver's search space, the content,
-  the server data and both screens at once. Each version is tagged so we can roll back.
-- **A small screen.** The play view, including the team builder, has to fit a phone-size
-  window with no page scroll, with touch targets large enough to tap.
-- **Keeping one day stable.** The community modifier depends on yesterday's play, so the
-  puzzle is frozen in Redis once generated.
+- The CV lines carry the puzzle. Each hinting line has to point at one trait without using
+  the tag's own words, and stay under 80 characters.
+- The screen is small. The board, the lobby and the main button have to fit a phone-size
+  window together.
 
 ## Accomplishments
 
 - The same rules code runs on the client and the server.
 - The share text gives away nothing about the solution.
+- A rejection is useful to the player and funny to read.
 
 ## What we learned
 
-- Keeping the rules in one pure module, with no platform imports, made them easy to test
-  and safe to run on both sides.
-- Writing the rules as a spec first made it possible to build the engine, content, server
-  and client in parallel.
+- Keeping the rules in one pure module, with no platform imports, made them easy to test and
+  safe to run on both sides.
+- Writing the rules as a spec first made it possible to build the engine, content, server and
+  client in parallel.
 
 ## What's next
 
 None of the following is built yet.
 
-- Hide future jobs and the needs from the client. The full puzzle is sent to the client, and
-  later jobs and every job's needs are hidden in the UI only.
-- A town map view in place of the job board.
-- More workers and more jobs.
-- A weekly leaderboard.
+- Hide traits and later posts from the client. Today the full shift is sent to the client and
+  these are hidden in the UI only.
+- More posts, traits and CV lines.
