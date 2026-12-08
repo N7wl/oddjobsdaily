@@ -128,8 +128,8 @@ S1c. Live hours (client only: PlayScreen, the map, the shift state; v13). Each h
     `patience` hours (R1). Each open card shows an applicant count that climbs (t^1.7 from a
     handful at its pop to a final crowd of 380-4,980, 3 times that for Big Tech, hashed per
     post) and a post closed with nobody sent gets a crowd line with that final count (8
-    lines, hashed per post). The clock pauses while report emails, tips or the closing
-    overlay are up and while the tab is hidden; it runs while a post sheet is open, which
+    lines, hashed per post). The clock pauses while report emails, the first-visit tutorial (until its first send),
+    the "How to play" sheet or the closing overlay are up and while the tab is hidden; it runs while a post sheet is open, which
     shows the time left. At the hour's end an open sheet stays (with its picks) while its
     post is still open, else it closes with a short note. A reload restarts the hour's clock
     and keeps the posts that had popped (saved progress `popped`). Reduced motion: no pop-in,

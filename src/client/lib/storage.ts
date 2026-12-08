@@ -5,10 +5,20 @@ import { LAST_HOUR, type SavedProgress } from './shiftState.ts';
 
 // v4 (Now Hiring, recruiter theme): progress saved by v3 and earlier is
 // ignored, since it was played against different rules and puzzles. The tips
-// key moves too, so returning players see the new tips once.
+// key moved too; the tutorial that replaced the tips has its own key below.
 export const STORAGE_PREFIX = 'nh:v4:';
 const PREFIX = STORAGE_PREFIX;
-export const COACH_KEY = `${PREFIX}coach`;
+/**
+ * What the player has been shown once. `tour` is the guided first hire; it
+ * has its own key (not the old tips' "coach"), so players who saw the old
+ * tips get the tutorial once. `reply` and `ghost` are the two later tips.
+ */
+export type SeenKey = 'tour' | 'reply' | 'ghost';
+export const SEEN_KEYS: Record<SeenKey, string> = {
+  tour: `${PREFIX}tour`,
+  reply: `${PREFIX}tip-reply`,
+  ghost: `${PREFIX}tip-ghost`,
+};
 
 const isRec = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -60,18 +70,18 @@ export const saveProgress = (day: string, progress: SavedProgress): void => {
   }
 };
 
-export const coachSeen = (): boolean => {
+export const wasSeen = (what: SeenKey): boolean => {
   try {
-    return localStorage.getItem(COACH_KEY) === '1';
+    return localStorage.getItem(SEEN_KEYS[what]) === '1';
   } catch {
     return false;
   }
 };
 
-export const markCoachSeen = (): void => {
+export const markSeen = (what: SeenKey): void => {
   try {
-    localStorage.setItem(COACH_KEY, '1');
+    localStorage.setItem(SEEN_KEYS[what], '1');
   } catch {
-    // Ignore: the tips will simply show again next time.
+    // Ignore: it will simply show again next time.
   }
 };

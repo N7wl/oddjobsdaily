@@ -26,7 +26,6 @@ import {
 import { countLabel, crowdLine, timeLeftLabel } from '../lib/liveHour';
 import { BottomSheet } from './BottomSheet';
 import { CardDesk } from './CardDesk';
-import { CoachMark } from './CoachMarks';
 import { CvLayer } from './CvLayer';
 import { HandRow } from './HandRow';
 import { useCompact } from '../hooks/useCompact';
@@ -47,9 +46,8 @@ type PostSheetProps = {
   draftWorkerIds: string[];
   /** Engine canAssign for the picked applicants. */
   canSend: boolean;
-  /** Tip to show inside the sheet: 1 above the applicants, 2 above Send. */
-  coachStep: number | null;
-  onCoachDismiss: () => void;
+  /** Phones: an applicant's CV was opened (the tutorial moves on). */
+  onOpenCv: () => void;
   onToggleWorker: (workerId: string) => void;
   onSend: () => void;
   /** Phones, one-opening post: send this applicant at once (from their CV layer). */
@@ -81,8 +79,7 @@ export const PostSheet = ({
   applicants,
   draftWorkerIds,
   canSend,
-  coachStep,
-  onCoachDismiss,
+  onOpenCv,
   onToggleWorker,
   onSend,
   onSendOne,
@@ -149,13 +146,6 @@ export const PostSheet = ({
   const footer =
     state === 'open' ? (
       <div className="relative px-3 pt-2 pb-3">
-        {coachStep === 2 && (
-          <CoachMark
-            step={2}
-            onDismiss={onCoachDismiss}
-            placement="above-send"
-          />
-        )}
         <div className="flex items-center gap-2">
           <p
             className="m-0 min-w-0 flex-1 text-[13px] leading-[17px]"
@@ -276,18 +266,14 @@ export const PostSheet = ({
             </ul>
           </div>
           <div className="post-hand relative">
-            {coachStep === 1 && (
-              <CoachMark
-                step={1}
-                onDismiss={onCoachDismiss}
-                placement="above-picks"
-              />
-            )}
             <HandRow
               lobby={lobby}
               states={states}
               draftWorkerIds={draftWorkerIds}
-              onOpen={setCvId}
+              onOpen={(id) => {
+                setCvId(id);
+                onOpenCv();
+              }}
             />
           </div>
         </div>
@@ -378,13 +364,6 @@ export const PostSheet = ({
 
           {state === 'open' && (
             <div className="post-desk">
-              {coachStep === 1 && (
-                <CoachMark
-                  step={1}
-                  onDismiss={onCoachDismiss}
-                  placement="above-picks"
-                />
-              )}
               <CardDesk
                 job={job}
                 lobby={lobby}

@@ -73,8 +73,9 @@ A player who always sends the best visible fit averages about 2 stars.
 - After each hour, report cards show what you heard back, one at a time, with a stamp
   (Hired, Hired just, Rejected or Missed), the fee and a line. A hire card also shows which
   walk-in took the seat.
-- Four short tips point at the real controls on the first visit. A "?" button shows them
-  again.
+- The first visit is a guided first hire: a spotlight walks the player through one real
+  send (tap a post, decode it, read a CV, send), with "Skip" always in reach. A "?" button
+  opens a short "How to play" sheet with "Replay the tutorial".
 - A send can be called back until the clock moves. "Next hour" asks for a second tap when
   open posts are about to close.
 - The result screen shows, for every post, the needs against what each person really had and

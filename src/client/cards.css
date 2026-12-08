@@ -829,10 +829,6 @@
     margin: 0;
   }
 
-  .post-desk > .coach {
-    margin: 8px 12px;
-  }
-
   @media (max-height: 700px) {
     .desk .cvcard[data-size='large'] .cvcard-head {
       padding: 4px 34px 4px 10px;
@@ -933,8 +929,7 @@
   }
 
   .post-desk .desk-title,
-  .post-desk .desk-hand,
-  .post-desk > .coach {
+  .post-desk .desk-hand {
     flex: none;
   }
 
@@ -1299,9 +1294,15 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 0 12px 0 4px;
+    /* room above, so the button (and its focus ring) stays clear of the
+       post's company line in the sheet's header */
+    padding: 4px 12px 0 4px;
     border-bottom: 1px solid var(--color-hairline);
     background: var(--color-card);
+  }
+
+  .cv-layer-back:focus-visible {
+    outline-offset: -4px;
   }
 
   .cv-layer-back {

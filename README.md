@@ -41,7 +41,7 @@ Most scenes also have a 1024x768 version in the same folder.
   ticks through the hour (11:00 towards 12:00) over a thin progress line, and when it runs
   out the next hour starts by itself. "Next hour" skips ahead; pressed before all of the
   hour's posts have shown, it shows them at once and asks you to confirm. The clock stops while a
-  result email, the tips or the result screen is open and while the browser tab is hidden;
+  result email, the first-visit tutorial (until its first send), the "How to play" sheet or the result screen is open and while the browser tab is hidden;
   it keeps running while a post is open. A reload starts the current hour's clock again.
 - Posts pop up over their buildings one at a time early in each hour: the first about a
   second in, the rest a few seconds apart, all within 20 seconds. Every player gets the
@@ -83,8 +83,12 @@ Most scenes also have a 1024x768 version in the same folder.
   and judged together with one roll, so all three are hired or all three are rejected. It
   pays its fee once.
 - A post that closes before you send anyone is missed.
-- A "?" button in the header shows the four how-to-play tips again. They teach reading the
-  post.
+- The first visit is a guided first hire: a spotlight points at the one thing to tap (an open
+  post, "What they want" with a key to the three skills, the hand, the CV's Send button), and
+  the clock starts with that first send. "Skip" is always there, and no tap is ever blocked.
+  Two one-time tips follow, on the first reply email and the first ghosting.
+- A "?" button in the header opens "How to play": the three skills, the four stamps and
+  "Replay the tutorial".
 
 ### Reading a post
 

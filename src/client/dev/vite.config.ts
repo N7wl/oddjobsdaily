@@ -8,7 +8,10 @@
 // Scenes: board, start, post, postcv (phones: the CV layer), postteam, bigtech, postbig (both with &live), applicant, applicantrevealed, mid,
 // sent, done, emptyseat, lasthour, archive, reports, reportrejected, reportghosted,
 // reportteam, reportmissed, result, resultpromo, resultopen, resultnostats, resultfew, resultlocal, resultarchive,
-// tips, tips2, tips3, tips4, splash, splashrank, splashplayed, loading, loaderror.
+// tut1, tut2, tut3, tut4, tut5 (the guided first hire, one per step: the map, "What they want", the hand,
+// the opened CV, the live clock; add &post=team or &post=big for the team post or the Big Tech post),
+// tipreply, tipghost (the two one-time tips), howto (the "?" sheet),
+// splash, splashrank, splashplayed, loading, loaderror.
 // Add &still (no motion, for screenshots), &fonts=fallback (generic
 // families only) or &fonts=wide (Verdana, Courier New, Georgia) to check
 // the layout without the bundled fonts, &stress for the longest texts the

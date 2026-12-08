@@ -10,7 +10,7 @@ const TICK_MS = 200;
 
 type HourClock = {
   hour: number;
-  /** The clock stops: a result email, a tip or the result screen is open. */
+  /** The clock stops: a result email, the tutorial, the help sheet or the result screen is open. */
   paused: boolean;
   /** The &still preview: the clock never moves. */
   frozen: boolean;

@@ -34,16 +34,17 @@ import {
   statesAt,
   unfilledExpiring,
 } from '../lib/shiftState';
-import { coachSeen, markCoachSeen, saveProgress } from '../lib/storage';
+import { markSeen, saveProgress, wasSeen } from '../lib/storage';
+import { CLOCK_STEP_MS, TIP_TEXT, TOUR_TEXT, pickMoreText } from '../lib/tutorial';
 import { EmptySeat } from './ApplicantBadge';
 import { SmallCard } from './ApplicantCard';
 import { ApplicantSheet } from './ApplicantSheet';
 import { CityMap } from './CityMap';
-import { COACH_STEPS, CoachMark } from './CoachMarks';
 import { EarnChip, EarnedCounter, PaceMeter } from './Earnings';
 import { PostSheet } from './PostSheet';
 import { PunchClock } from './PunchClock';
 import { ReportCards } from './ReportCards';
+import { HowToSheet, SkillKey, type Spot, Spotlight } from './Tutorial';
 
 type PlayScreenProps = {
   puzzle: Puzzle;
@@ -66,10 +67,30 @@ type PlayScreenProps = {
 };
 
 /** The one sheet that may be open. */
-type Sheet = { kind: 'post'; jobId: string } | { kind: 'applicant'; workerId: string };
+type Sheet = { kind: 'post'; jobId: string } | { kind: 'applicant'; workerId: string } | { kind: 'help' };
+
+/**
+ * The guided first hire, while it runs. `read`: the player has been through
+ * "What they want". `sent`: the first send is made, the clock is live and the
+ * last step is up. Which step shows follows from these and from what is open.
+ */
+type Tour = { read: boolean; sent: boolean };
 
 /** This hour's report cards and the one on show. */
 type Cards = { hour: number; list: ReportCard[]; index: number };
+
+/** Where the two later tips point: the first of these on screen. */
+const TIP_SPOTS: Record<'reply' | 'ghost', Spot[]> = {
+  reply: [
+    // The numbers strip (fit, had and needed): the bubble sits over it, clear of the buttons.
+    { id: 'reply', target: '.report-numbers', text: TIP_TEXT.reply, prefer: 'above' },
+    { id: 'reply-card', target: '.report-card', text: TIP_TEXT.reply },
+  ],
+  ghost: [
+    { id: 'ghost', target: '.mail-stamp[data-face="ghosted"]', text: TIP_TEXT.ghost },
+    { id: 'ghost-card', target: '.report-card', text: TIP_TEXT.ghost },
+  ],
+};
 
 /** How long the EARNED total takes to count up to a new report. */
 const COUNT_MS = 600;
@@ -78,7 +99,12 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
   const reducer = useMemo(() => makePlayReducer(puzzle), [puzzle]);
   const [state, dispatch] = useReducer(reducer, saved, initialPlayState);
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const [coach, setCoach] = useState<number | null>(() => (coachSeen() ? null : 0));
+  const [tour, setTour] = useState<Tour | null>(() => (wasSeen('tour') ? null : { read: false, sent: false }));
+  // The two later tips: null until shown, then the card they showed on ('seen': an earlier visit).
+  const [tipsShown, setTipsShown] = useState<{ reply: string | null; ghost: string | null }>(() => ({
+    reply: wasSeen('reply') ? 'seen' : null,
+    ghost: wasSeen('ghost') ? 'seen' : null,
+  }));
   const { hour, assignments, selectedJobId, draftWorkerIds, armed } = state;
   const reduced = useReducedMotion();
   const [cards, setCards] = useState<Cards | null>(null);
@@ -88,8 +114,10 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
   const counterRef = useRef<HTMLSpanElement>(null);
 
   // Live hours: the clock runs through each hour and stops for a result
-  // email, a tip, the closing of the office and a hidden tab.
-  const paused = coach !== null || submitting || (cards !== null && sheet === null);
+  // email, the tutorial until its first send, the "How to play" sheet, the
+  // closing of the office and a hidden tab.
+  const held = tour !== null && !tour.sent;
+  const paused = held || sheet?.kind === 'help' || submitting || (cards !== null && sheet === null);
   const share = useHourClock({ hour, paused, frozen: frozenClock });
   // The posts of this hour that have popped up. A reload starts the hour's
   // clock again but keeps the posts that had popped (`restored`); those never
@@ -115,17 +143,28 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
   const seats = useMemo(() => lobbySeats(puzzle, assignments, hour), [puzzle, assignments, hour]);
   const arrivals = useMemo(() => arrivalsAt(puzzle, assignments, hour), [puzzle, assignments, hour]);
   const allItems = useMemo(() => cityItems(puzzle, hour, assignments), [puzzle, hour, assignments]);
+  // The tutorial holds the clock at the top of the hour, before any post has
+  // popped: the hour's first post shows at once ("A job just opened"), and
+  // stays up when the clock starts.
+  const firstNewId = puzzle.jobs.find((j) => j.arrives === hour)?.id ?? null;
+  const [early, setEarly] = useState<string | null>(null);
+  if (held && firstNewId !== null && early !== firstNewId) setEarly(firstNewId);
   // An open post of this hour shows once its moment has come.
   const items = allItems.filter(
     (i) =>
-      frozenClock || shownAll === hour || i.state !== 'open' || hasPopped(puzzle.jobs, i.job, hour, share, restoredIds)
+      frozenClock ||
+      shownAll === hour ||
+      i.state !== 'open' ||
+      i.job.id === early ||
+      hasPopped(puzzle.jobs, i.job, hour, share, restoredIds)
   );
   // Open posts of this hour the player has not been shown yet.
   const unseen = allItems.filter((i) => i.state === 'open' && !items.includes(i)).length;
   const poppedKey = puzzle.jobs
     .filter(
       (j) =>
-        j.arrives === hour && (shownAll === hour || restoredIds.has(j.id) || hasPopped(puzzle.jobs, j, hour, share))
+        j.arrives === hour &&
+        (shownAll === hour || j.id === early || restoredIds.has(j.id) || hasPopped(puzzle.jobs, j, hour, share))
     )
     .map((j) => j.id)
     .join(',');
@@ -171,14 +210,26 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     setCards((c) => (c && c.index + 1 < c.list.length ? { ...c, index: c.index + 1 } : null));
   }, []);
 
-  const stepCoach = (from: number) => {
-    if (coach !== from) return;
-    if (from >= COACH_STEPS - 1) {
-      markCoachSeen();
-      setCoach(null);
-    } else {
-      setCoach(from + 1);
-    }
+  // The tutorial's "What they want" step is behind the player: "Next", or they went on by themselves.
+  const tourRead = useCallback(() => setTour((t) => (t !== null && !t.read ? { ...t, read: true } : t)), []);
+  // The first send ends the lesson: the clock goes live and the last step shows.
+  const tourSent = () => {
+    if (tour === null || tour.sent) return;
+    markSeen('tour');
+    setTour({ read: true, sent: true });
+  };
+  const skipTour = () => {
+    markSeen('tour');
+    markSeen('reply');
+    markSeen('ghost');
+    setTipsShown({ reply: 'seen', ghost: 'seen' });
+    setTour(null);
+  };
+  const replayTour = () => {
+    setCards(null);
+    setSheet(null);
+    dispatch({ type: 'closeJob' });
+    setTour({ read: false, sent: false });
   };
 
   const closeSheet = useCallback(() => {
@@ -190,7 +241,6 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     if (submitting) return;
     setCards(null);
     if (item.state === 'open') {
-      stepCoach(0);
       if (selectedJobId !== item.job.id) dispatch({ type: 'selectJob', jobId: item.job.id });
     } else {
       dispatch({ type: 'closeJob' });
@@ -215,7 +265,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
         showToast(`This post takes ${slots} people. Take someone off first.`);
         return;
       }
-      stepCoach(1);
+      tourRead();
     }
     dispatch({ type: 'toggleWorker', workerId });
   };
@@ -230,7 +280,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
       showToast('Those people cannot be sent to this post right now.');
       return;
     }
-    stepCoach(2);
+    tourSent();
     dispatch({ type: 'send' });
     setSheet(null);
   };
@@ -244,8 +294,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
       return;
     }
     if (!(draftWorkerIds.length === 1 && draftWorkerIds[0] === workerId)) dispatch({ type: 'toggleWorker', workerId });
-    stepCoach(1);
-    stepCoach(2);
+    tourSent();
     dispatch({ type: 'send' });
     setSheet(null);
   };
@@ -277,7 +326,6 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
       dispatch({ type: 'arm' });
       return;
     }
-    if (!auto) stepCoach(3);
     if (lastHour) {
       setCards(null);
       onFinish(assignments);
@@ -347,6 +395,73 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     );
   };
 
+  // The two one-time tips, on the first reply email and the first ghosting.
+  // Nothing pauses for them; each stays for the card it came up on.
+  const tipFor = card === null || !settled || sheet !== null || card.kind === 'missed' ? null : card.ghosted ? 'ghost' : 'reply';
+  const tip = tipFor !== null && cardKey !== null && (tipsShown[tipFor] === null || tipsShown[tipFor] === cardKey) ? tipFor : null;
+  if (tip !== null && tour === null && tipsShown[tip] === null) setTipsShown({ ...tipsShown, [tip]: cardKey });
+  useEffect(() => {
+    if (tip !== null && tour === null) markSeen(tip);
+  }, [tip, tour]);
+
+  // The last step of the tutorial goes by itself after a few seconds, or on any tap.
+  const tourDone = tour !== null && tour.sent;
+  useEffect(() => {
+    if (!tourDone) return;
+    const end = () => setTour(null);
+    const id = frozenClock ? null : window.setTimeout(end, CLOCK_STEP_MS);
+    window.addEventListener('pointerdown', end);
+    return () => {
+      if (id !== null) window.clearTimeout(id);
+      window.removeEventListener('pointerdown', end);
+    };
+  }, [tourDone, frozenClock]);
+
+  /**
+   * What the tutorial points at right now, in order of preference: the first
+   * one on screen wins. It follows the player: a post's sheet, the hand, an
+   * opened CV, the Send button; back on the map it points at an open post.
+   */
+  const tourSpots = (): Spot[] => {
+    if (tour === null) return [];
+    if (tour.sent) return [{ id: 'clock', target: '.lift', also: 'footer .btn-primary', text: TOUR_TEXT.clock }];
+    if (sheetItem !== null && sheetItem.state === 'open') {
+      if (!tour.read) {
+        const read = { text: TOUR_TEXT.read, extra: <SkillKey tone="dark" />, onNext: tourRead };
+        return [
+          { id: 'read', target: '.post-wants-box', ...read },
+          { id: 'read-post', target: '.post-strip, .post-listing', ...read },
+        ];
+      }
+      const { job } = sheetItem;
+      const picked = draftWorkerIds.length;
+      const missing = job.team ? job.slots - picked : picked === 0 ? 1 : 0;
+      // From here on the player reads the post and the CVs: the dim is light.
+      const spots: Spot[] = [
+        {
+          id: 'cv-go',
+          target: '.cv-layer .cv-primary.btn-primary:not(:disabled)',
+          text: !job.team && job.slots === 1 ? TOUR_TEXT.send : TOUR_TEXT.pick,
+        },
+        { id: 'cv-send', needs: '.cv-layer', target: '.send-btn:not(:disabled)', text: TOUR_TEXT.send },
+        { id: 'cv-away', needs: '.cv-layer .cv-primary:disabled', target: '.cv-layer-back', text: TOUR_TEXT.away },
+        { id: 'cv-more', needs: '.cv-layer', target: '.cv-layer-back', text: pickMoreText(missing) },
+        { id: 'send', target: '.send-btn:not(:disabled)', text: TOUR_TEXT.send },
+        {
+          id: 'hand',
+          target: '.hand-row, .desk-hand',
+          text: picked > 0 && missing > 0 ? pickMoreText(missing) : TOUR_TEXT.hand,
+        },
+      ];
+      return spots.map((s) => ({ ...s, soft: true }));
+    }
+    if (sheet !== null) return [{ id: 'back', target: '.sheet-close', text: TOUR_TEXT.back }];
+    return [
+      { id: 'find', target: '.map-slip[data-state="open"]', text: TOUR_TEXT.find, avoid: '.city-count' },
+      { id: 'none', target: 'footer .btn-primary', text: TOUR_TEXT.none },
+    ];
+  };
+
   const cardNames = card
     ? card.workerIds.flatMap((id) => applicants.filter((w) => w.id === id).map((w) => w.name)).join(', ')
     : '';
@@ -372,11 +487,12 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
           <button
             type="button"
             className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full border-0 bg-transparent"
-            aria-label="Show the how-to-play tips"
+            aria-label="How to play"
             onClick={() => {
+              if (submitting) return;
               setCards(null);
-              closeSheet();
-              setCoach(0);
+              dispatch({ type: 'closeJob' });
+              setSheet({ kind: 'help' });
             }}
           >
             <span
@@ -411,9 +527,6 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
             covered={cards !== null && sheet === null}
             onTapPost={tapPost}
           />
-          {coach === 0 && sheet === null && (
-            <CoachMark step={0} placement="board" onDismiss={() => stepCoach(0)} />
-          )}
           {note !== null && (
             <p className="map-note anim-drop" role="status">
               {note}
@@ -453,9 +566,6 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
         </section>
 
         <footer className="relative shrink-0 bg-tower px-2 pt-[5px] pb-[8px]">
-          {coach === COACH_STEPS - 1 && sheet === null && (
-            <CoachMark step={COACH_STEPS - 1} placement="above-next" onDismiss={() => stepCoach(COACH_STEPS - 1)} />
-          )}
           <button
             type="button"
             className="btn-primary on-dark w-full"
@@ -502,10 +612,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
             applicants={applicants}
             draftWorkerIds={draftWorkerIds}
             canSend={canSend}
-            coachStep={coach === 1 || coach === 2 ? coach : null}
-            onCoachDismiss={() => {
-              if (coach !== null) stepCoach(coach);
-            }}
+            onOpenCv={tourRead}
             onToggleWorker={toggleWorker}
             onSend={send}
             onSendOne={sendOne}
@@ -522,6 +629,13 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
             onClose={closeSheet}
           />
         )}
+
+        {sheet?.kind === 'help' && <HowToSheet onReplay={replayTour} onClose={closeSheet} />}
+
+        {tour !== null && !submitting && !(cards !== null && sheet === null) && (
+          <Spotlight spots={tourSpots()} dim onSkip={skipTour} />
+        )}
+        {tip !== null && tour === null && <Spotlight spots={TIP_SPOTS[tip]} dim={false} />}
 
         {cards && card && settled && !reduced && sheet === null && (
           <EarnChip

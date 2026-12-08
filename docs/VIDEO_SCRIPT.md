@@ -13,8 +13,8 @@ A screen recording of about 55 seconds. It must stay under 1 minute in total.
   3. A 9am post with a "1 hr interview" and a person who gets rejected there.
   4. The hour the team post arrives and three people who get hired on it.
 - Record in a phone-size window (about 360 x 640), or on a phone.
-- The first visit shows four tips. Tap "Got it" on each before recording, or let the first
-  one show in the 0:04 shot.
+- The first visit starts the tutorial (a spotlight on the first post). Tap "Skip" on its
+  bubble before recording, or let its first step show in the 0:04 shot.
 - Close other tabs and hide notifications.
 - Captions only, or one calm voice take. No music is needed.
 

@@ -11,7 +11,7 @@ import { dailyHeadline } from '../../shared/payoff';
 import { canAssign, generatePuzzle, resultsUpTo, scoreShift, teamKey } from '../../shared/engine';
 import { type ReportCard, cardsFor, hired, reportsOf } from '../lib/feedback';
 import { arrivalsAt, boardItems, statesAt } from '../lib/shiftState';
-import { COACH_KEY } from '../lib/storage';
+import { SEEN_KEYS } from '../lib/storage';
 import type { Assignment, CommunityStats, Puzzle, ShiftResult } from '../../shared/types';
 import { PlayScreen } from '../components/PlayScreen';
 import { LoadingScreen } from '../components/LoadingScreen';
@@ -108,9 +108,15 @@ if (fontStack !== undefined) {
   document.head.append(style);
 }
 
+// The tutorial scenes (tut1 to tut5) start as a first visit; tipreply and
+// tipghost have the tutorial behind them and that one tip still to come;
+// every other scene has seen it all.
 try {
-  if (scene.startsWith('tips')) localStorage.removeItem(COACH_KEY);
-  else localStorage.setItem(COACH_KEY, '1');
+  for (const [what, key] of Object.entries(SEEN_KEYS)) {
+    const unseen = /^tut\d$/.test(scene) || (scene === 'tipreply' && what === 'reply') || (scene === 'tipghost' && what === 'ghost');
+    if (unseen) localStorage.removeItem(key);
+    else localStorage.setItem(key, '1');
+  }
 } catch {
   // ignore
 }
@@ -149,7 +155,7 @@ const cardsAfter = (hour: number): ReportCard[] => {
 };
 
 /** The first hour whose "Next hour" brings a card of this kind, and that card's place. */
-const findCard = (want: (card: ReportCard) => boolean): { hour: number; index: number } => {
+const findCard = (want: (card: ReportCard, index: number) => boolean): { hour: number; index: number } => {
   for (const hour of HOURS.slice(0, 7)) {
     const index = cardsAfter(hour).findIndex(want);
     if (index !== -1) return { hour, index };
@@ -157,7 +163,7 @@ const findCard = (want: (card: ReportCard) => boolean): { hour: number; index: n
   return { hour: 1, index: 0 };
 };
 
-const CARD_SCENES: Record<string, (card: ReportCard) => boolean> = {
+const CARD_SCENES: Record<string, (card: ReportCard, index: number) => boolean> = {
   // A hire that brings a walk-in.
   reports: (c) => c.kind === 'applicant' && hired(c.rating) && c.walkInIds.length > 0,
   reportrejected: (c) => c.kind === 'applicant' && c.rating === 'rejected' && !c.ghosted,
@@ -165,6 +171,9 @@ const CARD_SCENES: Record<string, (card: ReportCard) => boolean> = {
   reportghosted: (c) => c.ghosted,
   reportteam: (c) => c.kind === 'team',
   reportmissed: (c) => c.kind === 'missed',
+  // The two one-time tips: on the first reply email, and on the first ghosting.
+  tipreply: (c, i) => i === 0 && c.kind !== 'missed' && !c.ghosted,
+  tipghost: (c) => c.ghosted,
 };
 
 /**
@@ -299,6 +308,9 @@ const previewResult = (): ShiftResult => {
   };
 };
 
+/** &post=team or &post=big: the post the tutorial scenes open. */
+const tutPost = params.get('post');
+
 const view = () => {
   const cardScene = CARD_SCENES[scene];
   if (cardScene !== undefined) {
@@ -347,17 +359,37 @@ const view = () => {
     case 'applicantrevealed':
       click('.lobby .tcard:has(.tcard-band[data-kind="known"])', 150);
       return play(revealedHour());
-    case 'tips2':
-      click('.map-slip[data-state="open"]', 150);
-      return play(0);
-    case 'tips3':
-      click('.map-slip[data-state="open"]', 150);
-      click(PICK, 450);
-      return play(0);
-    case 'tips4':
-      click('.map-slip[data-state="open"]', 150);
-      click(PICK, 450);
-      click('.send-btn', 600);
+    case 'tut1':
+    case 'tut2':
+    case 'tut3':
+    case 'tut4':
+    case 'tut5': {
+      // The guided first hire, one scene per step: the map, "What they
+      // want", the hand, the opened CV (phones) or the lifted card, and the
+      // live clock after the send. &post=team or &post=big runs it on the
+      // team post or the Big Tech post instead of the day's first post.
+      const step = Number(scene.slice(3));
+      const slip =
+        tutPost === 'team'
+          ? '.map-slip[data-state="open"][data-team="true"]'
+          : tutPost === 'big'
+            ? '.map-slip[data-state="open"][data-tier="big"]'
+            : '.map-slip[data-state="open"]';
+      if (step >= 2) click(slip, 150);
+      if (step >= 3) click('.tut-next', 450);
+      if (step >= 4) {
+        click(HAND_FREE, 600);
+        click(PICK, 600);
+      }
+      if (step >= 5) {
+        click('.cv-layer .cv-primary', 750);
+        click('.send-btn', 900);
+      }
+      return play(tutPost === 'team' ? teamHour() : tutPost === 'big' ? bigHour() : 0);
+    }
+    case 'howto':
+      // The "?" button's sheet.
+      click('.topbar button[aria-label="How to play"]', 150);
       return play(0);
     case 'mid':
       return play(busiest());
@@ -442,8 +474,6 @@ const view = () => {
           onRetry={() => undefined}
         />
       );
-    case 'tips':
-      return play(0);
     case 'start':
       return play(0);
     case 'board':
@@ -459,7 +489,7 @@ if (root && frame) {
   createRoot(root).render(
     <iframe
       title="preview"
-      src={`preview.html?scene=${scene}&still${fonts === null ? '' : `&fonts=${fonts}`}${stress ? '&stress' : ''}${live ? '&live' : ''}`}
+      src={`preview.html?scene=${scene}&still${fonts === null ? '' : `&fonts=${fonts}`}${stress ? '&stress' : ''}${live ? '&live' : ''}${tutPost === null ? '' : `&post=${tutPost}`}`}
       width={Number(frame[1])}
       height={Number(frame[2])}
       style={{ border: 0, display: 'block' }}
