@@ -21,10 +21,6 @@ type EmailHeadProps = {
 /** The top of the email: who it is from, when, and what about. */
 export const EmailHead = ({ from, subject, at, count, who }: EmailHeadProps) => (
   <header className="mail-head">
-    <div className="flex items-center justify-between gap-2">
-      <p className="label m-0 text-steel">Inbox · {hourLabel(at)}</p>
-      <p className="label m-0 text-steel">{count}</p>
-    </div>
     <div className="mail-from">
       <span className="mail-avatar" aria-hidden="true">
         {from.trim().charAt(0).toUpperCase()}
@@ -33,6 +29,10 @@ export const EmailHead = ({ from, subject, at, count, who }: EmailHeadProps) => 
         <span className="sr-only">From </span>
         <strong className="mail-sender">{from}</strong>
         <span className="mail-to">to {GAME_NAME}</span>
+      </p>
+      <p className="mail-when label m-0">
+        <span>Inbox · {hourLabel(at)}</span>
+        <span>{count}</span>
       </p>
     </div>
     <div className="mail-subject">

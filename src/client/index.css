@@ -584,13 +584,6 @@
     outline-offset: 2px;
   }
 
-  /* the exact numbers, on a report card */
-  .report-needs {
-    padding: 5px 8px;
-    border-radius: 6px;
-    background: var(--color-card-dim);
-  }
-
   .tag-chip {
     font-family: var(--font-label);
     font-size: 12px;
@@ -1269,9 +1262,9 @@
     flex-direction: column;
     max-height: 100%;
     margin: 0 auto;
-    padding: 10px 12px 10px;
+    padding: 16px 18px 16px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 10px;
     border-top: 6px solid var(--rate-edge, var(--color-steel));
     color: var(--color-ink);
     box-shadow: 0 16px 32px -10px rgb(16 24 40 / 0.7);
@@ -1300,7 +1293,7 @@
     display: flex;
     flex: none;
     gap: 8px;
-    margin-top: 8px;
+    margin-top: 18px;
   }
 
   .report-money {
@@ -1327,74 +1320,137 @@
     font-size: 0.667em;
   }
 
-  /* ---- the facts on a report card: had / needed, and the fit % ---- */
+  /* ---- the numbers strip at the foot of a report card: fit %, the roll,
+     had / needed. Small and quiet: the email above is the story ---- */
 
-  .roll-facts {
+  .report-numbers {
     display: flex;
-    align-items: stretch;
-    gap: 8px;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 16px;
+    padding: 9px 11px 10px;
+    border-radius: 8px;
+    background: var(--color-card-dim);
   }
 
-  /* the chance of a hire, in the largest type on the card */
-  .roll-fit {
+  .numbers-top {
     display: flex;
-    flex: none;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    min-width: 82px;
-    padding: 4px 8px;
-    border-radius: 6px;
-    background: var(--color-tower);
-    color: var(--color-card);
+    gap: 10px;
+  }
+
+  /* the chance of a hire, as a compact pill */
+  .roll-fit {
+    display: inline-flex;
+    flex: none;
+    align-items: baseline;
+    gap: 4px;
+    padding: 2px 9px 1px;
+    border: 1px solid var(--color-hairline);
+    border-radius: 999px;
+    background: var(--color-card);
+    color: var(--color-ink);
+    white-space: nowrap;
   }
 
   .roll-fit-label {
-    color: var(--color-hairline);
-    font-size: 11px;
-    line-height: 13px;
+    color: var(--color-steel);
+    font-family: var(--font-label);
+    font-size: 10px;
+    line-height: 14px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
   }
 
   .roll-fit-num {
     font-family: var(--font-display);
-    font-size: 36px;
-    line-height: 38px;
+    font-size: 15px;
+    line-height: 19px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
-  .roll-fit-pct {
-    margin-left: 1px;
-    color: var(--color-lanyard);
-    font-size: 0.55em;
+  .numbers-label {
+    margin-bottom: 3px;
+    color: var(--color-steel);
+    font-size: 10px;
+    line-height: 13px;
+  }
+
+  /* thinner bars than on the result screen */
+  .report-numbers [role='meter'] {
+    min-height: 15px;
+  }
+
+  .report-numbers .skill-label {
+    font-size: 11px;
+  }
+
+  .report-numbers .need-track {
+    height: 6px;
+    border-width: 1px;
+  }
+
+  .report-numbers .need-count {
+    font-size: 12px;
+    line-height: 15px;
+  }
+
+  /* on a short screen the bars fold away behind this */
+  .numbers-toggle {
+    display: none;
+    align-self: flex-start;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-cobalt);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
   }
 
   /* ---- the report card as an email: header, typed body, rubber stamp ---- */
 
   .mail-head {
-    padding-bottom: 7px;
+    padding-bottom: 12px;
     border-bottom: 1px solid var(--color-hairline);
   }
 
   .mail-from {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-top: 5px;
+    gap: 10px;
+  }
+
+  /* when it came in and which report this is, where mail apps put the time */
+  .mail-when {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    color: var(--color-steel);
+    font-size: 11px;
+    line-height: 14px;
+    white-space: nowrap;
   }
 
   /* the sender's initial, as mail apps show it */
   .mail-avatar {
     flex: none;
-    width: 30px;
-    height: 30px;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
     background: var(--color-cobalt);
     color: #fff;
     font-family: var(--font-display);
-    font-size: 15px;
-    line-height: 30px;
+    font-size: 17px;
+    line-height: 36px;
     font-weight: 800;
     text-align: center;
   }
@@ -1403,7 +1459,7 @@
     display: block;
     overflow: hidden;
     font-size: 14px;
-    line-height: 17px;
+    line-height: 18px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -1412,28 +1468,32 @@
     display: block;
     color: var(--color-steel);
     font-size: 12px;
-    line-height: 15px;
+    line-height: 16px;
   }
 
   .mail-subject {
     display: flex;
     align-items: center;
-    gap: 7px;
-    margin-top: 6px;
+    gap: 8px;
+    margin-top: 10px;
   }
 
   .mail-subject h3 {
     font-family: var(--font-display);
-    font-size: 15px;
-    line-height: 19px;
+    font-size: 16px;
+    line-height: 21px;
     font-weight: 700;
     overflow-wrap: anywhere;
   }
 
+  /* the hero: the email itself, then the stamp, then how it went */
+  .mail-main {
+    padding-top: 16px;
+  }
+
   .mail-body {
-    margin-top: 9px;
-    font-size: 14px;
-    line-height: 19px;
+    font-size: 16px;
+    line-height: 24px;
   }
 
   /* what is still to be typed holds its place, so the card never jumps */
@@ -1449,13 +1509,13 @@
     background: var(--color-cobalt);
   }
 
-  /* the stamp's row: the stamp on the left, the fee on the right */
+  /* the stamp's row: the stamp, and the fee beside it */
   .mail-verdict {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 18px;
     min-height: 46px;
+    margin: 16px 0 14px;
     padding-left: 6px;
   }
 
@@ -1531,17 +1591,18 @@
 
   /* the outcome line: the rest of the email, once the stamp is down */
   .mail-rest {
-    margin-top: 3px;
+    font-size: 15px;
+    line-height: 22px;
   }
 
-  /* the small print under the email: the roll, in figures */
+  /* the honest roll line, in the numbers strip */
   .roll-caption {
     display: flex;
+    flex: 1;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: 8px;
-    margin-top: 6px;
-    padding-top: 5px;
-    border-top: 1px dashed var(--color-hairline);
+    gap: 2px 8px;
+    min-width: 0;
     color: var(--color-steel);
     font-size: 11px;
     line-height: 14px;
@@ -1549,6 +1610,69 @@
 
   .roll-caption strong {
     color: var(--color-ink);
+  }
+
+  /* a revealed trait, a walk-in, chemistry: one quiet line each */
+  .report-quiet {
+    margin-top: 8px;
+    padding: 0 2px;
+    color: var(--color-steel);
+    font-size: 12.5px;
+    line-height: 17px;
+  }
+
+  .report-quiet-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .report-quiet strong {
+    color: var(--color-ink);
+  }
+
+  /* a short screen: tighter spacing, and the bars behind a toggle */
+  @media (max-height: 700px) {
+    .report-card {
+      padding: 12px 14px 12px;
+    }
+    .mail-head {
+      padding-bottom: 9px;
+    }
+    .mail-subject {
+      margin-top: 7px;
+    }
+    .mail-body {
+      font-size: 15px;
+      line-height: 21px;
+    }
+    .mail-rest {
+      font-size: 14px;
+      line-height: 20px;
+    }
+    .mail-main {
+      padding-top: 10px;
+    }
+    .mail-verdict {
+      margin: 8px 0 7px;
+    }
+    .report-numbers {
+      margin-top: 11px;
+      gap: 4px;
+      padding: 7px 10px;
+    }
+    .report-needs:not([data-open]) {
+      display: none;
+    }
+    .numbers-toggle {
+      display: block;
+    }
+    .report-quiet {
+      margin-top: 6px;
+    }
+    .report-actions {
+      margin-top: 12px;
+    }
   }
 
   /* ---- the roll on the result screen: fit % and whether it hit ---- */

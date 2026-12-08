@@ -118,6 +118,8 @@ const ReportLayer = ({
   const { job, result, at } = card;
   const ms = reportCardMs(job.title, card.line);
   const [held, setHeld] = useState(false);
+  // On a short screen the had/needed bars fold away behind a toggle.
+  const [showNumbers, setShowNumbers] = useState(false);
   const heldSince = useRef<number | null>(null);
   const swallowClick = useRef(false);
 
@@ -224,60 +226,77 @@ const ReportLayer = ({
             count={`${index + 1} of ${cards.length}`}
             who={who}
           />
-          {had !== null && rolled !== null && names !== null && (
-            <div className="roll-facts mt-[6px]">
-              <div className="report-needs min-w-0 flex-1">
-                <p className="label m-0 mb-[2px] text-steel">Had / needed</p>
-                <NeedBars needs={job.needs} have={had} who={names} />
-              </div>
-              <p
-                className="roll-fit m-0"
-                aria-label={`Fit ${rolled.fit}%: the chance of a hire`}
-              >
-                <span className="label roll-fit-label">Fit</span>
-                <span className="roll-fit-num">
-                  {rolled.fit}
-                  <span className="roll-fit-pct">%</span>
-                </span>
-                <span className="label roll-fit-label">to hire</span>
+          <div className="mail-main">
+            {card.kind === 'missed' || rolled === null ? (
+              <>
+                <p className="mail-body m-0">{EMAIL_NOBODY}</p>
+                <div className="mail-verdict">
+                  <span className="mail-stamp-slot">
+                    <MailStamp rating={card.rating} />
+                  </span>
+                  {money}
+                </div>
+              </>
+            ) : (
+              <EmailReveal
+                wording={wording}
+                schedule={schedule}
+                rating={card.rating}
+                settled={settled}
+                onSettled={onSettled}
+                money={money}
+              />
+            )}
+            {settled && <p className="mail-rest m-0">{card.line}</p>}
+          </div>
+          <div className="report-numbers">
+            {had !== null && rolled !== null && names !== null ? (
+              <>
+                <div className="numbers-top">
+                  <p
+                    className="roll-fit m-0"
+                    aria-label={`Fit ${rolled.fit}%: the chance of a hire`}
+                  >
+                    <span className="roll-fit-label">Fit</span>
+                    <span className="roll-fit-num">{rolled.fit}%</span>
+                    <span className="roll-fit-label">to hire</span>
+                  </p>
+                  {settled ? (
+                    <RollNote fit={rolled.fit} roll={rolled.roll} />
+                  ) : (
+                    <p className="label roll-caption roll-waiting m-0">
+                      <span>Rolling…</span>
+                    </p>
+                  )}
+                </div>
+                <div
+                  className="report-needs"
+                  data-open={showNumbers ? 'true' : undefined}
+                >
+                  <p className="label numbers-label m-0">Had / needed</p>
+                  <NeedBars needs={job.needs} have={had} who={names} />
+                </div>
+                <button
+                  type="button"
+                  className="numbers-toggle"
+                  aria-expanded={showNumbers}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowNumbers((v) => !v);
+                  }}
+                >
+                  {showNumbers ? 'Hide the numbers' : 'See the numbers'}
+                </button>
+              </>
+            ) : (
+              <p className="label roll-caption m-0">
+                <span>{NOBODY_NOTE}</span>
               </p>
-            </div>
-          )}
-          {card.kind === 'missed' || rolled === null ? (
-            <>
-              <p className="mail-body m-0">{EMAIL_NOBODY}</p>
-              <div className="mail-verdict">
-                <span className="mail-stamp-slot">
-                  <MailStamp rating={card.rating} />
-                </span>
-                {money}
-              </div>
-            </>
-          ) : (
-            <EmailReveal
-              wording={wording}
-              schedule={schedule}
-              rating={card.rating}
-              settled={settled}
-              onSettled={onSettled}
-              money={money}
-            />
-          )}
-          {settled && (
-            <>
-              <p className="mail-body mail-rest m-0">{card.line}</p>
-              {rolled !== null ? (
-                <RollNote fit={rolled.fit} roll={rolled.roll} />
-              ) : (
-                <p className="label roll-caption m-0">
-                  <span>{NOBODY_NOTE}</span>
-                </p>
-              )}
-            </>
-          )}
+            )}
+          </div>
           {settled &&
             revealed.map((w) => (
-              <p key={w.id} className="trait-line m-0 mt-[5px]">
+              <p key={w.id} className="report-quiet m-0">
                 {revealed.length > 1
                   ? `${w.name}, trait revealed: `
                   : 'Trait revealed: '}
@@ -289,13 +308,13 @@ const ReportLayer = ({
             chemistry.map((hit) => (
               <p
                 key={hit.ruleId + hit.workerIds.join('+')}
-                className="chem-line m-0 mt-[5px]"
+                className="report-quiet m-0"
               >
                 {chemistryText(hit, nameOf)}
               </p>
             ))}
           {settled && emptySlots > 0 && (
-            <p className="m-0 mt-[5px] text-[13px] leading-[17px] text-steel">
+            <p className="report-quiet m-0">
               {emptySlots === 1
                 ? '1 opening was'
                 : `${emptySlots} openings were`}{' '}
@@ -303,11 +322,11 @@ const ReportLayer = ({
             </p>
           )}
           {settled && walkIns.length > 0 && (
-            <p className="walkin-note m-0 mt-[5px]">
+            <p className="report-quiet report-quiet-row m-0">
               <span className="flex shrink-0 -space-x-[5px]" aria-hidden="true">
                 {walkIns.map((w) => (
                   <span key={w.id} className="mini-portrait">
-                    <WorkerPortrait name={w.name} age={w.age} size={20} />
+                    <WorkerPortrait name={w.name} age={w.age} size={18} />
                   </span>
                 ))}
               </span>
