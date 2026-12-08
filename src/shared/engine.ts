@@ -228,8 +228,9 @@ export const earnedFor = (pay: number, rating: Rating): number => (isHired(ratin
  * S1: 3 stars from this share of perfect, in percent; then 2, then 1. Perfect
  * is the best shift with the day's luck known, so nobody is expected to reach
  * it: the shares are set so that a sensible player who cannot see the luck
- * (sensible.ts) averages about 2 stars over 60 days (2.02 with chemistry on,
- * 2.12 with it off; see the balance report).
+ * (sensible.ts) averages about 2 stars over 60 days (2.02 with chemistry on
+ * and 2.12 off before Big Tech posts; 1.77 and 1.93 with them, as the perfect
+ * plan nearly always lands that fee; see the balance report).
  */
 export const STAR_SHARES = [90, 75, 50] as const;
 

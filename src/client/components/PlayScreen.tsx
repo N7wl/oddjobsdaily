@@ -73,6 +73,9 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
   const { hour, assignments, selectedJobId, draftWorkerIds, armed } = state;
   const reduced = useReducedMotion();
   const [cards, setCards] = useState<Cards | null>(null);
+  // The card whose roll has come to rest (its key), so the header's money
+  // and the chip wait for the ball like the card itself does.
+  const [settledKey, setSettledKey] = useState<string | null>(null);
   const counterRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
@@ -98,12 +101,16 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
   // Each report's money joins the total when its card comes up, so the
   // counter and the pace meter move with the cards.
   const card = cards?.list[cards.index] ?? null;
+  const cardKey = cards && card ? `${cards.hour}-${card.key}` : null;
+  // A post nobody was sent to has no roll; reduced motion shows the ball at rest.
+  const settled = card !== null && (reduced || card.kind === 'missed' || settledKey === cardKey);
   const pace = minusPace(
     paceOf(reports),
-    cards ? withheld(cards.list, cards.index) : { earned: 0, possible: 0 }
+    cards ? withheld(cards.list, settled ? cards.index : cards.index - 1) : { earned: 0, possible: 0 }
   );
   const shownEarned = useCountUp(pace.earned, COUNT_MS, !reduced);
-  const flash = card ? toneFor(card.rating) : null;
+  const flash = card && settled ? toneFor(card.rating) : null;
+  const settle = useCallback(() => setSettledKey(cardKey), [cardKey]);
 
   // A tap, "Next report" or the card's own countdown moves on.
   const nextCard = useCallback(() => {
@@ -251,7 +258,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
             shown={shownEarned}
             target={pace.earned}
             flash={reduced ? null : flash}
-            flashKey={cards && card ? `${cards.hour}-${card.key}` : 'idle'}
+            flashKey={cardKey !== null && settled ? cardKey : 'idle'}
             counterRef={counterRef}
           />
           <button
@@ -282,17 +289,6 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
             selectedJobId={sheet?.kind === 'post' ? sheet.jobId : null}
             onTapPost={tapPost}
           />
-          {cards && sheet === null && (
-            <ReportCards
-              cards={cards.list}
-              index={cards.index}
-              puzzle={puzzle}
-              applicants={applicants}
-              timed={timedCards ?? !reduced}
-              onNext={nextCard}
-              onSkip={() => setCards(null)}
-            />
-          )}
           {coach === 0 && sheet === null && (
             <CoachMark step={0} placement="board" onDismiss={() => stepCoach(0)} />
           )}
@@ -343,6 +339,22 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
           </button>
         </footer>
 
+        {/* Over the board, the lobby and Next hour: the roll needs the room,
+            and all three already show how it ends. */}
+        {cards && sheet === null && (
+          <ReportCards
+            cards={cards.list}
+            index={cards.index}
+            puzzle={puzzle}
+            applicants={applicants}
+            timed={timedCards ?? !reduced}
+            settled={settled}
+            onSettled={settle}
+            onNext={nextCard}
+            onSkip={() => setCards(null)}
+          />
+        )}
+
         {sheetItem && sheetItem.state !== 'preview' && (
           <PostSheet
             key={sheetItem.job.id}
@@ -373,7 +385,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
           />
         )}
 
-        {cards && card && !reduced && sheet === null && (
+        {cards && card && settled && !reduced && sheet === null && (
           <EarnChip
             key={`${cards.hour}-${card.key}`}
             amount={card.earned}
@@ -382,7 +394,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
           />
         )}
         <p className="sr-only" aria-live="polite">
-          {card
+          {card && settled
             ? `Report: ${card.job.title}. ${cardNames === '' ? '' : `${cardNames}: `}${RATING_LABEL[card.rating].toLowerCase()}, ${cardMoneyText(cardMoney(card.shown, card.fee, card.rating))}. ${card.line}`
             : ''}
         </p>

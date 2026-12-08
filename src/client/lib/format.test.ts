@@ -52,7 +52,7 @@ void test('a need shows as a clue in three levels, never as its number', () => {
 });
 
 void test('ratings read as hiring outcomes', () => {
-  assert.deepEqual(RATING_LABEL, { great: 'HIRED', ok: 'HIRED, JUST', rejected: 'REJECTED', missed: 'MISSED' });
+  assert.deepEqual(RATING_LABEL, { great: 'HIRED', ok: 'HIRED', rejected: 'REJECTED', missed: 'MISSED' });
 });
 
 void test('openings, pay and interview length', () => {
