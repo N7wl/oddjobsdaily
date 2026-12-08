@@ -139,7 +139,7 @@ export const MapSlip = ({
           <span className="map-slip-faces" aria-hidden="true">
             {faces.map((w) => (
               <span key={w.id} className="mini-portrait">
-                <WorkerPortrait workerId={w.id} size={17} />
+                <WorkerPortrait name={w.name} age={w.age} size={17} />
               </span>
             ))}
             {sent.length > 3 && (
