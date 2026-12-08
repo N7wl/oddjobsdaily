@@ -98,7 +98,7 @@ void test('the Nepo number reads as mutual connections, 2 up to 500+', () => {
       '500+ mutual connections',
     ]
   );
-  // burnt out below 1 or fired up above 5: the nearest end of the scale
-  assert.equal(mutualConnections(0), '2 mutual connections');
+  // burnt out down to 0: nobody; fired up above 5: still the top of the scale
+  assert.equal(mutualConnections(0), '0 mutual connections');
   assert.equal(mutualConnections(6), '500+ mutual connections');
 });

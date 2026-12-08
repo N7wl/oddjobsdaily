@@ -99,12 +99,13 @@ const MUTUALS = ['2', '12', '48', '150', '500+'];
 
 /**
  * The Nepo number as a job-site joke: 1 is "2 mutual connections", 5 is
- * "500+ mutual connections". Numbers off the 1-5 scale (a burnt out or
- * fired up regular) read as its nearest end.
+ * "500+ mutual connections". Off the 1-5 scale: a burnt out regular down
+ * to Nepo 0 knows nobody ("0 mutual connections"), and a fired up one above
+ * 5 still reads "500+".
  */
 export const mutualConnections = (nepo: number): string => {
-  const step = Math.min(MUTUALS.length, Math.max(1, Math.round(nepo)));
-  return `${MUTUALS[step - 1] ?? '2'} mutual connections`;
+  const step = Math.min(MUTUALS.length, Math.max(0, Math.round(nepo)));
+  return `${MUTUALS[step - 1] ?? '0'} mutual connections`;
 };
 
 /** "Lots of meetings -2": where a trait counts and by how much. */
