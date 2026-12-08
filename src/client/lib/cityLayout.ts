@@ -100,9 +100,12 @@ export const BUILDING_DOWN = 14;
 const BUILDING_LIFT = 8;
 /** Room for the sign under a building: two lines. */
 export const SIGN_H = 22;
-/** The smallest box the map is designed for (the board of a 360 x 640 phone). */
+/**
+ * The smallest box the map is designed for: a little less than the 360 x 380
+ * it gets on a 360 x 640 phone, so slips there stay full size.
+ */
 export const MAP_REF_W = 360;
-export const MAP_REF_H = 380;
+export const MAP_REF_H = 368;
 
 export type CityGeometry = {
   w: number;
@@ -128,8 +131,8 @@ const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.m
  */
 export const cityGeometry = (w: number, h: number): CityGeometry => {
   const slip = clamp(Math.min(w / MAP_REF_W, h / MAP_REF_H), 0.6, 1.25);
-  const top = (SLIP_H + SLIP_GAP + 3) * slip;
-  const bottom = (SLIP_H + SLIP_GAP + 5) * slip;
+  const top = (SLIP_H + SLIP_GAP + 1) * slip;
+  const bottom = (SLIP_H + SLIP_GAP + 2) * slip;
   const ky = Math.max(8, (h - top - bottom) / (2 * (DISTRICT_ROWS - 1)));
   const kx = Math.min(w / 3, 2.4 * ky);
   const cx = w / 2;
@@ -139,7 +142,8 @@ export const cityGeometry = (w: number, h: number): CityGeometry => {
   const room = cx - kx + SLIP_INSET * slip - 2 * BUILDING_GAP;
   const tall = (2 * ky - SIGN_H * slip - 4) / (BUILDING_UP + BUILDING_DOWN);
   const headroom = (top - 2) / (BUILDING_UP - BUILDING_LIFT);
-  const unit = clamp(Math.min(tall, headroom, room / BUILDING_W), 0.5, 2);
+  const footroom = (bottom - SIGN_H * slip - 1) / (BUILDING_LIFT + BUILDING_DOWN);
+  const unit = clamp(Math.min(tall, headroom, footroom, room / BUILDING_W), 0.5, 2);
   return { w, h, cx, cy, kx, ky, slip, unit };
 };
 
