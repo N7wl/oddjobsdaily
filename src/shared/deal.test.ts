@@ -10,6 +10,7 @@ import {
   DEAL_EPOCH,
   REPEAT_GAP_DAYS,
   SMALL_POOL_REPEAT_GAP_DAYS,
+  BIG_REPEAT_GAP_DAYS,
   TEAM_REPEAT_GAP_DAYS,
   dealHand,
   generatePuzzle,
@@ -47,18 +48,33 @@ void test(`generated puzzles: no normal post repeats within ${REAL_GAP} days, no
   const puzzles = days.map((day) => generatePuzzle(day, NO_MODS));
   assertNoRepeats('normal', puzzles.map((p) => p.jobs.filter((j) => !j.team).map((j) => j.id)), days, REAL_GAP);
   assertNoRepeats('team', puzzles.map((p) => p.jobs.filter((j) => j.team).map((j) => j.id)), days, TEAM_REPEAT_GAP_DAYS);
+  const big = puzzles.map((p) => p.jobs.filter((j) => j.tier === 'big').map((j) => j.id));
+  for (const ids of big) assert.equal(ids.length, 1, 'exactly one Big Tech post a shift');
+  assertNoRepeats('big tech', big, days, BIG_REPEAT_GAP_DAYS);
+  // Over 60 days every Big Tech post comes up.
+  assert.equal(new Set(big.flat()).size, CONTENT.bigPosts?.length);
 });
 
 void test('dealt hands: 13 normal posts and 1 team post a day, no repeats within the gaps', () => {
   const days = Array.from({ length: DAYS }, (_, i) => dayFrom(DEAL_EPOCH, i));
-  const hands = days.map((day) => dealHand(day, CONTENT.posts, CONTENT.teamPosts));
+  const hands = days.map((day) => dealHand(day, CONTENT.posts, CONTENT.teamPosts, CONTENT.bigPosts));
   for (const h of hands) {
     assert.equal(h.posts.length, 13);
     assert.equal(h.teamPosts.length, 1);
+    assert.equal(h.bigPosts.length, 1);
+    assert.ok(h.bigPosts.every((p) => p.tier === 'big') && [...h.posts, ...h.teamPosts].every((p) => p.tier === 'normal'));
     assert.ok(h.posts.every((p) => !p.team) && h.teamPosts.every((p) => p.team));
   }
   assertNoRepeats('normal hands', hands.map((h) => h.posts.map((p) => p.id)), days, REAL_GAP);
   assertNoRepeats('team hands', hands.map((h) => h.teamPosts.map((p) => p.id)), days, TEAM_REPEAT_GAP_DAYS);
+  assertNoRepeats('big tech hands', hands.map((h) => h.bigPosts.map((p) => p.id)), days, BIG_REPEAT_GAP_DAYS);
+  // The Big Tech deck is its own: dealing it changes nothing about the other two.
+  const without = days.map((day) => dealHand(day, CONTENT.posts, CONTENT.teamPosts));
+  assert.deepEqual(
+    hands.map((h) => [...h.posts, ...h.teamPosts].map((p) => p.id)),
+    without.map((h) => [...h.posts, ...h.teamPosts].map((p) => p.id))
+  );
+  assert.ok(without.every((h) => h.bigPosts.length === 0));
 });
 
 void test('pools of 45 (gap 2) and 52 (gap 3) normal posts never repeat within their gap', () => {

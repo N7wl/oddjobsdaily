@@ -9,11 +9,13 @@
 // Two posts per company, two per role. Role shapes as the normal posts
 // (frontend = Code + Nepo, backend = Code + Logic, data = Logic (+ Code),
 // qa = Logic + Nepo, intern = anything).
-// Needs (each applicant judged alone): one skill at 7, or two skills adding
-// up to 10 or 11 (4-6 each), so nobody lands one on skills alone: it takes
-// the best in the lobby and a trait that helps.
-// Pay: a normal post averages $42, so $110 (needs adding up to 7 or 10) or
-// $120 (11).
+// Needs (each applicant judged alone, fit % rule): one skill at 9-10, or two
+// skills at 6-9 adding up to 15-16. A card shows 5 at most in one skill and 8
+// over two, so the best applicant in the lobby looks like a 50-56% fit, and a
+// trait that helps lifts the day's best to about 67% (45-70% on a typical
+// day): a long shot for a big fee, never a sure thing.
+// Pay: a normal post averages $42, so 2.5 to 3 times that is $110 or $120.
+// Interview: 2 hours (the 7 rounds are quick; nobody reads the feedback).
 import type { BigTechDef, JobDef } from '../types.ts';
 
 export const BIG_TECH: BigTechDef[] = [
@@ -58,11 +60,11 @@ export const BIG_TECH_POSTS: JobDef[] = [
       'Predict which of our 40 chat apps we shut down next. 7 interview rounds. Round 6 is a riddle about ping pong balls. Free snacks.',
     role: 'data',
     tags: ['ai'],
-    needs: { brains: 7 },
+    needs: { brains: 9 },
     slots: 1,
     team: false,
     tier: 'big',
-    duration: 3,
+    duration: 2,
     pay: 110,
     lines: {
       great:
@@ -79,7 +81,7 @@ export const BIG_TECH_POSTS: JobDef[] = [
       '40,000 people applied to restock the free snack wall and fix its app. 7 interview rounds for a 10 week internship. Aura, if you land it.',
     role: 'intern',
     tags: ['office'],
-    needs: { muscle: 5, charm: 5 },
+    needs: { muscle: 8, charm: 7 },
     slots: 1,
     team: false,
     tier: 'big',
@@ -99,12 +101,12 @@ export const BIG_TECH_POSTS: JobDef[] = [
       'Our badge numbers passed 400,000 and the doors only count to 399,999. 7 interview rounds. The last one is with the door.',
     role: 'backend',
     tags: ['legacy'],
-    needs: { muscle: 6, brains: 5 },
+    needs: { muscle: 8, brains: 7 },
     slots: 1,
     team: false,
     tier: 'big',
-    duration: 3,
-    pay: 120,
+    duration: 2,
+    pay: 110,
     lines: {
       great: '{worker} taught the doors to count past 400,000. All 7 rounds passed. The door said yes.',
       ok: '{worker} fixed the doors, but they now open for anyone called Dave. Hired. Dave is thrilled.',
@@ -119,11 +121,11 @@ export const BIG_TECH_POSTS: JobDef[] = [
       'Test that the update restarts every laptop in the middle of a big demo. It must never miss. 7 rounds, a panel of 9, free snacks.',
     role: 'qa',
     tags: ['meetings'],
-    needs: { brains: 5, charm: 5 },
+    needs: { brains: 7, charm: 8 },
     slots: 1,
     team: false,
     tier: 'big',
-    duration: 3,
+    duration: 2,
     pay: 110,
     lines: {
       great: '{worker} got the restart to land mid-sentence, every time. The panel of 9 stood up. Hired.',
@@ -139,12 +141,12 @@ export const BIG_TECH_POSTS: JobDef[] = [
       "We are a family of 180,000. Build the feed where the family rates each other's badge photos. 7 interview rounds. Round 4 is a group hug.",
     role: 'frontend',
     tags: ['office'],
-    needs: { muscle: 5, charm: 6 },
+    needs: { muscle: 7, charm: 8 },
     slots: 1,
     team: false,
     tier: 'big',
-    duration: 3,
-    pay: 120,
+    duration: 2,
+    pay: 110,
     lines: {
       great: '{worker} joined the family of 180,000 as badge number 180,001. The family liked that.',
       ok: '{worker} skipped the group hug and still got in. A family of 180,001 now. Hired, just about.',
@@ -159,7 +161,7 @@ export const BIG_TECH_POSTS: JobDef[] = [
       'Find the best time to send a layoff email. Current best: 6am on a Friday, from a no-reply address. We are a family of 180,000, for now.',
     role: 'data',
     tags: ['remote'],
-    needs: { muscle: 4, brains: 6 },
+    needs: { muscle: 6, brains: 9 },
     slots: 1,
     team: false,
     tier: 'big',
@@ -179,11 +181,11 @@ export const BIG_TECH_POSTS: JobDef[] = [
       'Own the one button 200 million people press every night. 7 interview rounds, each ends on a cliffhanger. Free snacks, mostly popcorn.',
     role: 'frontend',
     tags: ['clients'],
-    needs: { muscle: 6, charm: 4 },
+    needs: { muscle: 9, charm: 6 },
     slots: 1,
     team: false,
     tier: 'big',
-    duration: 3,
+    duration: 2,
     pay: 110,
     lines: {
       great: '{worker} shipped the button and 200 million people pressed it. Renewed for a second season.',
@@ -199,7 +201,7 @@ export const BIG_TECH_POSTS: JobDef[] = [
       'Test the 5 second countdown to the next episode. Watch 9 seasons a week to be sure, phone on all night. 7 rounds. No spoilers.',
     role: 'qa',
     tags: ['oncall'],
-    needs: { brains: 7 },
+    needs: { brains: 9 },
     slots: 1,
     team: false,
     tier: 'big',
@@ -219,7 +221,7 @@ export const BIG_TECH_POSTS: JobDef[] = [
       'Keep checkout up while 180,000 colleagues watch the graph. If it dips for a minute, you get a meeting. On call every second week.',
     role: 'backend',
     tags: ['oncall'],
-    needs: { muscle: 7 },
+    needs: { muscle: 9 },
     slots: 1,
     team: false,
     tier: 'big',
@@ -239,7 +241,7 @@ export const BIG_TECH_POSTS: JobDef[] = [
       'Pick the box for each order. One pen ships in a box the size of a fridge. Nobody knows why. 7 rounds, free snacks, badge number 708,411.',
     role: 'intern',
     tags: ['startup'],
-    needs: { brains: 6, charm: 4 },
+    needs: { brains: 8, charm: 7 },
     slots: 1,
     team: false,
     tier: 'big',

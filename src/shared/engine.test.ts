@@ -551,6 +551,10 @@ void test('generation shape: 3 regulars + a01-a02 in the lobby, a03-a12 queued, 
     assert.deepEqual(allApplicants(p).map((w) => w.regular), [true, true, true, ...Array<boolean>(12).fill(false)]);
     assert.ok(p.jobs.length >= 12 && p.jobs.length <= 14, `${p.jobs.length} posts`);
     assert.equal(p.jobs.filter((j) => j.team).length, 1);
+    // Exactly one Big Tech post a shift: one opening, judged alone like a normal post.
+    const big = p.jobs.filter((j) => j.tier === 'big');
+    assert.equal(big.length, 1);
+    assert.ok(big.every((j) => !j.team && j.slots === 1));
     assert.equal(new Set(p.jobs.map((j) => j.id)).size, p.jobs.length);
     const byHour = new Map<number, number>();
     for (const j of p.jobs) byHour.set(j.arrives, (byHour.get(j.arrives) ?? 0) + 1);
@@ -628,6 +632,12 @@ void test('generation does not mutate the content pack; small packs throw', () =
   const cut = (patch: Partial<ContentPack>): ContentPack => ({ ...CONTENT, ...patch });
   assert.throws(() => generatePuzzleFrom('2026-12-25', NO_MODS, cut({ regulars: CONTENT.regulars.slice(0, 2) })));
   assert.throws(() => generatePuzzleFrom('2026-12-25', NO_MODS, cut({ teamPosts: [] })));
+  // A pack without Big Tech posts still deals a full shift, with none in it.
+  for (const pack of [cut({ bigPosts: [] }), cut({ bigPosts: undefined })]) {
+    const plain = generatePuzzleFrom('2026-12-25', NO_MODS, pack);
+    assert.ok(plain.jobs.length >= 12 && plain.jobs.length <= 14);
+    assert.equal(plain.jobs.filter((j) => j.tier === 'big').length, 0);
+  }
   assert.throws(() => generatePuzzleFrom('2026-12-25', NO_MODS, cut({ posts: CONTENT.posts.slice(0, 10) })));
   const fewCharacters = {
     muscle: CONTENT.characters.muscle.slice(0, 4),

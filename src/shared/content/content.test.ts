@@ -7,6 +7,7 @@ import { test } from 'node:test';
 
 import { SKILL_LABELS, TAG_LABELS } from '../config.ts';
 import type { Age, JobDef, Role, Skill, Tag } from '../types.ts';
+import { BIG_TECH, BIG_TECH_POSTS } from './bigTech.ts';
 import { CHARACTERS } from './characters.ts';
 import { CHEMISTRY } from './chemistry.ts';
 import { CV_LINES } from './cvLines.ts';
@@ -37,6 +38,8 @@ const LIMITS = {
   roleText: 34,
   stage: 24,
   about: 120,
+  bigTeam: 26,
+  personality: 110,
 };
 
 /** Real companies, products and job sites. Word boundary, any case. */
@@ -56,7 +59,7 @@ const PLACEHOLDER_RE = /\{([a-z]+)\}/g;
 
 const placeholders = (text: string): string[] => [...text.matchAll(PLACEHOLDER_RE)].map((m) => m[1] ?? '');
 
-const ALL_POSTS: JobDef[] = [...POSTS, ...TEAM_POSTS];
+const ALL_POSTS: JobDef[] = [...POSTS, ...TEAM_POSTS, ...BIG_TECH_POSTS];
 /** Every character a generated applicant can be. */
 const CAST = SKILLS.flatMap((s) => CHARACTERS[s]);
 
@@ -98,6 +101,9 @@ const playerText = (): [string, string][] => {
     );
   }
   CHEMISTRY.forEach((c) => out.push([`chemistry ${c.id}`, c.line]));
+  for (const b of BIG_TECH) {
+    out.push([`big tech ${b.id} name`, b.name], [`big tech ${b.id} team`, b.team], [`big tech ${b.id} personality`, b.personality]);
+  }
   return out;
 };
 
@@ -105,13 +111,14 @@ const playerText = (): [string, string][] => {
 // Pack
 // ---------------------------------------------------------------------------
 
-void test('CONTENT bundles the seven exports', () => {
+void test('CONTENT bundles the eight exports', () => {
   assert.equal(CONTENT.characters, CHARACTERS);
   assert.equal(CONTENT.traits, TRAITS);
   assert.equal(CONTENT.cvLines, CV_LINES);
   assert.equal(CONTENT.regulars, REGULARS);
   assert.equal(CONTENT.posts, POSTS);
   assert.equal(CONTENT.teamPosts, TEAM_POSTS);
+  assert.equal(CONTENT.bigPosts, BIG_TECH_POSTS);
   assert.equal(CONTENT.chemistry, CHEMISTRY);
 });
 
@@ -310,7 +317,7 @@ void test('regulars: exactly 3, unique ids and names, skills 1-5 summing to 9, r
 // Posts
 // ---------------------------------------------------------------------------
 
-void test('post ids are unique kebab-case across normal and team posts; titles unique', () => {
+void test('post ids are unique kebab-case across normal, team and Big Tech posts; titles unique', () => {
   const ids = ALL_POSTS.map((p) => p.id);
   assert.equal(new Set(ids).size, ids.length, 'a post id repeats');
   for (const id of ids) assert.ok(KEBAB.test(id), `post id "${id}" is not kebab-case`);
@@ -509,4 +516,86 @@ void test('no emoji or control characters in player-facing text', () => {
 void test('config labels exist for every skill and tag used', () => {
   for (const skill of SKILLS) assert.ok(SKILL_LABELS[skill].length > 0);
   for (const tag of TAGS) assert.ok(TAG_LABELS[tag].length > 0);
+});
+
+// ---------------------------------------------------------------------------
+// Big Tech
+// ---------------------------------------------------------------------------
+
+void test('every normal and team post is tier normal; every Big Tech post is tier big', () => {
+  for (const p of [...POSTS, ...TEAM_POSTS]) assert.equal(p.tier, 'normal', `${p.id}: tier`);
+  for (const p of BIG_TECH_POSTS) assert.equal(p.tier, 'big', `${p.id}: tier`);
+});
+
+void test('Big Tech companies: exactly 5 parodies, each with a codename team and a one-line personality', () => {
+  assert.equal(BIG_TECH.length, 5);
+  assert.equal(new Set(BIG_TECH.map((b) => b.id)).size, 5, 'a company id repeats');
+  assert.equal(new Set(BIG_TECH.map((b) => b.name)).size, 5, 'a company name repeats');
+  assert.equal(new Set(BIG_TECH.map((b) => b.team)).size, 5, 'a team codename repeats');
+  const otherClients = new Set([...POSTS, ...TEAM_POSTS].map((p) => p.client));
+  for (const b of BIG_TECH) {
+    assert.ok(KEBAB.test(b.id), `company id "${b.id}"`);
+    assert.ok(/^[A-Z][a-z]+$/.test(b.name), `${b.id}: name "${b.name}" should be one capitalised word`);
+    assert.ok(b.name.length <= LIMITS.client, `${b.id}: name length`);
+    assert.ok(!otherClients.has(b.name), `${b.id}: a normal post already uses "${b.name}"`);
+    // Codename style: "Project Something" or "Team Something".
+    assert.ok(/^(Project|Team) [A-Z]/.test(b.team) && b.team.length <= LIMITS.bigTeam, `${b.id}: team "${b.team}"`);
+    assert.ok(b.personality.length > 0 && b.personality.length <= LIMITS.personality, `${b.id}: personality length ${b.personality.length}`);
+    assert.ok(!b.personality.includes('\n'), `${b.id}: the personality is one line`);
+    assert.deepEqual(placeholders(b.name + b.team + b.personality), [], `${b.id}: placeholder`);
+  }
+});
+
+void test('Big Tech posts: 10, two per company and two per role, one opening, judged alone, 2 hr interview', () => {
+  assert.equal(BIG_TECH_POSTS.length, 10);
+  for (const b of BIG_TECH) {
+    assert.equal(BIG_TECH_POSTS.filter((p) => p.client === b.name).length, 2, `${b.name}: posts`);
+  }
+  for (const role of ROLE_LIST) {
+    assert.equal(BIG_TECH_POSTS.filter((p) => p.role === role).length, 2, `${role}: Big Tech posts`);
+  }
+  for (const p of BIG_TECH_POSTS) {
+    assert.ok(p.id.startsWith('big-'), `${p.id}: id`);
+    assert.ok(BIG_TECH.some((b) => b.name === p.client), `${p.id}: client "${p.client}" is not a Big Tech company`);
+    assert.equal(p.team, false, `${p.id}: team`);
+    assert.equal(p.slots, 1, `${p.id}: slots`);
+    assert.equal(p.duration, 2, `${p.id}: duration`);
+  }
+  // Every tag turns up, so every trait can matter on some Big Tech day.
+  for (const tag of TAGS) assert.ok(BIG_TECH_POSTS.some((p) => p.tags.includes(tag)), `no Big Tech post is tagged ${tag}`);
+});
+
+void test('Big Tech posts pay 2.5 to 3 times a normal post and need much more than any normal post', () => {
+  const normalPay = POSTS.reduce((sum, p) => sum + p.pay, 0) / POSTS.length;
+  const hardestNormal = Math.max(...POSTS.map((p) => needsOf(p).reduce((sum, [, level]) => sum + level, 0)));
+  for (const p of BIG_TECH_POSTS) {
+    assert.ok(p.pay % 10 === 0, `${p.id}: pay ${p.pay}`);
+    const times = p.pay / normalPay;
+    assert.ok(times >= 2.5 && times <= 3, `${p.id}: pay ${p.pay} is ${times.toFixed(2)} times a normal post (${normalPay.toFixed(0)})`);
+    // Fit % rule: one skill at 9-10 or two skills at 6-9 adding up to 15-16, so
+    // the best applicant of a typical day (skills 1-5, a trait worth 2) fits 45-70%.
+    const needs = needsOf(p);
+    const total = needs.reduce((sum, [, level]) => sum + level, 0);
+    assert.ok(needs.length === 1 || needs.length === 2, `${p.id}: ${needs.length} needs`);
+    for (const [skill, level] of needs) {
+      assert.ok(Number.isInteger(level), `${p.id}: ${skill} ${level}`);
+      if (needs.length === 1) assert.ok(level >= 9 && level <= 10, `${p.id}: ${skill} ${level}`);
+      else assert.ok(level >= 6 && level <= 9, `${p.id}: ${skill} ${level}`);
+    }
+    if (needs.length === 2) assert.ok(total >= 15 && total <= 16, `${p.id}: needs add up to ${total}`);
+    assert.ok(total >= hardestNormal + 1, `${p.id}: needs ${total} against the hardest normal post's ${hardestNormal}`);
+    // The best skills a card can show (5, or 8 over two skills) fit 45-60%; with a +2 trait at most 80%.
+    const shown = Math.min(total, needs.length === 1 ? 5 : 8);
+    assert.ok((100 * shown) / total >= 45 && (100 * shown) / total <= 60, `${p.id}: best visible fit`);
+  }
+});
+
+void test('Big Tech house style: 7 interview rounds, six-figure badge numbers, free snacks, layoffs by email, a family of 180,000', () => {
+  const text = (p: JobDef): string => [p.blurb, p.lines.great, p.lines.ok, p.lines.missed].join(' ');
+  const count = (re: RegExp): number => BIG_TECH_POSTS.filter((p) => re.test(text(p))).length;
+  assert.ok(count(/\b7 (interview )?rounds\b|\ball 7 rounds\b|\bround 7\b/i) >= 7, 'too few posts mention the 7 rounds');
+  assert.ok(count(/badge numbers? (passed )?[1-9]\d\d,\d{3}/i) >= 4, 'too few six-figure badge numbers');
+  assert.ok(count(/free snacks?|snacks are still free/i) >= 4, 'too few free snacks');
+  assert.ok(count(/layoff email/i) >= 1, 'no layoffs by email');
+  assert.ok(count(/family of 180,000/i) >= 2, 'nobody is a family of 180,000');
 });

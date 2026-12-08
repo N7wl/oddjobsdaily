@@ -1,7 +1,16 @@
 // The "sensible player" used to set the star thresholds (S1) and checked by
 // the balance report: someone who plays by what the cards show and cannot see
 // the luck. Not used by the game itself.
-import { allApplicants, applicantStates, canAssign, fitFor, HOURS_PER_SHIFT, TEAM_SIZE, visibleSkills } from './engine.ts';
+import {
+  allApplicants,
+  applicantStates,
+  canAssign,
+  fitFor,
+  HOURS_PER_SHIFT,
+  isBigTech,
+  TEAM_SIZE,
+  visibleSkills,
+} from './engine.ts';
 import type { Assignment, Puzzle, ShiftJob, ShiftWorker, Skill } from './types.ts';
 
 /** The sensible player only sends at this visible fit % or better. */
@@ -24,11 +33,20 @@ const seenSkills = (worker: ShiftWorker, job: ShiftJob, traitKnown: boolean): Re
 type Pick = { job: ShiftJob; workerIds: string[]; fit: number };
 
 /**
+ * The order sends are made in: the highest fit first, except that the Big
+ * Tech post goes before everything else. It pays 2.5 to 3 times a normal
+ * post, so anyone playing by the cards takes that shot with the best person
+ * free before the lobby is spent on smaller fees.
+ */
+const rank = (pick: Pick): number => (isBigTech(pick.job) ? 1000 + pick.fit : pick.fit);
+
+/**
  * A whole shift by the sensible player. Each hour, over and over: for every
  * open post work out the best visible fit among the free applicants (a normal
  * post takes its best applicants, one per opening, each at SENSIBLE_MIN_FIT
  * or better; the team post its best three together), then make the send with
- * the highest fit (ties: the higher pay, then post order). Stops for the hour
+ * the highest fit, the Big Tech post first (ties: the higher pay, then post
+ * order). Stops for the hour
  * when no send reaches SENSIBLE_MIN_FIT.
  */
 export const sensiblePlan = (puzzle: Puzzle): Assignment[] => {
@@ -71,7 +89,7 @@ export const sensiblePlan = (puzzle: Puzzle): Assignment[] => {
           if (top !== undefined) pick = { job, workerIds: ranked.map((x) => x.id), fit: top.fit };
         }
         if (pick === null || pick.fit < SENSIBLE_MIN_FIT) continue;
-        if (best === null || pick.fit > best.fit || (pick.fit === best.fit && pick.job.pay > best.job.pay)) best = pick;
+        if (best === null || rank(pick) > rank(best) || (rank(pick) === rank(best) && pick.job.pay > best.job.pay)) best = pick;
       }
       if (best === null) break;
       const next: Assignment = { jobId: best.job.id, workerIds: best.workerIds, hour };
