@@ -4,7 +4,7 @@ Recruiting Heaven is a new project. It was built during the hackathon submission
 
 - App listing: https://developers.reddit.com/apps/oddjobsdaily
 - Demo post: TODO: DEMO POST LINK
-- Test subreddit: TODO: CONFIRM THE PUBLIC TEST SUBREDDIT (`devvit.json` uses `r/oddjobsdaily_dev2`)
+- Subreddit: https://www.reddit.com/r/RecruitingHeavenGame
 - Repository: https://github.com/N7wl/oddjobsdaily (TODO: CONFIRM THE JUDGES CAN OPEN IT AND THAT `main` HAS THIS VERSION)
 - Video (optional): TODO: VIDEO LINK OR DELETE THIS LINE
 

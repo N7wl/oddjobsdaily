@@ -196,7 +196,7 @@ npm run dev       # devvit playtest, runs the app live on your test subreddit
 ```
 
 The playtest subreddit is set in `devvit.json` under `dev.subreddit`. It is
-`oddjobsdaily_dev2`.
+`RecruitingHeavenGame` (r/RecruitingHeavenGame).
 
 Checks:
 

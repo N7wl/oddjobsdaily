@@ -17,7 +17,7 @@ Times that matter on the last morning (Malaysia time, Wed 9 Dec):
       name in the link and in `devvit.json`)
 - [ ] Demo post link: TODO: DEMO POST LINK
 - [ ] The demo post is in a PUBLIC test subreddit with under 200 members:
-      TODO: SUBREDDIT NAME (`devvit.json` uses `oddjobsdaily_dev2` for playtests)
+      r/RecruitingHeavenGame (also `dev.subreddit` in `devvit.json`, used for playtests)
 - [ ] Text description, pasted from `docs/DEVPOST.md`, with every TODO filled in or deleted
 - [ ] The text says this is a new project built during the submission period
 - [ ] `README.md` is in the repo root on the branch the judges will see

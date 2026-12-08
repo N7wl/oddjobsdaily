@@ -2,3 +2,5 @@ node_modules
 .DS_Store
 dist
 .env
+# Saved Reddit pages and JSON (research only, never committed)
+docs/Reddit/
