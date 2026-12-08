@@ -69,15 +69,16 @@ const FLOORS = [0, 1, 2, 3, 4, 5, 6, 7];
 
 /**
  * The slim header's lift display: the digital time, one lamp per hour of
- * the shift, and which hour it is, like a floor indicator.
+ * the shift, and which hour it is, like a floor indicator. With `share`
+ * (the live clock) the time ticks through the hour.
  */
-export const PunchClock = ({ hour }: { hour: number }) => (
+export const PunchClock = ({ hour, share = 0 }: { hour: number; share?: number }) => (
   <div className="lift">
-    <p
-      className="clock-card m-0 px-[7px] font-display text-[15px] leading-[20px] font-bold whitespace-nowrap"
-      aria-live="polite"
-    >
-      {clockLabel(hour)}
+    <p className="clock-card m-0 px-[7px] font-display text-[15px] leading-[20px] font-bold whitespace-nowrap">
+      <span aria-hidden="true">{clockLabel(hour, Math.min(59, Math.floor(share * 60)))}</span>
+      <span className="sr-only" aria-live="polite">
+        {clockLabel(hour)}
+      </span>
     </p>
     <span className="lift-floors" aria-hidden="true">
       {FLOORS.map((f) => (

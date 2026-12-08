@@ -8,6 +8,7 @@ import type { Archive, ResultView } from '../hooks/useShift';
 import { postShare } from '../lib/api';
 import { BIG_TECH_TAG, bigTechVerdict, isBigTech } from '../lib/bigTech';
 import { cardMoney, cardMoneyText } from '../lib/feedback';
+import { crowdLine } from '../lib/liveHour';
 import {
   MIN_PLAYERS_FOR_PICKS,
   chemistryText,
@@ -213,7 +214,9 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
               {jr.hour !== null ? ` at ${hourLabel(jr.hour)}` : ''}
             </p>
           )}
-          {jr.outcomes.length === 0 && <p className="m-0 mt-2 text-[14px] leading-[20px]">{jr.line}</p>}
+          {jr.outcomes.length === 0 && (
+            <p className="m-0 mt-2 text-[14px] leading-[20px]">{job !== undefined ? crowdLine(job) : jr.line}</p>
+          )}
 
           {job !== undefined &&
             !team &&

@@ -1,8 +1,9 @@
 import { showToast } from '@devvit/web/client';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { GAME_NAME } from '../../shared/config';
 import { allApplicants, canAssign, resultsUpTo } from '../../shared/engine';
 import type { Assignment, Puzzle, ShiftWorker } from '../../shared/types';
+import { useHourClock } from '../hooks/useHourClock';
 import { useCountUp, useReducedMotion } from '../hooks/useMotion';
 import {
   type ReportCard,
@@ -17,6 +18,7 @@ import {
   withheld,
 } from '../lib/feedback';
 import { cityItems } from '../lib/cityLayout';
+import { HOUR_SECONDS, applicantCount, hasPopped, secondsLeft } from '../lib/liveHour';
 import { RATING_LABEL, fillLine, hourLabel } from '../lib/format';
 import {
   type BoardItem,
@@ -56,6 +58,11 @@ type PlayScreenProps = {
    * its still screenshots, which fake reduced motion.
    */
   timedCards?: boolean;
+  /**
+   * The &still preview: the hour's clock never moves and all of the hour's
+   * posts show at once.
+   */
+  frozenClock?: boolean;
 };
 
 /** The one sheet that may be open. */
@@ -67,7 +74,7 @@ type Cards = { hour: number; list: ReportCard[]; index: number };
 /** How long the EARNED total takes to count up to a new report. */
 const COUNT_MS = 600;
 
-export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timedCards }: PlayScreenProps) => {
+export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timedCards, frozenClock = false }: PlayScreenProps) => {
   const reducer = useMemo(() => makePlayReducer(puzzle), [puzzle]);
   const [state, dispatch] = useReducer(reducer, saved, initialPlayState);
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -80,9 +87,21 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
   const [settledKey, setSettledKey] = useState<string | null>(null);
   const counterRef = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => {
-    saveProgress(puzzle.day, { hour, assignments });
-  }, [puzzle.day, hour, assignments]);
+  // Live hours: the clock runs through each hour and stops for a result
+  // email, a tip, the closing of the office and a hidden tab.
+  const paused = coach !== null || submitting || (cards !== null && sheet === null);
+  const share = useHourClock({ hour, paused, frozen: frozenClock });
+  // The posts of this hour that have popped up. A reload starts the hour's
+  // clock again but keeps the posts that had popped (`restored`); those never
+  // pop in again. The clock only moves forward within an hour, so the rest
+  // follows from it.
+  const [restored] = useState(() => ({ hour: saved?.hour ?? 0, ids: new Set(saved?.popped ?? []) }));
+  const restoredIds = useMemo(
+    () => (restored.hour === hour ? restored.ids : new Set<string>()),
+    [restored, hour]
+  );
+  // A note over the map, such as a post closing under an open sheet.
+  const [note, setNote] = useState<string | null>(null);
 
   // Everything on screen comes from the engine: who is where, what is on
   // the board, and the results it has released so far.
@@ -90,7 +109,29 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
   const states = useMemo(() => statesAt(puzzle, assignments, hour), [puzzle, assignments, hour]);
   const seats = useMemo(() => lobbySeats(puzzle, assignments, hour), [puzzle, assignments, hour]);
   const arrivals = useMemo(() => arrivalsAt(puzzle, assignments, hour), [puzzle, assignments, hour]);
-  const items = useMemo(() => cityItems(puzzle, hour, assignments), [puzzle, hour, assignments]);
+  const allItems = useMemo(() => cityItems(puzzle, hour, assignments), [puzzle, hour, assignments]);
+  // An open post of this hour shows once its moment has come.
+  const items = allItems.filter(
+    (i) => frozenClock || i.state !== 'open' || hasPopped(puzzle.jobs, i.job, hour, share, restoredIds)
+  );
+  const poppedKey = puzzle.jobs
+    .filter((j) => j.arrives === hour && (restoredIds.has(j.id) || hasPopped(puzzle.jobs, j, hour, share)))
+    .map((j) => j.id)
+    .join(',');
+  const popping = useMemo(
+    () =>
+      new Set(
+        frozenClock ? [] : allItems.filter((i) => i.job.arrives === hour && !restoredIds.has(i.job.id)).map((i) => i.job.id)
+      ),
+    [allItems, hour, restoredIds, frozenClock]
+  );
+  const counts = new Map(
+    items.filter((i) => i.state === 'open').map((i) => [i.job.id, applicantCount(puzzle.jobs, i.job, hour, share)])
+  );
+
+  useEffect(() => {
+    saveProgress(puzzle.day, { hour, assignments, popped: poppedKey === '' ? [] : poppedKey.split(',') });
+  }, [puzzle.day, hour, assignments, poppedKey]);
   const reports = useMemo(
     () => reportsOf(puzzle.jobs, resultsUpTo(puzzle, assignments, hour)),
     [puzzle, assignments, hour]
@@ -189,13 +230,19 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     closeSheet();
   };
 
-  const pressNext = () => {
+  /**
+   * Moves the clock on to the next hour (or closes the office after the last).
+   * `auto`: the hour's clock ran out. No second tap is asked for, and an open
+   * sheet stays if its post is still there; an open post's sheet whose post
+   * just closed goes, with a note.
+   */
+  const advance = (auto: boolean) => {
     if (submitting) return;
-    if (atRisk > 0 && !armed) {
+    if (!auto && atRisk > 0 && !armed) {
       dispatch({ type: 'arm' });
       return;
     }
-    stepCoach(3);
+    if (!auto) stepCoach(3);
     if (lastHour) {
       setCards(null);
       onFinish(assignments);
@@ -208,10 +255,32 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
       next,
       arrivalsAt(puzzle, assignments, next).map((w) => w.id)
     );
-    dispatch({ type: 'nextHour' });
-    setSheet(null);
+    const openJob = auto && sheetItem?.state === 'open' ? sheetItem.job : null;
+    const expired = openJob !== null && next >= openJob.arrives + openJob.patience;
+    const keep = auto && sheet !== null && !expired;
+    dispatch({ type: 'nextHour', keep });
+    if (!keep) setSheet(null);
+    if (expired) setNote(`${openJob.title} closed. The crowd got it.`);
     setCards(fresh.length > 0 ? { hour: next, list: fresh, index: 0 } : null);
   };
+
+  const pressNext = () => advance(false);
+
+  // The hour's clock ran out: on to the next one, as "Next hour" does.
+  const advanceRef = useRef(advance);
+  useLayoutEffect(() => {
+    advanceRef.current = advance;
+  });
+  const timeUp = !frozenClock && share >= 1;
+  useEffect(() => {
+    if (timeUp) advanceRef.current(true);
+  }, [timeUp, hour]);
+
+  useEffect(() => {
+    if (note === null) return;
+    const id = window.setTimeout(() => setNote(null), 2800);
+    return () => window.clearTimeout(id);
+  }, [note]);
 
   const nextLabel = submitting
     ? 'Closing the office...'
@@ -249,7 +318,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     <div className="screen office overflow-hidden" data-hour={hour}>
       <main className="shell relative mx-auto flex h-full w-full max-w-[640px] flex-col">
         <header className="topbar on-dark relative z-10 flex h-[48px] shrink-0 items-center gap-[8px] pr-0 pl-2">
-          <PunchClock hour={hour} />
+          <PunchClock hour={hour} share={share} />
           <div className="min-w-0 flex-1">
             <h1 className="game-name m-0">{GAME_NAME}</h1>
             <p className="shift-no label m-0">
@@ -281,6 +350,17 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
             </span>
           </button>
         </header>
+        <div
+          className="hour-progress"
+          role="progressbar"
+          aria-label="Time left this hour"
+          aria-valuemin={0}
+          aria-valuemax={HOUR_SECONDS}
+          aria-valuenow={Math.round(share * HOUR_SECONDS)}
+          data-paused={paused}
+        >
+          <span style={{ transform: `scaleX(${share})` }} />
+        </div>
         <PaceMeter pace={pace} />
 
         <div className="relative flex min-h-0 flex-1 flex-col">
@@ -289,10 +369,18 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
             hour={hour}
             applicants={applicants}
             selectedJobId={sheet?.kind === 'post' ? sheet.jobId : null}
+            counts={counts}
+            popping={popping}
+            covered={cards !== null && sheet === null}
             onTapPost={tapPost}
           />
           {coach === 0 && sheet === null && (
             <CoachMark step={0} placement="board" onDismiss={() => stepCoach(0)} />
+          )}
+          {note !== null && (
+            <p className="map-note anim-drop" role="status">
+              {note}
+            </p>
           )}
         </div>
 
@@ -359,11 +447,19 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
           />
         )}
 
-        {sheetItem && sheetItem.state !== 'preview' && (
+        {sheetItem && (
           <PostSheet
             key={sheetItem.job.id}
             item={sheetItem}
             hour={hour}
+            live={
+              sheetItem.state === 'open'
+                ? {
+                    secondsLeft: secondsLeft(sheetItem.job, hour, share),
+                    applicants: counts.get(sheetItem.job.id) ?? applicantCount(puzzle.jobs, sheetItem.job, hour, share),
+                  }
+                : null
+            }
             lobby={lobby}
             states={states}
             applicants={applicants}

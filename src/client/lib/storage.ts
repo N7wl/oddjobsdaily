@@ -40,7 +40,13 @@ export const loadProgress = (puzzle: Puzzle): SavedProgress | null => {
       if (!canAssign(puzzle, replayed, next)) return null;
       replayed.push(next);
     }
-    return { hour: parsed.hour, assignments: replayed };
+    // Posts of this hour that had already popped stay up; the clock restarts.
+    const hour = parsed.hour;
+    const poppedRaw: unknown = parsed.popped;
+    const popped = Array.isArray(poppedRaw)
+      ? puzzle.jobs.filter((j) => j.arrives === hour && poppedRaw.includes(j.id)).map((j) => j.id)
+      : [];
+    return { hour, assignments: replayed, popped };
   } catch {
     return null;
   }

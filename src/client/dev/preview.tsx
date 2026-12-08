@@ -180,6 +180,7 @@ const play = (hour: number, upTo = hour - 1, archive = false) => (
     archive={archive}
     onFinish={() => undefined}
     {...(timedCards ? { timedCards: true } : {})}
+    frozenClock={params.has('still')}
   />
 );
 

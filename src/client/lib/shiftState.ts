@@ -22,7 +22,8 @@ export const CLOSING_HOUR = LAST_HOUR + 1;
 /** Seats in the lobby. */
 export const LOBBY_SEATS = 5;
 
-export type SavedProgress = { hour: number; assignments: Assignment[] };
+/** What survives a reload. popped: posts of the current hour already on the map. */
+export type SavedProgress = { hour: number; assignments: Assignment[]; popped?: string[] };
 
 export type PlayState = {
   hour: number;
@@ -42,7 +43,8 @@ export type PlayAction =
   | { type: 'send' }
   | { type: 'undoJob'; jobId: string }
   | { type: 'arm' }
-  | { type: 'nextHour' };
+  /** keep: the open post's sheet stays open, with its picks, if the post is still open. */
+  | { type: 'nextHour'; keep?: boolean };
 
 export const initialPlayState = (saved: SavedProgress | null): PlayState => ({
   hour: saved?.hour ?? 0,
@@ -148,9 +150,9 @@ export const arrivalsAt = (
 /**
  * open: taking people now. sent: people sent this hour (can still be called
  * back). out: interview running. done: heard back, or closed with nobody
- * sent. preview: arrives next hour (title only).
+ * sent. Posts that have not opened yet are never shown.
  */
-export type PostState = 'open' | 'sent' | 'out' | 'done' | 'preview';
+export type PostState = 'open' | 'sent' | 'out' | 'done';
 
 export type BoardItem = {
   job: ShiftJob;
@@ -163,8 +165,8 @@ export type BoardItem = {
 };
 
 /**
- * Everything the board shows at `hour`, in arrival order. Posts further in
- * the future than next hour are left out. A post whose interview is still
+ * Everything the board shows at `hour`, in arrival order. Posts that have not
+ * opened yet are left out. A post whose interview is still
  * running carries no result, so nothing about it leaks.
  */
 export const boardItems = (
@@ -185,9 +187,6 @@ export const boardItems = (
       return [{ job, state, assignment, result: null, doneAt: null }];
     }
     if (isOpen(job, hour)) return [{ job, state: 'open', assignment: null, result: null, doneAt: null }];
-    if (job.arrives === hour + 1 && hour < LAST_HOUR) {
-      return [{ job, state: 'preview', assignment: null, result: null, doneAt: null }];
-    }
     return [];
   });
 };
@@ -321,11 +320,14 @@ export const makePlayReducer =
         return { ...state, armed: true };
       case 'nextHour': {
         if (state.hour >= LAST_HOUR) return state;
+        const hour = state.hour + 1;
+        const job = puzzle.jobs.find((j) => j.id === state.selectedJobId);
+        const keep = action.keep === true && job !== undefined && isOpen(job, hour);
         return {
-          hour: state.hour + 1,
+          hour,
           assignments: state.assignments,
-          selectedJobId: null,
-          draftWorkerIds: [],
+          selectedJobId: keep ? state.selectedJobId : null,
+          draftWorkerIds: keep ? state.draftWorkerIds : [],
           armed: false,
         };
       }

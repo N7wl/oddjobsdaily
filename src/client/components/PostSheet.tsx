@@ -17,6 +17,7 @@ import {
   traitEffect,
 } from '../lib/format';
 import { type BoardItem, CLOSING_HOUR, backAt, hoursLeft, sendHint } from '../lib/shiftState';
+import { countLabel, crowdLine, timeLeftLabel } from '../lib/liveHour';
 import { BottomSheet } from './BottomSheet';
 import { CardDesk } from './CardDesk';
 import { CoachMark } from './CoachMarks';
@@ -26,6 +27,8 @@ import { WorkerPortrait } from './WorkerPortrait';
 type PostSheetProps = {
   item: BoardItem;
   hour: number;
+  /** The live clock for an open post: time left and applicants so far (null: hours only). */
+  live: { secondsLeft: number; applicants: number } | null;
   /** Everyone in the lobby's seats, left to right (interviews included). */
   lobby: ShiftWorker[];
   states: Map<string, ApplicantState>;
@@ -59,6 +62,7 @@ const people = (applicants: ShiftWorker[], ids: readonly string[]): ShiftWorker[
 export const PostSheet = ({
   item,
   hour,
+  live,
   lobby,
   states,
   applicants,
@@ -205,7 +209,12 @@ export const PostSheet = ({
           <li>{slotsLabel(job)}</li>
           <li>{lengthLabel(job)}</li>
           <li>{payLabel(job)}</li>
-          {state === 'open' && <li data-last={left <= 1}>{leftLabel(left)}</li>}
+          {state === 'open' && (
+            <li data-last={left <= 1} className="ticket-clock">
+              {live === null ? leftLabel(left) : timeLeftLabel(live.secondsLeft)}
+            </li>
+          )}
+          {state === 'open' && live !== null && <li>{countLabel(live.applicants)} applied</li>}
         </ul>
         </div>
 
@@ -261,7 +270,7 @@ export const PostSheet = ({
                   <RatingStamp rating="missed" variant="chip" />
                   <span className="text-[13px] leading-[17px] text-steel">{RATING_NOTE.missed}</span>
                 </div>
-                <p className="m-0 mt-1 text-[14px] leading-[19px]">{result.line}</p>
+                <p className="m-0 mt-1 text-[14px] leading-[19px]">{crowdLine(job)}</p>
               </div>
             )}
             {job.team && result.outcomes.length > 0 && (

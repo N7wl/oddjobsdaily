@@ -24,6 +24,7 @@ import {
   withheld,
   wordCount,
 } from './feedback.ts';
+import { crowdLine } from './liveHour.ts';
 import { NINE_AM, testPuzzle } from './testShift.ts';
 
 const puzzle = testPuzzle();
@@ -89,7 +90,10 @@ void test('a post that closed with nobody sent gets a missed card, after the oth
     cards.map((c) => [c.key, c.kind, c.rating]),
     [['p4:missed', 'missed', 'missed']]
   );
-  assert.equal(cards[0]?.line, 'Nobody came.');
+  // Nobody sent: the line blames the crowd that applied instead.
+  const job = cards[0]?.job;
+  assert.ok(job);
+  assert.equal(cards[0]?.line, crowdLine(job));
   assert.equal(cards[0]?.possible, 50);
   assert.equal(cards[0]?.earned, 0);
 });

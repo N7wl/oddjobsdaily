@@ -66,15 +66,13 @@ void test('hired applicants leave, walk-ins take their seats, the rejected one i
   assert.deepEqual(arrivalsAt(puzzle, NINE_AM, 2), []);
 });
 
-void test('the board shows open posts, next hour by title, sends, and results only once they are back', () => {
+void test('the board shows open posts (never the ones still to come), sends, and results only once they are back', () => {
   const nine = boardItems(puzzle, 0, []);
   assert.deepEqual(
     nine.map((i) => [i.job.id, i.state]),
     [
       ['p1', 'open'],
       ['p2', 'open'],
-      ['p3', 'preview'],
-      ['p4', 'preview'],
     ]
   );
   const sent = boardItems(puzzle, 0, NINE_AM);
@@ -181,4 +179,26 @@ void test('Next hour asks twice only while a closing post could still be filled'
   // the shift ends at hour 7: nextHour does nothing there
   const end: PlayState = { ...initialPlayState(null), hour: 7 };
   assert.equal(run(end, { type: 'nextHour' }).hour, 7);
+});
+
+void test('nextHour with keep: the open sheet stays with its picks while the post is open, else it goes', () => {
+  const reducer = makePlayReducer(puzzle);
+  const open = puzzle.jobs.find((j) => j.arrives === 0 && j.patience >= 2);
+  const closing = puzzle.jobs.find((j) => j.arrives === 0 && j.patience === 1);
+  if (open) {
+    let s = reducer(initialPlayState(null), { type: 'selectJob', jobId: open.id });
+    s = reducer(s, { type: 'toggleWorker', workerId: 'w1' });
+    const kept = reducer(s, { type: 'nextHour', keep: true });
+    assert.equal(kept.hour, 1);
+    assert.equal(kept.selectedJobId, open.id);
+    assert.deepEqual(kept.draftWorkerIds, s.draftWorkerIds);
+    const dropped = reducer(s, { type: 'nextHour' });
+    assert.equal(dropped.selectedJobId, null);
+  }
+  if (closing) {
+    const s = reducer(initialPlayState(null), { type: 'selectJob', jobId: closing.id });
+    const next = reducer(s, { type: 'nextHour', keep: true });
+    assert.equal(next.selectedJobId, null, 'an expired post is not kept');
+  }
+  assert.ok(open ?? closing, 'the test shift has a 9am post');
 });

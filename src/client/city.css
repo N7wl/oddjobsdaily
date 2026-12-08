@@ -95,8 +95,7 @@
     height: 44px;
   }
 
-  .map-slip,
-  .city-soon {
+  .map-slip {
     position: absolute;
     z-index: 3;
     display: flex;
@@ -123,8 +122,6 @@
   /* the legs the card stands on: it belongs to the roof right under it */
   .map-slip::before,
   .map-slip::after,
-  .city-soon::before,
-  .city-soon::after,
   .city-done::before {
     content: '';
     position: absolute;
@@ -134,13 +131,11 @@
     background: var(--color-tower);
   }
 
-  .map-slip::before,
-  .city-soon::before {
+  .map-slip::before {
     left: 13px;
   }
 
-  .map-slip::after,
-  .city-soon::after {
+  .map-slip::after {
     right: 13px;
   }
 
@@ -290,43 +285,6 @@
     background: #7a4c00;
   }
 
-  .city-soon[data-tier='big'] {
-    border-color: #a86b00;
-    background: rgb(255 200 61 / 0.45);
-    color: var(--color-ink);
-    opacity: 0.9;
-  }
-
-  /* next hour's post: a dimmed marker where its slip will be pinned */
-  .city-soon {
-    z-index: 2;
-    gap: 0;
-    border: 1.5px dashed var(--color-tower);
-    background: rgb(255 255 255 / 0.72);
-    color: var(--color-tower);
-    font-family: var(--font-label);
-    line-height: 13px;
-    text-transform: uppercase;
-    opacity: 0.78;
-    pointer-events: none;
-  }
-
-  .city-soon {
-    justify-content: center;
-  }
-
-  .city-soon span {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-  }
-
-  .city-soon b {
-    font-size: 13px;
-    font-weight: 700;
-    text-transform: none;
-  }
-
   /* a finished post: its stamp stands where its card stood, and opens the report */
   .city-done {
     position: absolute;
@@ -378,6 +336,71 @@
     font-weight: 700;
     line-height: 1.35;
     white-space: nowrap;
+  }
+
+  /* applicants so far on an open post: climbs while it is open */
+  .map-slip-crowd,
+  .map-slip-last {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .map-slip-crowd {
+    font-family: var(--font-label);
+    font-size: 10.5px;
+    line-height: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--color-tower);
+  }
+
+  .map-slip-last {
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* a finished post, shrunk: a small coloured badge on its building that opens the report */
+  .city-badge {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+  }
+
+  .city-badge span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75em;
+    height: 1.75em;
+    border-radius: 50%;
+    background: var(--rate, var(--color-tower));
+    color: #fff;
+    font-family: var(--font-display);
+    font-size: 1em;
+    font-weight: 900;
+    line-height: 1;
+    box-shadow:
+      0 0 0 1.5px #fff,
+      0 1px 2px rgb(11 19 40 / 0.45);
+  }
+
+  .city-badge[data-selected='true'] span,
+  .city-badge:focus-visible span {
+    box-shadow:
+      0 0 0 2px #fff,
+      0 0 0 4px var(--color-cobalt);
+  }
+
+  .city-badge:focus-visible {
+    outline: none;
   }
 
   /* the way to a running interview */
@@ -494,5 +517,50 @@
 
   .city-route-line {
     animation: city-march 1.1s linear infinite;
+  }
+}
+
+@layer components {
+  /* the hour's clock: a thin line under the header that fills as the hour runs */
+  .hour-progress {
+    position: relative;
+    z-index: 10;
+    height: 3px;
+    flex-shrink: 0;
+    background: rgb(255 255 255 / 0.16);
+    overflow: hidden;
+  }
+
+  .hour-progress span {
+    position: absolute;
+    inset: 0;
+    background: var(--color-lanyard);
+    transform-origin: 0 50%;
+  }
+
+  .hour-progress[data-paused='true'] span {
+    opacity: 0.55;
+  }
+
+  /* a short note over the map, such as a post closing under its sheet */
+  .map-note {
+    position: absolute;
+    z-index: 6;
+    top: 8px;
+    left: 50%;
+    max-width: calc(100% - 24px);
+    margin: 0;
+    translate: -50% 0;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--color-tower);
+    color: var(--color-card);
+    font-family: var(--font-label);
+    font-size: 13px;
+    line-height: 17px;
+    font-weight: 700;
+    text-align: center;
+    box-shadow: 0 2px 6px rgb(11 19 40 / 0.35);
+    pointer-events: none;
   }
 }

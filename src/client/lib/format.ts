@@ -45,11 +45,11 @@ export const hourLabel = (h: number): string => {
   return `${h12}${h24 >= 12 ? 'pm' : 'am'}`;
 };
 
-/** 0 -> "9:00 AM", 4 -> "1:00 PM". */
-export const clockLabel = (h: number): string => {
+/** 0 -> "9:00 AM", 4 -> "1:00 PM"; with minutes, 2, 27 -> "11:27 AM". */
+export const clockLabel = (h: number, minutes = 0): string => {
   const h24 = 9 + h;
   const h12 = h24 > 12 ? h24 - 12 : h24;
-  return `${h12}:00 ${h24 >= 12 ? 'PM' : 'AM'}`;
+  return `${h12}:${String(minutes).padStart(2, '0')} ${h24 >= 12 ? 'PM' : 'AM'}`;
 };
 
 export const money = (n: number): string => `$${n}`;

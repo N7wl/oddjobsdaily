@@ -4,6 +4,7 @@
 // anything about an open post or an interview that is still running.
 import { maxPayOf } from '../../shared/engine.ts';
 import type { JobResult, Outcome, Rating, ShiftJob } from '../../shared/types.ts';
+import { crowdLine } from './liveHour.ts';
 
 // Kept here rather than imported from format.ts, so this module stays small.
 const money = (n: number): string => `$${n}`;
@@ -106,7 +107,7 @@ const cardsOfReport = ({ job, result, at }: Report): ReportCard[] => {
         possible,
         shown: 0,
         fee: possible,
-        line: result.line,
+        line: crowdLine(job),
         workerIds: [],
         revealedIds: [],
         lastOfPost: true,
