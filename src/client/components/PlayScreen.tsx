@@ -15,6 +15,7 @@ import {
   toneFor,
   withheld,
 } from '../lib/feedback';
+import { cityItems } from '../lib/cityLayout';
 import { RATING_LABEL, fillLine, hourLabel } from '../lib/format';
 import {
   type BoardItem,
@@ -22,7 +23,6 @@ import {
   LAST_HOUR,
   arrivalsAt,
   backAt,
-  boardItems,
   draftAssignment,
   initialPlayState,
   isFree,
@@ -34,9 +34,9 @@ import {
 import { coachSeen, markCoachSeen, saveProgress } from '../lib/storage';
 import { ApplicantBadge, EmptySeat } from './ApplicantBadge';
 import { ApplicantSheet } from './ApplicantSheet';
+import { CityMap } from './CityMap';
 import { COACH_STEPS, CoachMark } from './CoachMarks';
 import { EarnChip, EarnedCounter, PaceMeter } from './Earnings';
-import { JobBoard } from './JobBoard';
 import { PostSheet } from './PostSheet';
 import { PunchClock } from './PunchClock';
 import { ReportCards } from './ReportCards';
@@ -85,7 +85,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
   const states = useMemo(() => statesAt(puzzle, assignments, hour), [puzzle, assignments, hour]);
   const seats = useMemo(() => lobbySeats(puzzle, assignments, hour), [puzzle, assignments, hour]);
   const arrivals = useMemo(() => arrivalsAt(puzzle, assignments, hour), [puzzle, assignments, hour]);
-  const items = useMemo(() => boardItems(puzzle, hour, assignments), [puzzle, hour, assignments]);
+  const items = useMemo(() => cityItems(puzzle, hour, assignments), [puzzle, hour, assignments]);
   const reports = useMemo(
     () => reportsOf(puzzle.jobs, resultsUpTo(puzzle, assignments, hour)),
     [puzzle, assignments, hour]
@@ -275,7 +275,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
         <PaceMeter pace={pace} />
 
         <div className="relative flex min-h-0 flex-1 flex-col">
-          <JobBoard
+          <CityMap
             items={items}
             hour={hour}
             applicants={applicants}
