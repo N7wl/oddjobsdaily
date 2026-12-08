@@ -20,8 +20,8 @@ export const RATING_LABEL: Record<Rating, string> = {
 /** What the rating meant for the fee, in a few plain words. */
 export const RATING_NOTE: Record<Rating, string> = {
   great: 'A 100% fit: no luck needed. Full fee.',
-  ok: 'The roll landed in green. Full fee.',
-  rejected: 'The roll landed outside green. No fee.',
+  ok: 'The roll came in under the fit. Full fee.',
+  rejected: 'The roll came in over the fit. No fee.',
   missed: 'Nobody was sent. No fee.',
 };
 
@@ -63,29 +63,6 @@ export const percentOf = (part: number, whole: number): number =>
 export const signed = (n: number): string => (n > 0 ? `+${n}` : `${n}`);
 
 export type Need = { skill: Skill; need: number };
-
-/**
- * How much of a skill a post asks for, as a word. Before the interview this
- * is all the player gets: the exact number shows only in the report.
- */
-export type NeedLevel = 'some' | 'solid' | 'heavy';
-
-/**
- * The clue for a need. For one person (skills run 1 to 5): up to 3 is
- * "some" (an average applicant covers it), 4 is "solid" (a strong one),
- * 5 and up is "heavy" (the best in the lobby, or a trait that helps).
- * The team post's number is a total for three people judged together, so
- * its bands are wider: up to 9 (3 each), 10 or 11, 12 and up.
- */
-export const needLevel = (need: number, team: boolean): NeedLevel => {
-  const [some, solid] = team ? [9, 11] : [3, 4];
-  if (need <= some) return 'some';
-  return need <= solid ? 'solid' : 'heavy';
-};
-
-/** "Code: solid": one need as its clue, never the number. */
-export const needClue = (skill: Skill, need: number, team: boolean): string =>
-  `${SKILL_LABELS[skill]}: ${needLevel(need, team)}`;
 
 /** The post's needed skills, in Code, Logic, Nepo order. */
 export const needList = (needs: Partial<Record<Skill, number>>): Need[] =>

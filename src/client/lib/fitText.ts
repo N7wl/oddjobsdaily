@@ -20,7 +20,6 @@ export const FIT_SELECTOR = [
   '.post-pay',
   '.post-facts',
   '.post-left',
-  '.post-need-label',
   '.tag-chip',
   '.stamp',
   '.rate-chip',

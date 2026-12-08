@@ -41,9 +41,11 @@ Most scenes also have a 1024x768 version in the same folder.
 - The lobby has 5 seats. At 9am it holds 3 regulars, who come every day (Larper, OpenToWork
   and Vibecoder), and 2 new applicants. Another 10 walk-ins wait in a queue. Walk-ins are
   other job-hunt characters of the same kind.
-- Each day has 12 to 14 job posts. A post shows its title, client, role, tags, pay, interview
-  length, how long it stays open, and a clue for each skill it needs (Code, Logic, Nepo):
-  "some", "solid" or "heavy". The exact number is never shown before the interview.
+- Each day has 12 to 14 job posts. A post reads like a real job listing: its title, client,
+  role, tags, pay, interview length, how long it stays open, and two short parts. "The job"
+  is the joke. "What they want" is two or three lines of corporate speak. The game never
+  says which skills a post needs or how much of them: you read the post and decode it. The
+  exact numbers show only after the interview.
 - Each applicant shows a character name, their stage in life (for example "Fresh CS grad"),
   a short description, a CV line and a score from 1 to 5 in each skill. A character is one
   consistent person: the same skills, the same face and the same hidden trait every day.
@@ -69,12 +71,36 @@ Most scenes also have a 1024x768 version in the same folder.
   and judged together with one roll, so all three are hired or all three are rejected. It
   pays its fee once.
 - A post that closes before you send anyone is missed.
-- A "?" button in the header shows the four how-to-play tips again.
+- A "?" button in the header shows the four how-to-play tips again. They teach reading the
+  post.
+
+### Reading a post
+
+The skill of the game is reading the job description and sending the most likely
+candidates. Every line of "What they want" is a clue to one skill the post needs, and its
+wording says how demanding the post is about it. No line ever hints at a skill the post
+does not need. The vocabulary stays the same every day, so you learn it over a few shifts.
+
+| Skill | The line talks about           | Light                              | Solid                                 | Heavy                                   |
+| ----- | ------------------------------ | ---------------------------------- | ------------------------------------- | --------------------------------------- |
+| Code  | building, shipping, fixing     | "Some hands-on coding is a plus"   | "Proven track record of shipping"     | "Rockstar who ships on day one"         |
+| Logic | numbers, puzzles, debugging    | "Basic attention to detail"        | "Strong analytical skills"            | "Data-driven self-starter. Top 1% only" |
+| Nepo  | who you know                   | "A referral is a plus"             | "Strong internal relationships"       | "Only if the CEO knows your dad"        |
+
+- **Light** ("some", "basic", "a plus", "helps", "nice to have"): an average applicant
+  covers it (a need of 2 or 3).
+- **Solid** ("strong", "proven", "solid", "comfortable", "experienced"): send someone good
+  at it (a need of 4).
+- **Heavy** ("rockstar", "ninja", "10x", "world-class", "must", "only"): your best person,
+  or a trait that helps (a need of 5 or more). Every Big Tech line is heavy.
+- On the team post the lines are about the three people together.
+
+The full word lists are in `src/shared/content/jargon.ts`, and a test holds every post to
+them.
 
 ### Fit, the roll and pay
 
-Before you send, a post shows only word clues for what it needs. Hiring is then a roll
-against the fit.
+Hiring is a roll against the fit.
 
 - **Fit %.** A person's skill on a post is their base skill, plus or minus 2 if their trait
   matches one of the post's tags, plus or minus 1 if they are fired up or burnt out today.
@@ -99,11 +125,28 @@ against the fit.
 Your score is the total of the fees earned.
 
 When an interview comes back, its report card shows the post's exact needs next to what the
-applicant really had, and the fit % in large type. Below that is a field whose green part is
-exactly the fit % of its area. A ball bounces around, slows down and comes to rest on the
-spot the roll picked: in green is a hire, outside is a rejection. Then the stamp and the
-line appear. A tap skips the animation. With reduced motion the ball is shown at rest at
-once.
+applicant really had, and the fit % in large type. The card is an email from the client
+about the application: From, a subject with the job title, and a body that types itself out
+in the voice of a real hiring email ("Thank you for your interest in...", "After careful
+consideration, we have decided to...") and stops on the cliffhanger. A rubber stamp then
+hovers over the email, flipping between HIRED and REJECTED. It leans towards the likely
+side, so a 90% fit feels safe and a 40% fit feels tense. It comes down on the real result,
+and the rest of the email follows: the outcome line, the fee, and one line with the roll
+("Rolled 94. Under 43 hires."). The stamp never decides anything: the roll was made before
+the email opened. A tap skips to the stamped email. With reduced motion the finished email
+is shown at once.
+
+### The city map
+
+The board is a dense downtown with the agency tower in the middle: more than 40 lots of
+buildings with streets between them. Sixteen roofs can carry a post: eight landmarks, one
+per tag (RTO Plaza, COBOL Crypt, Garage Unicorn, Couch HQ, Sync Tank, Prompt Factory, 3am
+Station, Hold Music Hall), seven office blocks, and the golden Big Tech tower. An open
+post is a card standing on a roof (its tag's landmark when that roof is free): the role
+word, the pay, and the time left or LAST CALL. Tap the card to open the post. A post
+keeps its roof all day: a dimmed marker the hour before it opens, the card, then its
+result stamp. A dashed route runs from the agency to every building someone is
+interviewing at.
 
 - Certain pairs of traits have chemistry when they are sent to the same post, which adds a bonus or a penalty to that post's fee and a line on the result screen (switch: `CHEMISTRY_ENABLED` in `src/shared/config.ts`). TODO: KEEP THIS BULLET ONLY IF CHEMISTRY IS IN THE SUBMITTED BUILD.
 

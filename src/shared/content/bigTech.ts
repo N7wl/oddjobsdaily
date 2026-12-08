@@ -58,6 +58,10 @@ export const BIG_TECH_POSTS: JobDef[] = [
     client: 'Gooble',
     blurb:
       'Predict which of our 40 chat apps we shut down next. 7 interview rounds. Round 6 is a riddle about ping pong balls. Free snacks.',
+    wants: [
+      'World-class data scientist. Top 1% of the top 1%',
+      'Must solve the ping pong riddle. Nobody has',
+    ],
     role: 'data',
     tags: ['ai'],
     needs: { brains: 9 },
@@ -79,6 +83,10 @@ export const BIG_TECH_POSTS: JobDef[] = [
     client: 'Gooble',
     blurb:
       '40,000 people applied to restock the free snack wall and fix its app. 7 interview rounds for a 10 week internship. Aura, if you land it.',
+    wants: [
+      '10x intern who ships the snack app on day one',
+      'Only if someone senior knows your dad',
+    ],
     role: 'intern',
     tags: ['office'],
     needs: { muscle: 8, charm: 7 },
@@ -99,6 +107,10 @@ export const BIG_TECH_POSTS: JobDef[] = [
     client: 'Macrohard',
     blurb:
       'Our badge numbers passed 400,000 and the doors only count to 399,999. 7 interview rounds. The last one is with the door.',
+    wants: [
+      'Rockstar who fixes what 400,000 badges broke',
+      'Must debug a door that argues back',
+    ],
     role: 'backend',
     tags: ['legacy'],
     needs: { muscle: 8, brains: 7 },
@@ -119,6 +131,10 @@ export const BIG_TECH_POSTS: JobDef[] = [
     client: 'Macrohard',
     blurb:
       'Test that the update restarts every laptop in the middle of a big demo. It must never miss. 7 rounds, a panel of 9, free snacks.',
+    wants: [
+      'Obsessed with detail. It must never miss a demo',
+      'Panel of 9. You must be golf friends with 5 of them',
+    ],
     role: 'qa',
     tags: ['meetings'],
     needs: { brains: 7, charm: 8 },
@@ -139,6 +155,10 @@ export const BIG_TECH_POSTS: JobDef[] = [
     client: 'Facebork',
     blurb:
       "We are a family of 180,000. Build the feed where the family rates each other's badge photos. 7 interview rounds. Round 4 is a group hug.",
+    wants: [
+      'Elite builder. 180,000 relatives will file bugs',
+      'Hired through the family only. Whose cousin are you?',
+    ],
     role: 'frontend',
     tags: ['office'],
     needs: { muscle: 7, charm: 8 },
@@ -159,6 +179,10 @@ export const BIG_TECH_POSTS: JobDef[] = [
     client: 'Facebork',
     blurb:
       'Find the best time to send a layoff email. Current best: 6am on a Friday, from a no-reply address. We are a family of 180,000, for now.',
+    wants: [
+      'Ninja who ships to 180,000 inboxes at once',
+      'World-class analysis of exactly when it hurts least',
+    ],
     role: 'data',
     tags: ['remote'],
     needs: { muscle: 6, brains: 9 },
@@ -179,6 +203,10 @@ export const BIG_TECH_POSTS: JobDef[] = [
     client: 'Netflicks',
     blurb:
       'Own the one button 200 million people press every night. 7 interview rounds, each ends on a cliffhanger. Free snacks, mostly popcorn.',
+    wants: [
+      'Legend who ships to 200 million screens. No bugs',
+      "You must have a friend in the writers' room",
+    ],
     role: 'frontend',
     tags: ['clients'],
     needs: { muscle: 9, charm: 6 },
@@ -199,6 +227,10 @@ export const BIG_TECH_POSTS: JobDef[] = [
     client: 'Netflicks',
     blurb:
       'Test the 5 second countdown to the next episode. Watch 9 seasons a week to be sure, phone on all night. 7 rounds. No spoilers.',
+    wants: [
+      'Debugging guru. 9 seasons a week, no blinking',
+      'Obsessed with detail down to the last second',
+    ],
     role: 'qa',
     tags: ['oncall'],
     needs: { brains: 9 },
@@ -219,6 +251,10 @@ export const BIG_TECH_POSTS: JobDef[] = [
     client: 'Amason',
     blurb:
       'Keep checkout up while 180,000 colleagues watch the graph. If it dips for a minute, you get a meeting. On call every second week.',
+    wants: [
+      'World-class fixer. The graph must never dip',
+      'You deploy in your sleep. On call, you will',
+    ],
     role: 'backend',
     tags: ['oncall'],
     needs: { muscle: 9 },
@@ -239,6 +275,10 @@ export const BIG_TECH_POSTS: JobDef[] = [
     client: 'Amason',
     blurb:
       'Pick the box for each order. One pen ships in a box the size of a fridge. Nobody knows why. 7 rounds, free snacks, badge number 708,411.',
+    wants: [
+      'Elite puzzle solver. Pen, box, fridge: explain',
+      'Only if your uncle already works here',
+    ],
     role: 'intern',
     tags: ['startup'],
     needs: { brains: 8, charm: 7 },

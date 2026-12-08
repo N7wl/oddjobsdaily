@@ -3,6 +3,7 @@
 // day's content is. Add &live to the preview URL to see the day's real
 // generated puzzle instead. Never bundled into the app.
 import { CHARACTERS, REGULARS, TRAITS as TRAIT_DEFS } from '../../shared/content';
+import { type Strength, needStrength } from '../../shared/content/jargon';
 import { generatePuzzle, outcomeFor, solvePerfect } from '../../shared/engine';
 import type { Assignment, CharacterDef, Puzzle, Role, ShiftJob, ShiftWorker, Skill, Tag, WorkerStatus } from '../../shared/types';
 
@@ -103,6 +104,34 @@ const WALK_INS: ShiftWorker[] = [
   person('a12', 'Optimizer', 0),
 ];
 
+/** Two "What they want" lines per skill and strength, in the vocabulary of content/jargon.ts. */
+const WANT_LINES: Record<Skill, Record<Strength, [string, string]>> = {
+  muscle: {
+    light: ['Some hands-on coding is a plus', 'Basic fixing, when asked nicely'],
+    solid: ['Proven track record of shipping', 'Comfortable fixing it twice'],
+    heavy: ['Rockstar who ships on day one', 'You build in your sleep'],
+  },
+  brains: {
+    light: ['Basic attention to detail', 'Some analysis now and then'],
+    solid: ['Strong analytical skills', 'Confident with numbers'],
+    heavy: ['Data-driven self-starter. Top 1% only', 'Obsessed with detail'],
+  },
+  charm: {
+    light: ['A referral is a plus', 'A friend on the team helps'],
+    solid: ['Strong internal relationships', 'A proven network'],
+    heavy: ['Only if the CEO knows your dad', "Founder's friends only"],
+  },
+};
+
+/** The lines a fixture post shows for its needs: one per skill, two when it needs a single skill. */
+const wantsFor = (needs: Partial<Record<Skill, number>>, team: boolean): string[] => {
+  const skills = (['muscle', 'brains', 'charm'] satisfies Skill[]).filter((s) => needs[s] !== undefined);
+  return skills.flatMap((s) => {
+    const [first, second] = WANT_LINES[s][needStrength(needs[s] ?? 0, team)];
+    return skills.length === 1 ? [first, second] : [first];
+  });
+};
+
 const post = (
   id: string,
   title: string,
@@ -122,6 +151,7 @@ const post = (
   title,
   client,
   blurb,
+  wants: wantsFor(needs, slots === 3),
   role,
   tags,
   needs,
@@ -466,6 +496,8 @@ const stressJob = (j: ShiftJob): ShiftJob => ({
   title: stretch(j.title, 34).replace(/\.$/, ''),
   client: stretch(j.client, 26).replace(/\.$/, ''),
   blurb: stretch(j.blurb, 140),
+  // Three lines, each as long as a line may be.
+  wants: [...(j.wants ?? []), 'Some hands-on coding is a plus'].slice(0, 3).map((w) => stretch(w, 64).replace(/\.$/, '')),
   // Tags and needs stay as scripted, so the shift plays out the same way.
   pay: j.team ? 120 : 60,
   lines: {

@@ -584,98 +584,11 @@
     outline-offset: 2px;
   }
 
-  /* what a post asks for: a bar and the number per skill */
-  .post-needs {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-top: 4px;
-  }
-
-  .post-need {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .post-need-label {
-    flex: none;
-    width: 52px;
-    white-space: nowrap;
-  }
-
-  /* the clue: one, two or three lamps lit, and the word beside them */
-  .need-pips {
-    display: flex;
-    flex: none;
-    gap: 2px;
-  }
-
-  .need-pips i {
-    width: 7px;
-    height: 10px;
-    border-radius: 2px;
-    background: var(--color-card);
-    box-shadow: inset 0 0 0 1.5px var(--color-steel);
-  }
-
-  .post-need[data-level='some'] .need-pips i:nth-child(-n + 1),
-  .post-need[data-level='solid'] .need-pips i:nth-child(-n + 2),
-  .post-need[data-level='heavy'] .need-pips i {
-    background: var(--color-ink);
-    box-shadow: none;
-  }
-
-  .post-need-word {
-    flex: none;
-    font-size: 13px;
-    line-height: 18px;
-    font-weight: 700;
-  }
-
-  /* in the sheet two needs sit side by side */
-  .post-needs[data-compact='false'] {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: 4px 16px;
-  }
-
-  .post-needs[data-compact='false'] .post-need-label {
-    width: auto;
-    min-width: 40px;
-  }
-
-  .post-needs[data-compact='false'] .post-need-word {
-    font-size: 14px;
-  }
-
   /* the exact numbers, on a report card */
   .report-needs {
     padding: 5px 8px;
     border-radius: 6px;
     background: var(--color-card-dim);
-  }
-
-  .post-needs[data-compact='true'] {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 2px 10px;
-    min-width: 0;
-    margin-top: 0;
-  }
-
-  .post-needs[data-compact='true'] .post-need {
-    gap: 4px;
-  }
-
-  .post-needs[data-compact='true'] .post-need-label {
-    width: auto;
-    max-width: 52px;
-  }
-
-  .post-needs[data-compact='true'] .need-pips i {
-    width: 6px;
-    height: 9px;
   }
 
   .tag-chip {
@@ -933,12 +846,6 @@
     font-size: 14px;
   }
 
-  /* the skills the open post asks for, in bold: a reading aid, not a verdict */
-  .pick-skill[data-needed='true'] {
-    color: var(--color-ink);
-    font-weight: 700;
-  }
-
   .pick-cv {
     font-size: 13px;
     line-height: 17px;
@@ -1071,11 +978,56 @@
     line-height: 17px;
   }
 
-  .post-needs-box {
-    padding: 6px 8px;
+  /* a job post in two parts: "The job" (the joke) and "What they want" (the clues) */
+  .post-part {
+    margin: 0;
+    font-family: var(--font-label);
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-steel);
+  }
+
+  .post-job {
+    margin: 2px 0 0;
+    font-size: 14px;
+    line-height: 19px;
+  }
+
+  .post-wants {
+    margin: 4px 0 0;
+    padding: 7px 10px 7px 8px;
+    list-style: none;
     border: 1px solid var(--color-hairline);
+    border-left: 3px solid var(--color-cobalt);
     border-radius: 8px;
     background: var(--color-card-dim);
+  }
+
+  .post-wants li {
+    position: relative;
+    padding-left: 14px;
+    font-size: 14px;
+    line-height: 19px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .post-wants li + li {
+    margin-top: 3px;
+  }
+
+  .post-wants li::before {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 7px;
+    width: 5px;
+    height: 5px;
+    border-radius: 1px;
+    background: var(--color-cobalt);
   }
 
   .post-outcome {
@@ -1375,7 +1327,7 @@
     font-size: 0.667em;
   }
 
-  /* ---- the roll on a report card: fit %, then the field and its ball ---- */
+  /* ---- the facts on a report card: had / needed, and the fit % ---- */
 
   .roll-facts {
     display: flex;
@@ -1418,118 +1370,178 @@
     font-size: 0.55em;
   }
 
-  /*
-   * The rail around the field is as wide as the ball's radius (--ball / 2),
-   * so the ball's centre can reach every point of the field and the ball
-   * never leaves the arena.
-   */
-  .roll-arena {
-    --ball: 14px;
-    margin-top: 6px;
-    padding: calc(var(--ball) / 2);
-    border-radius: 8px;
-    background: var(--color-tower);
-    box-shadow: inset 0 0 0 2px var(--color-tower-deep);
+  /* ---- the report card as an email: header, typed body, rubber stamp ---- */
+
+  .mail-head {
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--color-hairline);
   }
 
-  /* outside green: hatched, so the two zones differ by more than colour */
-  .roll-field {
-    position: relative;
-    height: 58px;
-    border-radius: 2px;
-    background:
-      repeating-linear-gradient(
-        135deg,
-        transparent 0 6px,
-        rgb(16 24 40 / 0.07) 6px 8px
-      ),
-      var(--color-card-dim);
+  .mail-from {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 5px;
   }
 
-  /* green is the left fit % of the width at full height: fit % of the area */
-  .roll-green {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    border-radius: 2px 0 0 2px;
-    background: var(--color-great);
-    box-shadow: 2px 0 0 var(--color-ink);
-  }
-
-  .roll-zone {
-    position: absolute;
-    bottom: 3px;
-    overflow: hidden;
-    padding: 0 6px;
-    color: var(--color-card);
-    font-size: 10px;
-    line-height: 12px;
-    letter-spacing: 0.08em;
-    opacity: 0.75;
-    white-space: nowrap;
-    pointer-events: none;
-  }
-
-  .roll-zone[data-zone='out'] {
-    color: var(--color-steel);
-    text-align: right;
-  }
-
-  .roll-ball {
-    position: absolute;
-    z-index: 1;
-    width: var(--ball);
-    height: var(--ball);
-    margin: calc(var(--ball) / -2) 0 0 calc(var(--ball) / -2);
-    border: 2px solid var(--color-ink);
+  /* the sender's initial, as mail apps show it */
+  .mail-avatar {
+    flex: none;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
-    background: var(--color-lanyard);
-    box-shadow: 0 2px 0 rgb(16 24 40 / 0.35);
-    pointer-events: none;
+    background: var(--color-cobalt);
+    color: #fff;
+    font-family: var(--font-display);
+    font-size: 15px;
+    line-height: 30px;
+    font-weight: 800;
+    text-align: center;
   }
 
-  /* at rest the losing zone steps back and the ball wears the result */
-  .roll-arena[data-result='hired'] .roll-field {
-    background: var(--color-card-dim);
+  .mail-sender {
+    display: block;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 17px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .roll-arena[data-result='hired'] .roll-zone[data-zone='out'],
-  .roll-arena[data-result='rejected'] .roll-zone:not([data-zone='out']) {
-    opacity: 0.35;
+  .mail-to {
+    display: block;
+    color: var(--color-steel);
+    font-size: 12px;
+    line-height: 15px;
   }
 
-  .roll-arena[data-result='rejected'] .roll-green {
-    opacity: 0.55;
+  .mail-subject {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 6px;
   }
 
-  .roll-arena[data-result='rejected'] .roll-field {
-    background:
-      repeating-linear-gradient(
-        135deg,
-        transparent 0 6px,
-        rgb(192 34 28 / 0.16) 6px 8px
-      ),
-      var(--color-card-dim);
+  .mail-subject h3 {
+    font-family: var(--font-display);
+    font-size: 15px;
+    line-height: 19px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
   }
 
-  .roll-arena[data-result='hired'] .roll-ball {
-    box-shadow:
-      0 0 0 3px var(--color-card),
-      0 0 0 5px var(--color-great);
+  .mail-body {
+    margin-top: 9px;
+    font-size: 14px;
+    line-height: 19px;
   }
 
-  .roll-arena[data-result='rejected'] .roll-ball {
-    box-shadow:
-      0 0 0 3px var(--color-card),
-      0 0 0 5px var(--color-rejected);
+  /* what is still to be typed holds its place, so the card never jumps */
+  .mail-untyped {
+    color: transparent;
   }
 
+  .mail-caret {
+    display: inline-block;
+    width: 2px;
+    height: 15px;
+    margin: 0 1px -2px;
+    background: var(--color-cobalt);
+  }
+
+  /* the stamp's row: the stamp on the left, the fee on the right */
+  .mail-verdict {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 46px;
+    padding-left: 6px;
+  }
+
+  .mail-stamp-slot {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 46px;
+  }
+
+  /* while the stamp hovers it needs room to tilt without being cut off */
+  .report-card[data-pending] .mail-verdict {
+    min-height: 70px;
+    padding-bottom: 12px;
+  }
+
+  /* hovering: lifted off the paper, with its shadow under it */
+  .mail-stamp-float {
+    display: inline-block;
+    translate: 8px -2px;
+    filter: drop-shadow(0 10px 5px rgb(16 24 40 / 0.28));
+  }
+
+  /* a rubber stamp: heavy letters in a double frame, the ink a little worn */
+  .mail-stamp {
+    display: inline-block;
+    padding: 2px 12px 1px;
+    border: 3px solid currentColor;
+    border-radius: 6px;
+    outline: 1.5px solid currentColor;
+    outline-offset: 2px;
+    background: rgb(255 255 255 / 0.9);
+    color: var(--color-missed);
+    font-family: var(--font-display);
+    font-size: 24px;
+    line-height: 30px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    -webkit-mask-image: repeating-linear-gradient(
+      112deg,
+      #000 0 11px,
+      rgb(0 0 0 / 0.78) 11px 12px
+    );
+    mask-image: repeating-linear-gradient(
+      112deg,
+      #000 0 11px,
+      rgb(0 0 0 / 0.78) 11px 12px
+    );
+  }
+
+  .mail-stamp[data-face='hired'] {
+    color: var(--color-great);
+  }
+
+  .mail-stamp[data-face='rejected'] {
+    color: var(--color-rejected);
+  }
+
+  .mail-stamp-hover {
+    scale: 1.12;
+    opacity: 0.94;
+  }
+
+  .mail-stamp-down {
+    rotate: -5deg;
+  }
+
+  .mail-stamp-down[data-face='rejected'] {
+    rotate: 4deg;
+  }
+
+  /* the outcome line: the rest of the email, once the stamp is down */
+  .mail-rest {
+    margin-top: 3px;
+  }
+
+  /* the small print under the email: the roll, in figures */
   .roll-caption {
     display: flex;
     justify-content: space-between;
     gap: 8px;
-    margin-top: 3px;
+    margin-top: 6px;
+    padding-top: 5px;
+    border-top: 1px dashed var(--color-hairline);
     color: var(--color-steel);
     font-size: 11px;
     line-height: 14px;
@@ -1568,19 +1580,19 @@
     border-radius: 50%;
   }
 
-  /* a hit is a filled ball, a miss a hollow one: not colour alone */
+  /* a hit is a filled dot, a miss a hollow one: not colour alone */
   .result-roll[data-hit='true']::before {
     background: currentColor;
   }
 
-  .roll-strip-row {
+  .roll-result {
     display: flex;
     align-items: center;
     gap: 8px;
     margin-top: 6px;
   }
 
-  .roll-strip-fit {
+  .roll-result-fit {
     flex: none;
     font-family: var(--font-display);
     font-size: 15px;
@@ -1589,49 +1601,32 @@
     white-space: nowrap;
   }
 
-  .roll-strip-fit .label {
+  .roll-result-fit .label {
     color: var(--color-steel);
     font-size: 11px;
   }
 
-  .roll-strip {
-    position: relative;
+  .roll-result-rule {
     flex: 1;
-    min-width: 40px;
-    height: 10px;
-    border: 1.5px solid var(--color-ink);
-    border-radius: 3px;
-    background: var(--color-card-dim);
-  }
-
-  .roll-strip-green {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    background: var(--color-great);
-  }
-
-  .roll-strip-ball {
-    position: absolute;
-    top: 50%;
-    width: 10px;
-    height: 10px;
-    margin: -5px 0 0 -5px;
-    border: 2px solid var(--color-ink);
-    border-radius: 50%;
-    background: var(--color-lanyard);
-  }
-
-  .roll-strip-word {
-    flex: none;
-    color: var(--color-rejected);
+    min-width: 0;
+    color: var(--color-steel);
     font-size: 11px;
     line-height: 14px;
-    white-space: nowrap;
   }
 
-  .roll-strip-row[data-hit='true'] .roll-strip-word {
+  /* hit or missed, as a small stamp: the word, not colour alone */
+  .roll-result-word {
+    flex: none;
+    padding: 0 5px;
+    border: 1.5px solid currentColor;
+    border-radius: 3px;
+    color: var(--color-rejected);
+    font-size: 11px;
+    line-height: 15px;
+    rotate: -3deg;
+  }
+
+  .roll-result[data-hit='true'] .roll-result-word {
     color: var(--color-great);
   }
 
@@ -2432,11 +2427,6 @@
 
   /* not decoration: a timer, so it runs as long as the card stays up
      (duration set inline). Paused while the card is held. */
-  .roll-arena[data-result='hired'] .roll-ball,
-  .roll-arena[data-result='rejected'] .roll-ball {
-    animation: ball-land 420ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
-  }
-
   .report-countdown {
     animation-name: countdown;
     animation-timing-function: linear;
@@ -2447,22 +2437,77 @@
     animation-play-state: paused;
   }
 
-  @keyframes ball-land {
+  /* ---------- the email: typing, the hovering stamp, the slam ---------- */
 
-    from {
-
-      transform: scale(1.45);
-
+  @keyframes caret {
+    50% {
+      opacity: 0;
     }
-
-    to {
-
-      transform: scale(1);
-
-    }
-
   }
 
+  .mail-caret {
+    animation: caret 640ms steps(1) infinite;
+  }
+
+  /* the stamp bobs while it hovers; faster when the fit is a coin toss */
+  @keyframes stamp-bob {
+    from {
+      translate: 8px -5px;
+    }
+    to {
+      translate: 8px 1px;
+    }
+  }
+
+  .mail-stamp-float {
+    animation: stamp-bob 520ms ease-in-out infinite alternate;
+  }
+
+  .mail-verdict[data-tension='high'] .mail-stamp-float {
+    animation-duration: 190ms;
+  }
+
+  /* each change of face turns the stamp over */
+  @keyframes stamp-flip {
+    from {
+      scale: 1.12 0.2;
+    }
+    to {
+      scale: 1.12 1.12;
+    }
+  }
+
+  .mail-stamp-hover {
+    animation: stamp-flip 110ms ease-out both;
+  }
+
+  @keyframes stamp-down {
+    0% {
+      opacity: 0.5;
+      scale: 1.9;
+      translate: 8px -12px;
+    }
+    55% {
+      opacity: 1;
+      scale: 0.92;
+      translate: 0 0;
+    }
+    78% {
+      scale: 1.05;
+    }
+    100% {
+      scale: 1;
+    }
+  }
+
+  .mail-stamp-down {
+    animation: stamp-down 380ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  }
+
+  .mail-rest,
+  .mail-verdict .report-money {
+    animation: fade-in 260ms ease-out 160ms both;
+  }
 
   @keyframes countdown {
     from {

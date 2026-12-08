@@ -12,8 +12,6 @@ import {
   leftLabel,
   lengthLabel,
   mutualConnections,
-  needClue,
-  needLevel,
   needList,
   payLabel,
   payShort,
@@ -38,18 +36,6 @@ void test('needs list in Code, Logic, Nepo order', () => {
     { skill: 'brains', need: 7 },
     { skill: 'charm', need: 3 },
   ]);
-});
-
-void test('a need shows as a clue in three levels, never as its number', () => {
-  // One person: normal posts ask for 2 to 6.
-  assert.deepEqual([2, 3, 4, 5, 6].map((n) => needLevel(n, false)), ['some', 'some', 'solid', 'heavy', 'heavy']);
-  // The team post asks three people for 9 to 13 between them.
-  assert.deepEqual([9, 10, 11, 12, 13].map((n) => needLevel(n, true)), ['some', 'solid', 'solid', 'heavy', 'heavy']);
-  assert.equal(needClue('muscle', 4, false), 'Code: solid');
-  assert.equal(needClue('charm', 12, true), 'Nepo: heavy');
-  for (let n = 0; n <= 15; n++) {
-    assert.doesNotMatch(needClue('brains', n, false) + needClue('brains', n, true), /\d/);
-  }
 });
 
 void test('ratings read as hiring outcomes', () => {

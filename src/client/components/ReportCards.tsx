@@ -1,4 +1,4 @@
-import { type PointerEvent, useRef, useState } from 'react';
+import { type PointerEvent, useMemo, useRef, useState } from 'react';
 import { effectiveSkills, teamLabel } from '../../shared/engine';
 import type { Puzzle, ShiftWorker, Skill } from '../../shared/types';
 import { useCountdown } from '../hooks/useCountdown';
@@ -10,16 +10,24 @@ import {
   toneFor,
 } from '../lib/feedback';
 import {
-  RATING_NOTE,
-  chemistryText,
-  hourLabel,
-  traitEffect,
-} from '../lib/format';
-import { isNear } from '../lib/roll';
+  EMAIL_NOBODY,
+  emailSender,
+  emailSubject,
+  emailWording,
+  stampSchedule,
+} from '../lib/email';
+import { chemistryText, traitEffect } from '../lib/format';
 import { NeedBars } from './NeedBars';
-import { RollArena } from './RollArena';
-import { RatingStamp } from './RatingStamp';
+import {
+  EmailHead,
+  EmailReveal,
+  MailStamp,
+  RollNote,
+} from './ReportEmail';
 import { WorkerPortrait } from './WorkerPortrait';
+
+/** Under the email about a post that closed empty. */
+const NOBODY_NOTE = 'Nobody was sent. No fee.';
 
 /** What the people on a card really had (trait and status included), or null if it cannot be worked out. */
 const reallyHad = (
@@ -40,17 +48,22 @@ type ReportCardsProps = {
   /** This hour's reports, in the order they are shown. */
   cards: ReportCard[];
   index: number;
+  /**
+   * How many report cards came up earlier in the shift: the email's wording
+   * steps on from there, so it does not repeat from card to card.
+   */
+  shownBefore: number;
   /** Every applicant of the day. */
   applicants: ShiftWorker[];
   /** Move on by themselves after a while (off with reduced motion). */
   timed: boolean;
   /**
-   * The card on show has had its roll: the ball is at rest (at once with
-   * reduced motion, and on a post nobody was sent to). Until then the card
-   * keeps the result to itself.
+   * The card on show has its stamp down (at once with reduced motion, and on
+   * a post nobody was sent to). Until then the card keeps the result to
+   * itself.
    */
   settled: boolean;
-  /** The ball came to rest, or a tap skipped the roll. */
+  /** The stamp came down, or a tap skipped the wait. */
   onSettled: () => void;
   onNext: () => void;
   onSkip: () => void;
@@ -69,11 +82,13 @@ const HOLD_MS = 350;
  * back from (one for the whole team post) and per post that closed with
  * nobody sent, laid over the board one at a time.
  *
- * A card about a send opens on the roll: what the post really needed against
- * what the applicant really had, the fit % that follows from it, and a field
- * whose green share is that fit %. A ball bounces, slows and rests where the
- * engine's roll put it; only then do the stamp, the money and the line
- * appear. A tap during the roll shows the ball at rest at once.
+ * A card is an email from the client. One about a send opens on what the
+ * post really needed against what the applicant really had and the fit %
+ * that follows from it. The body types itself out and stops on a
+ * cliffhanger; a rubber stamp hovers, flipping between HIRED and REJECTED
+ * (mostly on the side the fit % makes likely), and comes down on the result
+ * the engine rolled. Only then do the money, the outcome line and the roll
+ * appear. A tap before that shows the finished email at once.
  *
  * After that a tap anywhere on the board (or Next) shows the next card; Skip
  * drops them all. When timed, each card moves on by itself once its result
@@ -91,6 +106,7 @@ const ReportLayer = ({
   card,
   cards,
   index,
+  shownBefore,
   puzzle,
   applicants,
   timed,
@@ -150,6 +166,24 @@ const ReportLayer = ({
   const chemistry = card.lastOfPost ? result.chemistry : [];
   const nameOf = (id: string): string | undefined =>
     applicants.find((w) => w.id === id)?.name;
+  const names = who.length > 0 ? teamLabel(who.map((w) => w.name)) : null;
+  const order = shownBefore + index;
+  const wording = useMemo(
+    () => emailWording(puzzle.day, order, names ?? '', job.client),
+    [puzzle.day, order, names, job.client]
+  );
+  const fit = rolled?.fit ?? 0;
+  const schedule = useMemo(
+    () => stampSchedule(fit, `${at}:${card.key}`),
+    [fit, at, card.key]
+  );
+  const money = (
+    <p className={`report-money m-0 rate-${card.rating}`}>
+      <span className="sr-only">Earned </span>
+      {pay.earned}
+      {pay.of !== null && <span className="report-of"> {pay.of}</span>}
+    </p>
+  );
 
   return (
     <div
@@ -165,7 +199,7 @@ const ReportLayer = ({
     >
       <section
         className={`report-card panel anim-drop ${card.kind === 'missed' ? 'anim-shake-card' : ''}`}
-        data-rolling={settled ? undefined : 'true'}
+        data-pending={settled ? undefined : 'true'}
         aria-label={`Report ${index + 1} of ${cards.length}`}
         data-tone={tone}
         data-held={held ? 'true' : undefined}
@@ -183,104 +217,62 @@ const ReportLayer = ({
           />
         )}
         <div className="report-body">
-          <div className="flex items-center justify-between gap-2">
-            <p className="label m-0 text-steel">Report · {hourLabel(at)}</p>
-            <p className="label m-0 text-steel">
-              {index + 1} of {cards.length}
-            </p>
-          </div>
-          <div className="mt-[6px] flex items-center gap-2">
-            {who.length > 0 && (
-              <span className="flex shrink-0 -space-x-[5px]" aria-hidden="true">
-                {who.map((w) => (
-                  <span key={w.id} className="mini-portrait">
-                    <WorkerPortrait name={w.name} age={w.age} size={26} />
-                  </span>
-                ))}
-              </span>
-            )}
-            <h3 className="m-0 min-w-0 flex-1 font-display text-[16px] leading-[20px] font-bold">
-              {who.length > 0
-                ? teamLabel(who.map((w) => w.name))
-                : 'Nobody sent'}
-              <span className="report-post">
-                {' '}
-                · {job.tier === 'big' ? `Big Tech, ${job.client}: ` : ''}
-                {job.title}
-              </span>
-            </h3>
-          </div>
-          {had !== null && rolled !== null && (
-            <div className="roll-reveal mt-[6px]">
-              <div className="roll-facts">
-                <div className="report-needs min-w-0 flex-1">
-                  <p className="label m-0 mb-[2px] text-steel">Had / needed</p>
-                  <NeedBars
-                    needs={job.needs}
-                    have={had}
-                    who={teamLabel(who.map((w) => w.name))}
-                  />
-                </div>
-                <p
-                  className="roll-fit m-0"
-                  aria-label={`Fit ${rolled.fit}%: the chance of a hire`}
-                >
-                  <span className="label roll-fit-label">Fit</span>
-                  <span className="roll-fit-num">
-                    {rolled.fit}
-                    <span className="roll-fit-pct">%</span>
-                  </span>
-                  <span className="label roll-fit-label">to hire</span>
-                </p>
+          <EmailHead
+            from={emailSender(job.client, job.id)}
+            subject={emailSubject(job.title, names)}
+            at={at}
+            count={`${index + 1} of ${cards.length}`}
+            who={who}
+          />
+          {had !== null && rolled !== null && names !== null && (
+            <div className="roll-facts mt-[6px]">
+              <div className="report-needs min-w-0 flex-1">
+                <p className="label m-0 mb-[2px] text-steel">Had / needed</p>
+                <NeedBars needs={job.needs} have={had} who={names} />
               </div>
-              <RollArena
-                fit={rolled.fit}
-                roll={rolled.roll}
-                rollKey={`${at}:${card.key}`}
-                settled={settled}
-                onSettled={onSettled}
-              />
-              <p className="label roll-caption m-0" aria-hidden="true">
-                {settled ? (
-                  <>
-                    <span>
-                      Rolled <strong>{rolled.roll}</strong>.{' '}
-                      {rolled.fit > 0
-                        ? `Under ${rolled.fit} hires.`
-                        : 'Nothing hires at 0%.'}
-                    </span>
-                    {isNear(rolled.fit, rolled.roll) && (
-                      <strong>
-                        {rolled.roll < rolled.fit
-                          ? 'Just made it.'
-                          : 'So close.'}
-                      </strong>
-                    )}
-                  </>
-                ) : (
-                  <span>Rolling. Green hires.</span>
-                )}
+              <p
+                className="roll-fit m-0"
+                aria-label={`Fit ${rolled.fit}%: the chance of a hire`}
+              >
+                <span className="label roll-fit-label">Fit</span>
+                <span className="roll-fit-num">
+                  {rolled.fit}
+                  <span className="roll-fit-pct">%</span>
+                </span>
+                <span className="label roll-fit-label">to hire</span>
               </p>
             </div>
           )}
+          {card.kind === 'missed' || rolled === null ? (
+            <>
+              <p className="mail-body m-0">{EMAIL_NOBODY}</p>
+              <div className="mail-verdict">
+                <span className="mail-stamp-slot">
+                  <MailStamp rating={card.rating} />
+                </span>
+                {money}
+              </div>
+            </>
+          ) : (
+            <EmailReveal
+              wording={wording}
+              schedule={schedule}
+              rating={card.rating}
+              settled={settled}
+              onSettled={onSettled}
+              money={money}
+            />
+          )}
           {settled && (
             <>
-              <div className="mt-[6px] flex items-center justify-between gap-2">
-                <RatingStamp rating={card.rating} variant="card" />
-                <p className={`report-money m-0 rate-${card.rating}`}>
-                  <span className="sr-only">Earned </span>
-                  {pay.earned}
-                  {pay.of !== null && (
-                    <span className="report-of"> {pay.of}</span>
-                  )}
+              <p className="mail-body mail-rest m-0">{card.line}</p>
+              {rolled !== null ? (
+                <RollNote fit={rolled.fit} roll={rolled.roll} />
+              ) : (
+                <p className="label roll-caption m-0">
+                  <span>{NOBODY_NOTE}</span>
                 </p>
-              </div>
-              <p className="label m-0 mt-[8px] text-steel">
-                {RATING_NOTE[card.rating]}
-              </p>
-              <p className="m-0 mt-[5px] text-[14px] leading-[19px]">
-                {card.line}
-              </p>
+              )}
             </>
           )}
           {settled &&
