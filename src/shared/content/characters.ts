@@ -1,13 +1,16 @@
 // The cast. Every generated applicant is one of these characters: a job-hunt
 // type everybody has met online. A character is one consistent person: a
-// name, a `stage` (where they are in life, 24 characters at most) with the
+// first name (`name`, 8 letters at most, unique across the cast), the type
+// of job hunter they are (`type`, shown as a tag on the card), a `look`
+// that keeps the portrait's hair and facial hair in line with the name, a
+// `stage` (where they are in life, 24 characters at most) with the
 // `age` band the portrait draws, a role line (what they call themselves), an
 // `about` line (what everybody else says), fixed `skills`, a fixed hidden
 // trait (`traitId`, from traits.ts) and three CV lines of their own (`bios`),
 // so the same character has the same numbers and the same trait every day.
 // They are grouped by top skill (muscle = Code, brains = Logic, charm =
 // People): a character's best skill (or one of them, on a tie) is its group,
-// so Leetcoder always leads with Code and Yapper with People. Skills are 1-5
+// so the Leetcoder always leads with Code and the Yapper with People. Skills are 1-5
 // and sum to 9, and across the cast every build of 1-5 summing to 9 appears
 // 2 or 3 times, so a day's lobby is mixed.
 //
@@ -16,13 +19,16 @@
 // hints at the trait without using the tag's own words (a careful reader can
 // guess it). With the three regulars (regulars.ts) the cast is 45 people and
 // every one of the 16 traits is held by 2 or 3 of them, half +2 and half -2.
-// Names are one word, and the three regulars are not in this list.
+// First names come from many parts of the world and are not matched to the
+// type; the three regulars are not in this list.
 import type { CharacterDef, Skill } from '../types.ts';
 
 export const CHARACTERS: Record<Skill, CharacterDef[]> = {
   muscle: [
     {
-      name: 'Leetcoder',
+      name: 'Amara',
+      type: 'Leetcoder',
+      look: 'feminine',
       stage: '3rd year CS student',
       age: 'young',
       role: '900 puzzles solved, 0 apps shipped',
@@ -36,7 +42,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Bootcamper',
+      name: 'Bao',
+      type: 'Bootcamper',
+      look: 'masculine',
       stage: 'Bootcamp grad, ex-sales',
       age: 'mid',
       role: 'Changed careers 12 weeks ago',
@@ -50,10 +58,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Cracked',
+      name: 'Ines',
+      type: 'Cracked',
+      look: 'feminine',
       stage: '1st year CS student',
       age: 'young',
-      role: 'Cracked, according to Cracked',
+      role: 'Cracked, by their own account',
       about: 'Types 140 words a minute. Most of the words are wrong, but the speed is real.',
       skills: { muscle: 5, brains: 2, charm: 2 },
       traitId: 'startup-sweaty',
@@ -64,11 +74,13 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Hackathoner',
+      name: 'Juma',
+      type: 'Hackathoner',
+      look: 'masculine',
       stage: '2nd year uni student',
       age: 'young',
       role: 'Won 9 hackathons, finished 0 apps',
-      about: 'Builds a working demo in 24 hours. The demo stops working at hour 25. So does Hackathoner.',
+      about: 'Builds a working demo in 24 hours. The demo stops working at hour 25. So do they.',
       skills: { muscle: 5, brains: 1, charm: 3 },
       traitId: 'oncall-night-owl',
       bios: [
@@ -78,7 +90,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Cloner',
+      name: 'Farah',
+      type: 'Cloner',
+      look: 'feminine',
       stage: 'Bootcamp grad, ex-chef',
       age: 'mid',
       role: 'Has cloned every app you use',
@@ -92,7 +106,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Maintainer',
+      name: 'Tomas',
+      type: 'Maintainer',
+      look: 'masculine',
       stage: 'Self-taught, 8 years in',
       age: 'older',
       role: 'Maintains a library 3 people use',
@@ -106,7 +122,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Dropout',
+      name: 'Ximena',
+      type: 'Dropout',
+      look: 'feminine',
       stage: 'Left uni in 1st year',
       age: 'young',
       role: 'Left uni to build. Build what?',
@@ -120,7 +138,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Indiehacker',
+      name: 'Goran',
+      type: 'Indiehacker',
+      look: 'masculine',
       stage: 'Quit a job after 3 years',
       age: 'mid',
       role: 'Makes $4 a month, before tax',
@@ -134,7 +154,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Gamedev',
+      name: 'Rahel',
+      type: 'Gamedev',
+      look: 'feminine',
       stage: 'Graduated in 2019',
       age: 'mid',
       role: 'Making the dream game since 2019',
@@ -148,7 +170,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Fullstack',
+      name: 'Soren',
+      type: 'Fullstack',
+      look: 'masculine',
       stage: '5 years in, laid off',
       age: 'mid',
       role: 'Full-stack: can break both ends',
@@ -162,7 +186,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Speedrunner',
+      name: 'Zainab',
+      type: 'Speedrunner',
+      look: 'feminine',
       stage: 'Fresh grad at 20',
       age: 'young',
       role: 'Did the 4 year degree in 2',
@@ -176,7 +202,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Selftaught',
+      name: 'Arjun',
+      type: 'Selftaught',
+      look: 'masculine',
       stage: 'Self-taught, no degree',
       age: 'young',
       role: 'Learned it all from videos at 2x',
@@ -190,7 +218,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Tinkerer',
+      name: 'Keiko',
+      type: 'Tinkerer',
+      look: 'feminine',
       stage: '10 years in IT, laid off',
       age: 'older',
       role: 'Runs a server in the wardrobe',
@@ -206,7 +236,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
   ],
   brains: [
     {
-      name: 'Quant',
+      name: 'Diego',
+      type: 'Quant',
+      look: 'masculine',
       stage: 'Final year maths student',
       age: 'young',
       role: 'Wanted finance, got this lobby',
@@ -220,7 +252,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Doomer',
+      name: 'Mei',
+      type: 'Doomer',
+      look: 'feminine',
       stage: 'Grad, 1 year job hunting',
       age: 'young',
       role: 'Says the whole market is cooked',
@@ -234,7 +268,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Overthinker',
+      name: 'Kwame',
+      type: 'Overthinker',
+      look: 'masculine',
       stage: '3rd year maths student',
       age: 'young',
       role: 'Still on question 1 of the test',
@@ -248,7 +284,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Postgrad',
+      name: 'Freya',
+      type: 'Postgrad',
+      look: 'feminine',
       stage: "Master's student",
       age: 'young',
       role: "Did a master's to dodge the market",
@@ -262,7 +300,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Academic',
+      name: 'Emeka',
+      type: 'Academic',
+      look: 'masculine',
       stage: 'PhD dropout, year 6',
       age: 'mid',
       role: 'Wrote 200 pages on one algorithm',
@@ -276,7 +316,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Pedant',
+      name: 'Lucia',
+      type: 'Pedant',
+      look: 'feminine',
       stage: '6 years in QA, laid off',
       age: 'mid',
       role: 'Well, technically',
@@ -290,7 +332,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Grandmaster',
+      name: 'Aroha',
+      type: 'Grandmaster',
+      look: 'feminine',
       stage: '1st year uni student',
       age: 'young',
       role: 'Rated 1400. Plays like 2400 (says)',
@@ -304,7 +348,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Tracker',
+      name: 'Hamid',
+      type: 'Tracker',
+      look: 'masculine',
       stage: '4 years in, laid off',
       age: 'mid',
       role: '600 applications, one spreadsheet',
@@ -318,7 +364,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Olympiad',
+      name: 'Nikos',
+      type: 'Olympiad',
+      look: 'masculine',
       stage: '2nd year maths student',
       age: 'young',
       role: 'Peaked at a maths contest, age 16',
@@ -332,7 +380,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Lurker',
+      name: 'Linh',
+      type: 'Lurker',
+      look: 'feminine',
       stage: 'Final year CS student',
       age: 'young',
       role: 'Read every thread, posted nothing',
@@ -346,7 +396,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Optimizer',
+      name: 'Oskar',
+      type: 'Optimizer',
+      look: 'masculine',
       stage: 'Fresh grad, 2 gap years',
       age: 'young',
       role: 'Min-maxing the job hunt',
@@ -360,7 +412,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Debugger',
+      name: 'Zofia',
+      type: 'Debugger',
+      look: 'feminine',
       stage: '9 years in, laid off',
       age: 'older',
       role: 'Found the bug. And 6 new ones.',
@@ -374,7 +428,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Planner',
+      name: 'Marek',
+      type: 'Planner',
+      look: 'masculine',
       stage: 'Ex-accountant, switching',
       age: 'mid',
       role: 'Has a 5 year plan, updated hourly',
@@ -388,7 +444,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Intern',
+      name: 'Priya',
+      type: 'Intern',
+      look: 'feminine',
       stage: 'Serial intern, grad 2023',
       age: 'young',
       role: 'Just finished internship number 6',
@@ -404,7 +462,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
   ],
   charm: [
     {
-      name: 'Mogger',
+      name: 'Tariq',
+      type: 'Mogger',
+      look: 'masculine',
       stage: '3rd year uni student',
       age: 'young',
       role: 'Has never read a job description',
@@ -418,7 +478,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Yapper',
+      name: 'Dalia',
+      type: 'Yapper',
+      look: 'feminine',
       stage: 'Ex-radio host, switching',
       age: 'mid',
       role: 'Talks for an hour, says nothing',
@@ -432,7 +494,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Glazer',
+      name: 'Daeho',
+      type: 'Glazer',
+      look: 'masculine',
       stage: 'Fresh marketing grad',
       age: 'young',
       role: 'Compliments everything in sight',
@@ -446,7 +510,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Networker',
+      name: 'Sana',
+      type: 'Networker',
+      look: 'feminine',
       stage: 'Ex-sales, 7 years in',
       age: 'mid',
       role: '4,000 connections, has met 6',
@@ -460,7 +526,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Nepobaby',
+      name: 'Finn',
+      type: 'Nepobaby',
+      look: 'masculine',
       stage: 'Fresh grad, private uni',
       age: 'young',
       role: 'Dad knows a guy',
@@ -474,7 +542,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Founder',
+      name: 'Layla',
+      type: 'Founder',
+      look: 'feminine',
       stage: 'Dropped out in 2nd year',
       age: 'young',
       role: 'Founder of a company of one',
@@ -488,7 +558,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Influencer',
+      name: 'Yusuf',
+      type: 'Influencer',
+      look: 'masculine',
       stage: '2nd year media student',
       age: 'young',
       role: 'Day in my life as a job seeker',
@@ -502,7 +574,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Rizzler',
+      name: 'Nadia',
+      type: 'Rizzler',
+      look: 'feminine',
       stage: 'Final year uni student',
       age: 'young',
       role: 'Passed HR, failed the test',
@@ -516,7 +590,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'President',
+      name: 'Chike',
+      type: 'President',
+      look: 'masculine',
       stage: 'Final year, again',
       age: 'young',
       role: 'President of 4 student clubs',
@@ -530,7 +606,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Ghoster',
+      name: 'Elif',
+      type: 'Ghoster',
+      look: 'feminine',
       stage: 'Fresh grad, 3 offers',
       age: 'young',
       role: 'Will reply to you. Eventually.',
@@ -544,7 +622,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Jobhopper',
+      name: 'Paolo',
+      type: 'Jobhopper',
+      look: 'masculine',
       stage: '4 years in, 5 employers',
       age: 'mid',
       role: '5 jobs in 4 years, all a great fit',
@@ -558,11 +638,13 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Sigma',
+      name: 'Hana',
+      type: 'Sigma',
+      look: 'feminine',
       stage: 'Gap year, year 3',
       age: 'young',
       role: 'Has a quote for every situation',
-      about: 'Stares into the distance and calls it strategy. Every quote is from the same person: Sigma.',
+      about: 'Stares into the distance and calls it strategy. Every quote is from the same person: themselves.',
       skills: { muscle: 1, brains: 4, charm: 4 },
       traitId: 'remote-hermit',
       bios: [
@@ -572,7 +654,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Namedropper',
+      name: 'Viktor',
+      type: 'Namedropper',
+      look: 'masculine',
       stage: '10 years in, laid off',
       age: 'older',
       role: 'Once shared a lift with a CEO',
@@ -586,7 +670,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Hustler',
+      name: 'Siti',
+      type: 'Hustler',
+      look: 'feminine',
       stage: '6 years in, laid off',
       age: 'mid',
       role: 'Sells a course on getting hired',
@@ -600,7 +686,9 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       ],
     },
     {
-      name: 'Auramaxxer',
+      name: 'Thabo',
+      type: 'Auramaxxer',
+      look: 'masculine',
       stage: '1st year, undeclared',
       age: 'young',
       role: 'Farming aura in the lobby',

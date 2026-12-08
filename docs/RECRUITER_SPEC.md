@@ -9,7 +9,8 @@ You are a recruiter at a small tech recruitment agency. Every player gets the sa
 9am-5pm in 8 one-hour turns. Applicants sit in your lobby; job posts arrive and expire. Send
 applicants to interviews. They are away for the interview, then you hear back: hired applicants
 leave for good and a new walk-in takes their seat; rejected applicants come back with a funny
-feedback line that reveals their hidden trait. Score = placement fees (match quality) against the
+feedback line that reveals their hidden trait, unless they were ghosted (R3c): no email, no
+trait. Score = placement fees (match quality) against the
 perfect score. Same applicants and posts for everyone each day. The existing community stats
 (players, average score, "x% sent the same people") stay.
 
@@ -31,8 +32,8 @@ perfect score. Same applicants and posts for everyone each day. The existing com
   the applicant really had (trait and status included).
 - Applicant: name, stage in life, role text, CV line, three skills as numbers (Code, Logic,
   Nepo), status (regulars only).
-- Hidden: the trait (`quirk`). Revealed only after the applicant comes back rejected, or on the
-  result screen. The CV line often hints at it.
+- Hidden: the trait (`quirk`). Revealed only after the applicant comes back rejected with an
+  email (not after a ghosting, R3c), or on the result screen. The CV line often hints at it.
 
 ## Rules
 R1. Hours 0-7 (0 = 9am). Shift ends after hour 7. A post can be sent to at hour h only when
@@ -53,6 +54,18 @@ R3b. Same luck for everyone. Every post of a day has `roll`, a seed hashed from 
     "+"))). On a normal post the ids are the one applicant judged; on the team post all
     three. The same send gives every player the same result, every time. `Outcome` carries
     `fit` and `roll`.
+R3c. Ghosting. A rejection whose roll missed by a wide margin gets no email: ghosted when
+    4 x (roll - fit) >= 3 x (100 - fit), the top quarter of the rejected rolls (fit..99), so
+    about one rejection in four at any fit (held at 20-30% over 60 days by ghosting.test.ts).
+    It is decided by the roll alone, so the same send ghosts for every player. A ghosting is
+    still rated 'rejected' and pays 0: scoring, the solver and the perfect score do not
+    change. `Outcome.ghosted` is true and `line` is a "no reply" line
+    (content/noReply.ts, fixed per post and applicant; {worker} = first name sent) instead of
+    the trait feedback. The applicant comes back to the lobby as with any rejection, but the
+    trait stays hidden (traitKnown stays false). The report card shows an empty inbox, the
+    no-reply line, a GHOSTED stamp and +$0; the fit %, had/needed and the roll still show.
+    The share text gives it ⬜ and the result screen labels it GHOSTED. On the team post
+    the one roll ghosts all three.
 R4. Team post (team true, slots 3, exactly one per shift): send exactly 3. Team skill = sum of
     the three effective skills. One fit, one roll and one rating for all three: all hired or
     all rejected. Earned = pay once if hired.
@@ -169,7 +182,7 @@ teamPosts.ts (>= 6), chemistry.ts (<= 6 rules), index.ts.
 
 ## Engine API (src/shared/engine.ts, pure)
 dayString, shiftNumberFor, hourLabel, teamKey, teamLabel, computeModifiers, buildShareText (as v3,
-title uses GAME_NAME; one square per slot in arrival order: great 🟩, ok 🟨, rejected 🟥, missed ⬛;
+title uses GAME_NAME; one square per slot in arrival order: great 🟩, ok 🟨, rejected 🟥, ghosted ⬜, missed ⬛;
 the team post is one square).
 generatePuzzle(day, mods): Puzzle
 generatePuzzleFrom(day, mods, content: ContentPack): Puzzle   (ContentPack exported from engine)

@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 're
 import { GAME_NAME } from '../../shared/config';
 import type { Rating, ShiftWorker } from '../../shared/types';
 import { type EmailFrame, type EmailWording, type StampFace, type StampSchedule, emailFrame } from '../lib/email';
-import { RATING_LABEL, hourLabel } from '../lib/format';
+import { GHOSTED_LABEL, RATING_LABEL, hourLabel } from '../lib/format';
 import { nearWords, rollHires, rollLine, rollRule } from '../lib/roll';
 import { WorkerPortrait } from './WorkerPortrait';
 
@@ -21,10 +21,6 @@ type EmailHeadProps = {
 /** The top of the email: who it is from, when, and what about. */
 export const EmailHead = ({ from, subject, at, count, who }: EmailHeadProps) => (
   <header className="mail-head">
-    <div className="flex items-center justify-between gap-2">
-      <p className="label m-0 text-steel">Inbox · {hourLabel(at)}</p>
-      <p className="label m-0 text-steel">{count}</p>
-    </div>
     <div className="mail-from">
       <span className="mail-avatar" aria-hidden="true">
         {from.trim().charAt(0).toUpperCase()}
@@ -34,13 +30,17 @@ export const EmailHead = ({ from, subject, at, count, who }: EmailHeadProps) => 
         <strong className="mail-sender">{from}</strong>
         <span className="mail-to">to {GAME_NAME}</span>
       </p>
+      <p className="mail-when label m-0">
+        <span>Inbox · {hourLabel(at)}</span>
+        <span>{count}</span>
+      </p>
     </div>
     <div className="mail-subject">
       {who.length > 0 && (
         <span className="flex shrink-0 -space-x-[5px]" aria-hidden="true">
           {who.map((w) => (
             <span key={w.id} className="mini-portrait">
-              <WorkerPortrait name={w.name} age={w.age} size={24} />
+              <WorkerPortrait name={w.name} age={w.age} look={w.look} size={24} />
             </span>
           ))}
         </span>
@@ -59,12 +59,12 @@ const FACE_LABEL: Record<StampFace, string> = { hired: RATING_LABEL.ok, rejected
 const faceOf = (rating: Rating): StampFace | 'missed' =>
   rating === 'missed' ? 'missed' : rating === 'rejected' ? 'rejected' : 'hired';
 
-type MailStampProps = { rating: Rating };
+type MailStampProps = { rating: Rating; ghosted?: boolean };
 
-/** The rubber stamp, down on the email: the engine's result. */
-export const MailStamp = ({ rating }: MailStampProps) => (
-  <span className="mail-stamp mail-stamp-down" data-face={faceOf(rating)}>
-    {RATING_LABEL[rating]}
+/** The rubber stamp, down on the email: the engine's result (GHOSTED when no email came). */
+export const MailStamp = ({ rating, ghosted = false }: MailStampProps) => (
+  <span className="mail-stamp mail-stamp-down" data-face={ghosted ? 'ghosted' : faceOf(rating)}>
+    {ghosted ? GHOSTED_LABEL : RATING_LABEL[rating]}
   </span>
 );
 

@@ -80,8 +80,10 @@ export type ReportCard = {
   line: string;
   /** Ids of the applicants this card is about (three on a team card). */
   workerIds: string[];
-  /** Ids whose hidden trait this card reveals (rejected applicants). */
+  /** Ids whose hidden trait this card reveals (rejected applicants, never a ghosting). */
   revealedIds: string[];
+  /** A rejection that got no email: an empty inbox, the trait stays hidden. */
+  ghosted: boolean;
   /** Last card of its post: chemistry lines and empty openings go here. */
   lastOfPost: boolean;
   /** Ids of walk-ins who take a seat because of this card's hires. */
@@ -110,6 +112,7 @@ const cardsOfReport = ({ job, result, at }: Report): ReportCard[] => {
         line: crowdLine(job),
         workerIds: [],
         revealedIds: [],
+        ghosted: false,
         lastOfPost: true,
         walkInIds: [],
       },
@@ -118,6 +121,7 @@ const cardsOfReport = ({ job, result, at }: Report): ReportCard[] => {
   if (job.team) {
     // One result for all three: the post's earned, never three amounts.
     const rating = result.outcomes[0]?.rating ?? 'rejected';
+    const ghosted = result.outcomes[0]?.ghosted === true;
     const shown = result.earned;
     return [
       {
@@ -133,7 +137,8 @@ const cardsOfReport = ({ job, result, at }: Report): ReportCard[] => {
         fee: job.pay,
         line: result.line,
         workerIds: result.outcomes.map((o) => o.workerId),
-        revealedIds: hired(rating) ? [] : result.outcomes.map((o) => o.workerId),
+        revealedIds: hired(rating) || ghosted ? [] : result.outcomes.map((o) => o.workerId),
+        ghosted,
         lastOfPost: true,
         walkInIds: [],
       },
@@ -158,7 +163,8 @@ const cardsOfReport = ({ job, result, at }: Report): ReportCard[] => {
       fee: job.pay,
       line: outcome.line,
       workerIds: [outcome.workerId],
-      revealedIds: hired(outcome.rating) ? [] : [outcome.workerId],
+      revealedIds: hired(outcome.rating) || outcome.ghosted ? [] : [outcome.workerId],
+      ghosted: outcome.ghosted,
       lastOfPost: last,
       walkInIds: [],
     };

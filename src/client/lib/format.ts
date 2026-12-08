@@ -10,6 +10,9 @@ export const SKILLS: Skill[] = ['muscle', 'brains', 'charm'];
 export const skillInitial = (skill: Skill): string => SKILL_LABELS[skill].charAt(0);
 
 /** The stamp on a report card and on the result sheet. */
+/** A rejection that never got an email (Outcome.ghosted). */
+export const GHOSTED_LABEL = 'GHOSTED';
+
 export const RATING_LABEL: Record<Rating, string> = {
   great: 'HIRED',
   ok: 'HIRED',
@@ -98,14 +101,14 @@ export const leftLabel = (left: number): string => (left <= 1 ? 'last call' : `c
 const MUTUALS = ['2', '12', '48', '150', '500+'];
 
 /**
- * The Nepo number as a job-site joke: 1 is "2 mutual connections", 5 is
- * "500+ mutual connections". Off the 1-5 scale: a burnt out regular down
- * to Nepo 0 knows nobody ("0 mutual connections"), and a fired up one above
+ * The Nepo number as a job-site joke: 1 is "2 connections", 5 is
+ * "500+ connections". Off the 1-5 scale: a burnt out regular down
+ * to Nepo 0 knows nobody ("0 connections"), and a fired up one above
  * 5 still reads "500+".
  */
 export const mutualConnections = (nepo: number): string => {
   const step = Math.min(MUTUALS.length, Math.max(0, Math.round(nepo)));
-  return `${MUTUALS[step - 1] ?? '0'} mutual connections`;
+  return `${MUTUALS[step - 1] ?? '0'} connections`;
 };
 
 /** "Lots of meetings -2": where a trait counts and by how much. */

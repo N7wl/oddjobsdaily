@@ -7,6 +7,7 @@
 // extension so `node --test` can load these files directly.
 import { CHEMISTRY_ENABLED, GAME_NAME } from './config.ts';
 import { CONTENT } from './content/index.ts';
+import { NO_REPLY_LINES } from './content/noReply.ts';
 import { hashString, mulberry32, randomInt, shuffled, weightedIndex } from './rng.ts';
 import type { Rng } from './rng.ts';
 import type {
@@ -195,8 +196,19 @@ export const rollFor = (job: ShiftJob, workerIds: readonly string[]): number => 
   return Math.floor(mulberry32(hashString(`${seed}:${teamKey(workerIds)}`))() * 100);
 };
 
-/** What became of one judged send: its fit, its roll and the rating. */
-export type SendOutcome = { fit: number; roll: number; rating: WorkedRating };
+/**
+ * R3 ghosting: a rejection whose roll missed by a wide margin gets no email
+ * at all. The rejected rolls run from `fit` to 99; the top quarter of that
+ * range ghosts (4 x (roll - fit) >= 3 x (100 - fit)), so about one rejection
+ * in four is a ghosting at any fit. Decided by the roll alone, so the same
+ * send ghosts for every player. A ghosting pays like any rejection (0); only
+ * the trait stays hidden, since nobody said why.
+ */
+export const ghostedFor = (fit: number, roll: number): boolean =>
+  roll >= fit && 4 * (roll - fit) >= 3 * (100 - fit);
+
+/** What became of one judged send: its fit, its roll, the rating and whether it was a ghosting. */
+export type SendOutcome = { fit: number; roll: number; rating: WorkedRating; ghosted: boolean };
 
 /**
  * R3: the one place a send is decided. `members` are judged together (one
@@ -214,7 +226,7 @@ export const outcomeFor = (members: readonly ShiftWorker[], job: ShiftJob): Send
     members.map((m) => m.id)
   );
   const rating: WorkedRating = roll >= fit ? 'rejected' : fit >= 100 ? 'great' : 'ok';
-  return { fit, roll, rating };
+  return { fit, roll, rating, ghosted: ghostedFor(fit, roll) };
 };
 
 export const isHired = (rating: Rating): boolean => rating === 'great' || rating === 'ok';
@@ -504,7 +516,8 @@ const simulate = (
               if (incoming !== undefined) incoming.arrivedAt = hour;
             }
           }
-        } else if (seat.knownAt === undefined) {
+        } else if (seat.knownAt === undefined && send.judged[i]?.ghosted !== true) {
+          // A ghosting comes back without a word: the trait stays hidden.
           seat.knownAt = hour;
         }
       });
@@ -544,6 +557,10 @@ const simulate = (
 const fillLine = (template: string, worker: string, team: string): string =>
   template.split('{worker}').join(worker).split('{team}').join(team);
 
+/** The "no reply" line of a ghosting: fixed per post and applicant. */
+export const noReplyLine = (jobId: string, workerId: string): string =>
+  NO_REPLY_LINES[hashString(`ghost:${jobId}:${workerId}`) % NO_REPLY_LINES.length] ?? 'No reply.';
+
 const missedResult = (job: ShiftJob): JobResult => ({
   jobId: job.id,
   workerIds: [],
@@ -574,11 +591,22 @@ const sendResult = (send: Send, rules: readonly ChemistryRule[]): JobResult => {
     const rating = ratings[i] ?? 'rejected';
     let earned = earnedFor(job.pay, rating);
     if (job.team) earned = i === 0 ? earnedFor(job.pay, teamRating) : 0;
+    const judged = send.judged[i];
+    const ghosted = judged?.ghosted === true;
     const line = isHired(rating)
       ? fillLine(rating === 'great' ? job.lines.great : job.lines.ok, job.team ? lead : member.name, team)
-      : fillLine(member.quirk.feedback, member.name, team);
-    const judged = send.judged[i];
-    return { workerId: member.id, rating, earned, line, fit: judged?.fit ?? 0, roll: judged?.roll ?? 0 };
+      : ghosted
+        ? fillLine(noReplyLine(job.id, member.id), job.team ? lead : member.name, team)
+        : fillLine(member.quirk.feedback, member.name, team);
+    return {
+      workerId: member.id,
+      rating,
+      earned,
+      line,
+      fit: judged?.fit ?? 0,
+      roll: judged?.roll ?? 0,
+      ghosted,
+    };
   });
   const chemistry = chemistryHits(rules, members);
   let earned = 0;
@@ -1821,6 +1849,8 @@ const buildRegulars = (day: string, mods: DayModifiers, content: ContentPack): S
     return {
       id: reg.id,
       name: reg.name,
+      type: reg.type,
+      look: reg.look,
       role: reg.role,
       stage: reg.stage,
       age: reg.age,
@@ -1880,10 +1910,13 @@ const buildGenerated = (
     if (trait === undefined) {
       throw new Error(`Character "${character.name}" has unknown trait "${character.traitId}"`);
     }
-    const lines = mulberry32(hashString(`${day}:character:${character.name}`));
+    // keyed by type, which never changes, so renaming someone keeps their lines
+    const lines = mulberry32(hashString(`${day}:character:${character.type}`));
     return {
       id: generatedId(i),
       name: character.name,
+      type: character.type,
+      look: character.look,
       role: character.role,
       stage: character.stage,
       age: character.age,
@@ -2116,12 +2149,17 @@ export const computeModifiers = (prevWorkerIds: readonly string[], use: Record<s
 // ---------------------------------------------------------------------------
 
 const SQUARES: Record<Rating, string> = { great: '🟩', ok: '🟨', rejected: '🟥', missed: '⬛' };
+/** A ghosting: a rejection that never got an email. */
+const GHOSTED_SQUARE = '⬜';
+
+const squareOf = (outcome: Outcome | undefined): string =>
+  outcome === undefined ? SQUARES.missed : outcome.ghosted ? GHOSTED_SQUARE : SQUARES[outcome.rating];
 
 /** The squares of one post: one per slot (sent, then unfilled); the team post is one square. */
 const squaresFor = (job: ShiftJob, result: JobResult | undefined): string => {
-  if (job.team) return SQUARES[result?.outcomes[0]?.rating ?? 'missed'];
+  if (job.team) return squareOf(result?.outcomes[0]);
   if (result === undefined) return SQUARES.missed.repeat(job.slots);
-  const sent = result.outcomes.map((o) => SQUARES[o.rating]).join('');
+  const sent = result.outcomes.map((o) => squareOf(o)).join('');
   return sent + SQUARES.missed.repeat(Math.max(0, job.slots - result.outcomes.length));
 };
 

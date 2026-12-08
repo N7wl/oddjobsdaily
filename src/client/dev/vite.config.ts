@@ -6,7 +6,7 @@
 //   npx vite --config src/client/dev/vite.config.ts
 // then open http://localhost:5199/dev/preview.html?scene=board
 // Scenes: board, start, post, postteam, bigtech, postbig (both with &live), applicant, applicantrevealed, mid,
-// sent, done, emptyseat, lasthour, archive, reports, reportrejected,
+// sent, done, emptyseat, lasthour, archive, reports, reportrejected, reportghosted,
 // reportteam, reportmissed, result, resultfew, resultlocal, resultarchive,
 // tips, tips2, tips3, tips4, splash, loading, loaderror.
 // Add &still (no motion, for screenshots), &fonts=fallback (generic

@@ -97,10 +97,10 @@ const OutcomeBlock = ({ puzzle, job, outcome, worker }: OutcomeBlockProps) => {
     <div className="post-outcome">
       <div className="flex items-center gap-2">
         <span className="mini-portrait shrink-0" aria-hidden="true">
-          <WorkerPortrait name={name} age={worker?.age} size={26} />
+          <WorkerPortrait name={name} age={worker?.age} look={worker?.look} size={26} />
         </span>
         <strong className="min-w-0 flex-1 text-[14px] leading-[18px]">{name}</strong>
-        <RatingStamp rating={outcome.rating} variant="chip" />
+        <RatingStamp rating={outcome.rating} variant="chip" ghosted={outcome.ghosted} />
         <span className="shrink-0 text-[14px] leading-[18px] font-bold">
           {cardMoneyText(cardMoney(outcome.earned, job.pay, outcome.rating))}
         </span>
@@ -156,7 +156,9 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
           {stamps.length === 0 ? (
             <RatingStamp rating="missed" variant="stamp" />
           ) : (
-            stamps.map((o) => <RatingStamp key={o.workerId} rating={o.rating} variant="stamp" />)
+            stamps.map((o) => (
+              <RatingStamp key={o.workerId} rating={o.rating} variant="stamp" ghosted={o.ghosted} />
+            ))
           )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
@@ -171,7 +173,7 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
             <span className="flex -space-x-[5px]" aria-hidden="true">
               {sent.map((w) => (
                 <span key={w.id} className="mini-portrait">
-                  <WorkerPortrait name={w.name} age={w.age} size={20} />
+                  <WorkerPortrait name={w.name} age={w.age} look={w.look} size={20} />
                 </span>
               ))}
             </span>

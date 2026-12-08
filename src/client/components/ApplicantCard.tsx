@@ -11,11 +11,15 @@ import { WorkerPortrait } from './WorkerPortrait';
 // one (lifted out of the hand, and on the applicant's own sheet): a paper CV
 // made into a collectible card.
 
-/** OpenToWork alone wears the job site's green ring around the photo. */
+/** The OpenToWork regular alone wears the job site's green ring around the photo. */
 const openToWork = (worker: ShiftWorker): boolean => worker.id === 'opentowork';
 
 const stageOf = (worker: ShiftWorker): string | null =>
   worker.stage !== undefined && worker.stage !== '' ? worker.stage : null;
+
+/** "Sana, Networker, regular": the first name, then the type when there is one. */
+const spokenWho = (worker: ShiftWorker): string =>
+  `${worker.name}${worker.type !== undefined ? `, ${worker.type}` : ''}${worker.regular ? ', regular' : ''}`;
 
 const spokenSkills = (worker: ShiftWorker): string => {
   const skills = visibleSkills(worker);
@@ -73,7 +77,7 @@ export const SmallCard = ({ worker, state, use, picked = false, arriving = false
     : (ribbon ?? (state.traitKnown ? 'trait known' : null));
   const bandKind = away ? 'away' : ribbon !== null ? worker.status : 'known';
   const stage = stageOf(worker);
-  const who = `${worker.name}${worker.regular ? ', regular' : ''}.`;
+  const who = `${spokenWho(worker)}.`;
   const label =
     use === 'pick'
       ? `${who}${stage !== null ? ` ${stage}.` : ''} ${spokenSkills(worker)}.${ribbon !== null ? ` ${ribbon}.` : ''} CV: ${
@@ -109,7 +113,7 @@ export const SmallCard = ({ worker, state, use, picked = false, arriving = false
         </span>
       </span>
       <span className="tcard-photo" data-open={openToWork(worker)} data-band={band !== null} aria-hidden="true">
-        <WorkerPortrait name={worker.name} age={worker.age} size={48} />
+        <WorkerPortrait name={worker.name} age={worker.age} look={worker.look} size={48} />
         {band !== null && (
           <span className="tcard-band" data-kind={bandKind}>
             {band}
@@ -155,9 +159,10 @@ type CvCardProps = {
 
 /**
  * The large card: a paper CV made into a collectible. A paperclip, a big
- * photo, the name and stage in life, the role line, the CV line under
+ * photo, the first name with their type as a small lanyard tag beside it
+ * and their stage in life under it, the role line, the CV line under
  * "Experience", and Code, Logic and Nepo as three stat boxes, with Nepo
- * also spelled out as mutual connections. A known trait is printed on it.
+ * also spelled out as connections. A known trait is printed on it.
  */
 export const CvCard = ({ worker, state, size, traitSlot = false, onPutBack }: CvCardProps) => {
   const skills = visibleSkills(worker);
@@ -170,7 +175,7 @@ export const CvCard = ({ worker, state, size, traitSlot = false, onPutBack }: Cv
     <div
       className="cvcard anim-lift"
       role="group"
-      aria-label={`${worker.name}${worker.regular ? ', regular' : ''}: CV card`}
+      aria-label={`${spokenWho(worker)}: CV card`}
       data-size={size}
       data-away={away}
       data-status={worker.status}
@@ -181,12 +186,13 @@ export const CvCard = ({ worker, state, size, traitSlot = false, onPutBack }: Cv
           {worker.regular && <RegularMark />}
           {worker.name}
         </p>
+        {worker.type !== undefined && <span className="cvcard-type">{worker.type}</span>}
         {worker.regular && large && <span className="cvcard-regular">regular</span>}
         {stage !== null && <p className="cvcard-stage">{stage}</p>}
       </div>
       <div className="cvcard-body">
         <span className="cvcard-photo" data-open={openToWork(worker)}>
-          <WorkerPortrait name={worker.name} age={worker.age} size={large ? 92 : 56} />
+          <WorkerPortrait name={worker.name} age={worker.age} look={worker.look} size={large ? 92 : 56} />
           {(away || ribbon !== null) && (
             <span className="cvcard-band" data-kind={away ? 'away' : worker.status}>
               {away ? 'at interview' : ribbon}

@@ -36,7 +36,10 @@ const LIMITS = {
   feedback: 110,
   chemistryLine: 110,
   hireLine: 110,
-  name: 14,
+  /** A first name: short enough for the small card and the email subject. */
+  name: 8,
+  /** A type: the small lanyard tag beside the name. */
+  type: 14,
   roleText: 34,
   stage: 24,
   about: 120,
@@ -81,7 +84,12 @@ const needsOf = (job: JobDef): [Skill, number][] => {
 const playerText = (): [string, string][] => {
   const out: [string, string][] = [];
   for (const c of CAST) {
-    out.push([`character ${c.name} name`, c.name], [`character ${c.name} role`, c.role], [`character ${c.name} about`, c.about]);
+    out.push(
+      [`character ${c.name} name`, c.name],
+      [`character ${c.name} type`, c.type],
+      [`character ${c.name} role`, c.role],
+      [`character ${c.name} about`, c.about]
+    );
     c.bios.forEach((b, i) => out.push([`character ${c.name} bio ${i}`, b]));
   }
   for (const t of TRAITS) {
@@ -89,7 +97,12 @@ const playerText = (): [string, string][] => {
     t.feedback.forEach((f, i) => out.push([`trait ${t.id} feedback ${i}`, f]));
   }
   for (const r of REGULARS) {
-    out.push([`regular ${r.id} name`, r.name], [`regular ${r.id} role`, r.role], [`regular ${r.id} about`, r.about]);
+    out.push(
+      [`regular ${r.id} name`, r.name],
+      [`regular ${r.id} type`, r.type],
+      [`regular ${r.id} role`, r.role],
+      [`regular ${r.id} about`, r.about]
+    );
     r.bios.forEach((b, i) => out.push([`regular ${r.id} bio ${i}`, b]));
   }
   for (const p of ALL_POSTS) {
@@ -147,6 +160,40 @@ void test('characters: at least 12 per top skill, unique one-word names, role an
   }
 });
 
+void test('names: everyone has a unique first name of 8 letters at most, a type and a look', () => {
+  const everyone = [...CAST, ...REGULARS];
+  assert.equal(new Set(everyone.map((c) => c.name)).size, everyone.length, 'a first name repeats');
+  assert.equal(new Set(everyone.map((c) => c.type)).size, everyone.length, 'a type repeats');
+  const names = new Set(everyone.map((c) => c.name));
+  for (const c of everyone) {
+    assert.ok(/^[A-Z][a-z]{1,7}$/.test(c.name), `name "${c.name}" should be one capitalised word of 8 letters at most`);
+    assert.ok(c.type.length > 0, `${c.name}: every character has a type`);
+    assert.ok(c.type.length <= LIMITS.type, `${c.name}: type "${c.type}" length`);
+    assert.ok(/^[A-Z][A-Za-z]*$/.test(c.type), `${c.name}: type "${c.type}" should be one capitalised word`);
+    assert.notEqual(c.name, c.type, `${c.name}: the name is the type`);
+    assert.ok(!names.has(c.type), `${c.name}: type "${c.type}" is also somebody's name`);
+    assert.ok(c.look === 'feminine' || c.look === 'masculine', `${c.name}: look "${String(c.look)}"`);
+  }
+  // The regulars the players know by name.
+  assert.deepEqual(
+    REGULARS.map((r) => `${r.name} (${r.type})`),
+    ['Eddie (OpenToWork)', 'Zed (Vibecoder)', 'Marisol (Larper)']
+  );
+});
+
+void test("no text uses a type as somebody's name", () => {
+  const types = [...CAST, ...REGULARS].map((c) => c.type);
+  const texts = [...CAST, ...REGULARS].flatMap((c) => [c.role, c.about, ...c.bios]);
+  for (const text of texts) {
+    for (const type of types) {
+      // "Cracked" and "Intern" are also plain words; a type standing in for
+      // a person reads "So does X", "according to X" or "X included".
+      const asName = new RegExp(`(does|according to|person:) ${type}\\b|\\b${type} included`);
+      assert.ok(!asName.test(text), `"${text}" uses ${type} as a name`);
+    }
+  }
+});
+
 void test('characters: fixed skills 1-5 summing to 9, top skill is the group, every build on 2 or 3 characters', () => {
   const uses = new Map<string, number>();
   for (const group of SKILLS) {
@@ -177,7 +224,7 @@ void test('characters: fixed skills 1-5 summing to 9, top skill is the group, ev
     }
   }
   assert.equal(uses.size, builds);
-  const skillsOf = (name: string) => CAST.find((c) => c.name === name)?.skills;
+  const skillsOf = (type: string) => CAST.find((c) => c.type === type)?.skills;
   assert.deepEqual(skillsOf('Mogger'), { muscle: 2, brains: 2, charm: 5 });
   assert.deepEqual(skillsOf('Leetcoder'), { muscle: 5, brains: 3, charm: 1 });
   assert.equal(skillsOf('Overthinker')?.brains, 5);
@@ -213,7 +260,7 @@ void test('stages: every character and regular has one within 24 characters and 
   assert.equal(count(/Serial intern/), 1);
   assert.ok(count(/^/) - everyone.filter((c) => c.age === 'young').length >= 12, 'too few people past uni');
   // The stage agrees with the role and about lines.
-  const stageOf = (name: string): string => everyone.find((c) => c.name === name)?.stage ?? '';
+  const stageOf = (type: string): string => everyone.find((c) => c.type === type)?.stage ?? '';
   assert.match(stageOf('Bootcamper'), /Bootcamp grad/);
   assert.match(stageOf('Postgrad'), /Master's student/);
   assert.match(stageOf('Dropout'), /1st year/);
@@ -318,7 +365,7 @@ void test('a CV line hints at the trait without naming it: no trait text, no tag
 });
 
 void test('rejection lines read naturally for whoever holds the trait: no line names a character', () => {
-  const names = [...CAST, ...REGULARS].map((c) => c.name);
+  const names = [...CAST, ...REGULARS].flatMap((c) => [c.name, c.type]);
   for (const t of TRAITS) {
     for (const line of t.feedback) {
       for (const name of names) {

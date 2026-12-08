@@ -1,5 +1,5 @@
 import type { Rating } from '../../shared/types';
-import { RATING_LABEL } from '../lib/format';
+import { GHOSTED_LABEL, RATING_LABEL } from '../lib/format';
 
 type RatingStampProps = {
   rating: Rating;
@@ -8,6 +8,8 @@ type RatingStampProps = {
    * card: a big stamp that slams down on a report card.
    */
   variant: 'chip' | 'stamp' | 'card';
+  /** A rejection that never got an email: its own grey label. */
+  ghosted?: boolean;
 };
 
 const RATE_CLASS: Record<Rating, string> = {
@@ -23,8 +25,8 @@ const CLASS_FOR = {
   card: 'stamp stamp-card anim-slam',
 };
 
-export const RatingStamp = ({ rating, variant }: RatingStampProps) => (
-  <span className={`${CLASS_FOR[variant]} ${RATE_CLASS[rating]}`}>
-    {RATING_LABEL[rating]}
+export const RatingStamp = ({ rating, variant, ghosted = false }: RatingStampProps) => (
+  <span className={`${CLASS_FOR[variant]} ${ghosted ? 'rate-ghosted' : RATE_CLASS[rating]}`}>
+    {ghosted ? GHOSTED_LABEL : RATING_LABEL[rating]}
   </span>
 );

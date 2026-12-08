@@ -87,18 +87,18 @@ void test('lines get their names and a chemistry line its bonus', () => {
   );
 });
 
-void test('the Nepo number reads as mutual connections, 2 up to 500+', () => {
+void test('the Nepo number reads as connections, 2 up to 500+', () => {
   assert.deepEqual(
     [1, 2, 3, 4, 5].map(mutualConnections),
     [
-      '2 mutual connections',
-      '12 mutual connections',
-      '48 mutual connections',
-      '150 mutual connections',
-      '500+ mutual connections',
+      '2 connections',
+      '12 connections',
+      '48 connections',
+      '150 connections',
+      '500+ connections',
     ]
   );
   // burnt out down to 0: nobody; fired up above 5: still the top of the scale
-  assert.equal(mutualConnections(0), '0 mutual connections');
-  assert.equal(mutualConnections(6), '500+ mutual connections');
+  assert.equal(mutualConnections(0), '0 connections');
+  assert.equal(mutualConnections(6), '500+ connections');
 });

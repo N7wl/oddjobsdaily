@@ -3,8 +3,8 @@
 // when the applicant comes back rejected: each uses {worker} and makes the
 // trait obvious, on any kind of post (so they never assume the post's tags).
 // A trait is held by 2 or 3 people (characters.ts, regulars.ts), so a line
-// must read naturally with any of their names in {worker}: no line says
-// "the founder", because Founder is one of them.
+// must read naturally with any of their first names in {worker}, and no
+// line says "he" or "she".
 import type { TraitDef } from '../types.ts';
 
 export const TRAITS: TraitDef[] = [

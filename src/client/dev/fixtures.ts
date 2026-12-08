@@ -19,12 +19,12 @@ const trait = (id: string, tag: Tag, mod: 2 | -2, text: string, feedback: string
   feedback,
 });
 
-/** A character from the cast (characters.ts): name, stage, age, role and about line. */
-const cast = (name: string): CharacterDef => {
+/** A character from the cast (characters.ts), found by type: name, stage, age, role and about line. */
+const cast = (type: string): CharacterDef => {
   const found = Object.values(CHARACTERS)
     .flat()
-    .find((c) => c.name === name);
-  if (!found) throw new Error(`fixtures: no character named ${name}`);
+    .find((c) => c.type === type);
+  if (!found) throw new Error(`fixtures: no character of type ${type}`);
   return found;
 };
 
@@ -40,6 +40,8 @@ const person = (id: string, character: string, bio: number): ShiftWorker => {
   return {
     id,
     name: c.name,
+    type: c.type,
+    look: c.look,
     role: c.role,
     stage: c.stage,
     age: c.age,
@@ -64,6 +66,8 @@ const regular = (id: string, bio: number, status: WorkerStatus): ShiftWorker => 
   return {
     id: reg.id,
     name: reg.name,
+    type: reg.type,
+    look: reg.look,
     role: reg.role,
     stage: reg.stage,
     age: reg.age,
@@ -76,8 +80,9 @@ const regular = (id: string, bio: number, status: WorkerStatus): ShiftWorker => 
   };
 };
 
-// The regulars: OpenToWork (burnt out) goes on the team post, Vibecoder
-// takes the AI post at 9am, and Larper (fired up) one of the QA openings.
+// The regulars: Eddie the OpenToWork (burnt out) goes on the team post, Zed
+// the Vibecoder takes the AI post at 9am, and Marisol the Larper (fired up)
+// one of the QA openings. Everyone else is picked by type below.
 const LOBBY: ShiftWorker[] = [
   regular('opentowork', 1, 'burntOut'),
   regular('vibecoder', 0, 'normal'),
@@ -460,27 +465,13 @@ const stretch = (text: string, n: number): string => {
   return `${out.slice(0, n - 1).trimEnd()}.`;
 };
 
-const LONG_NAMES = [
-  'Bartholomew',
-  'Oluwaseun',
-  'Maximiliana',
-  'Christopher',
-  'Anastasiya',
-  'Konstantin',
-  'Guadalupe',
-  'Siddhartha',
-  'Evangeline',
-  'Fitzgerald',
-  'Wilhelmina',
-  'Montgomery',
-  'Bernadette',
-  'Cornelius',
-  'Seraphina',
-];
+// First names are 8 letters at most; wide letters first. Types up to 14.
+const LONG_NAMES = ['Wolfgang', 'Mohammed', 'Svetlana', 'Babajide', 'Marianne', 'Benedikt', 'Matthias'];
 
 const stressWorker = (w: ShiftWorker, i: number): ShiftWorker => ({
   ...w,
   name: LONG_NAMES[i % LONG_NAMES.length] ?? w.name,
+  type: 'Hyperoptimizer',
   role: stretch(w.role, 40).replace(/\.$/, ''),
   about: stretch(w.about ?? '', 120),
   bio: stretch(w.bio, 80),

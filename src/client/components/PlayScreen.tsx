@@ -19,7 +19,7 @@ import {
 } from '../lib/feedback';
 import { cityItems } from '../lib/cityLayout';
 import { HOUR_SECONDS, applicantCount, hasPopped, secondsLeft } from '../lib/liveHour';
-import { RATING_LABEL, fillLine, hourLabel } from '../lib/format';
+import { GHOSTED_LABEL, RATING_LABEL, fillLine, hourLabel } from '../lib/format';
 import {
   type BoardItem,
   type SavedProgress,
@@ -146,7 +146,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
   const card = cards?.list[cards.index] ?? null;
   const cardKey = cards && card ? `${cards.hour}-${card.key}` : null;
   // A post nobody was sent to has no roll; reduced motion shows the stamp already down.
-  const settled = card !== null && (reduced || card.kind === 'missed' || settledKey === cardKey);
+  const settled = card !== null && (reduced || card.kind === 'missed' || card.ghosted || settledKey === cardKey);
   const pace = minusPace(
     paceOf(reports),
     cards ? withheld(cards.list, settled ? cards.index : cards.index - 1) : { earned: 0, possible: 0 }
@@ -495,7 +495,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
         )}
         <p className="sr-only" aria-live="polite">
           {card && settled
-            ? `Report: ${card.job.title}. ${cardNames === '' ? '' : `${cardNames}: `}${RATING_LABEL[card.rating].toLowerCase()}, ${cardMoneyText(cardMoney(card.shown, card.fee, card.rating))}. ${card.line}`
+            ? `Report: ${card.job.title}. ${cardNames === '' ? '' : `${cardNames}: `}${(card.ghosted ? GHOSTED_LABEL : RATING_LABEL[card.rating]).toLowerCase()}, ${cardMoneyText(cardMoney(card.shown, card.fee, card.rating))}. ${card.line}`
             : ''}
         </p>
 

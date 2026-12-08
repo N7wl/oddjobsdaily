@@ -48,7 +48,9 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
             {ratings.length === 0 ? (
               <RatingStamp rating="missed" variant="chip" />
             ) : (
-              ratings.map((o) => <RatingStamp key={o.workerId} rating={o.rating} variant="chip" />)
+              ratings.map((o) => (
+                <RatingStamp key={o.workerId} rating={o.rating} variant="chip" ghosted={o.ghosted} />
+              ))
             )}
           </span>
           <span className="post-title post-title-done">{job.title}</span>
@@ -79,7 +81,7 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
           <span className="flex shrink-0 -space-x-[6px]">
             {sent.map((w) => (
               <span key={w.id} className="mini-portrait">
-                <WorkerPortrait name={w.name} age={w.age} size={22} />
+                <WorkerPortrait name={w.name} age={w.age} look={w.look} size={22} />
               </span>
             ))}
           </span>
