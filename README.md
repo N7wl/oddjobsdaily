@@ -39,12 +39,14 @@ Most scenes also have a 1024x768 version in the same folder.
 - The shift is 8 hours, from 9am to 5pm, and the hours are live: each one runs on a real
   clock of 90 seconds (`HOUR_SECONDS` in `src/client/lib/liveHour.ts`). The header clock
   ticks through the hour (11:00 towards 12:00) over a thin progress line, and when it runs
-  out the next hour starts by itself. "Next hour" skips ahead. The clock stops while a
+  out the next hour starts by itself. "Next hour" skips ahead; pressed before all of the
+  hour's posts have shown, it shows them at once and asks you to confirm. The clock stops while a
   result email, the tips or the result screen is open and while the browser tab is hidden;
   it keeps running while a post is open. A reload starts the current hour's clock again.
-- Posts pop up over their buildings one at a time while the clock runs. Every player gets
-  the same posts at the same moments. A post that pops late in its hour still closes when
-  its hours are up, so it has less time: its sheet shows the time left. Each open post
+- Posts pop up over their buildings one at a time early in each hour: the first about a
+  second in, the rest a few seconds apart, all within 20 seconds. Every player gets the
+  same posts at the same moments. A post closes when its hours are up: its sheet shows the
+  time left. Each open post
   shows a crowd of applicants that climbs while it is open (12, then 340, then 1,204).
   A post that closes with nobody sent went to the crowd ("Closed. 4,812 applicants. They
   hired the founder's cousin.").

@@ -10,25 +10,39 @@ import type { ShiftJob } from '../../shared/types.ts';
 /** Real seconds one hour of the shift lasts. */
 export const HOUR_SECONDS = 90;
 
-/** Pops fall in this part of the hour, so a late post still has time to be read. */
-export const POP_FROM = 0.04;
-export const POP_TO = 0.62;
+/** The first post of an hour pops about this many seconds in. */
+export const POP_FIRST_S = 1;
+/** Every post of an hour has popped by this many seconds in. */
+export const POP_BY_S = 20;
+/** Seconds between one pop and the next, at most. */
+const POP_GAP_S = 3.5;
 
 /** A number in [0, 1) fixed by the post and a purpose. */
 const unit = (job: ShiftJob, what: string): number => mulberry32(hashString(`${job.roll}:${job.id}:${what}`))();
 
-/**
- * When, as a share of its arrival hour (0 to 1), a post pops up. The posts
- * of one hour pop one at a time: the hour's pop window is cut into one stretch
- * per post (in puzzle order) and each pops somewhere inside its own stretch.
- */
-export const popShare = (jobs: readonly ShiftJob[], job: ShiftJob): number => {
+/** The posts of `job`'s hour that pop before it, and how many pop that hour. */
+const placeInHour = (jobs: readonly ShiftJob[], job: ShiftJob): { k: number; n: number } => {
   const same = jobs.filter((j) => j.arrives === job.arrives);
-  const k = Math.max(0, same.findIndex((j) => j.id === job.id));
-  const n = Math.max(1, same.length);
-  const width = (POP_TO - POP_FROM) / n;
-  return POP_FROM + width * (k + 0.15 + 0.7 * unit(job, 'pop'));
+  return { k: Math.max(0, same.findIndex((j) => j.id === job.id)), n: Math.max(1, same.length) };
 };
+
+/**
+ * When a post pops up, in seconds into its arrival hour. The posts of one
+ * hour pop one at a time, in puzzle order, early in the hour so a fast player
+ * never moves on before seeing them: the first about POP_FIRST_S in, the
+ * rest a few seconds apart (each at a point of its own gap, hashed per post),
+ * all before POP_BY_S.
+ */
+export const popSecond = (jobs: readonly ShiftJob[], job: ShiftJob): number => {
+  const { k, n } = placeInHour(jobs, job);
+  const u = unit(job, 'pop');
+  if (k === 0) return POP_FIRST_S + 0.3 * u;
+  const gap = Math.min(POP_GAP_S, (POP_BY_S - POP_FIRST_S - 3) / (n - 1));
+  return POP_FIRST_S + 0.3 + gap * (k - 0.15 + 0.3 * u);
+};
+
+/** When a post pops, as a share of its arrival hour (0 to 1). */
+export const popShare = (jobs: readonly ShiftJob[], job: ShiftJob): number => popSecond(jobs, job) / HOUR_SECONDS;
 
 /**
  * On the map at `hour` with `share` of the hour gone: it opened in an earlier

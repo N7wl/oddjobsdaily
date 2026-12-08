@@ -100,6 +100,11 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     () => (restored.hour === hour ? restored.ids : new Set<string>()),
     [restored, hour]
   );
+  // "Next hour" pressed before every post of the hour had popped: the rest
+  // show at once (`shownAll` is that hour) and the button asks to confirm
+  // (`confirmNew`, valid while the hour and the sends stay the same).
+  const [shownAll, setShownAll] = useState<number | null>(null);
+  const [confirmNew, setConfirmNew] = useState<{ hour: number; sends: number; count: number } | null>(null);
   // A note over the map, such as a post closing under an open sheet.
   const [note, setNote] = useState<string | null>(null);
 
@@ -112,10 +117,16 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
   const allItems = useMemo(() => cityItems(puzzle, hour, assignments), [puzzle, hour, assignments]);
   // An open post of this hour shows once its moment has come.
   const items = allItems.filter(
-    (i) => frozenClock || i.state !== 'open' || hasPopped(puzzle.jobs, i.job, hour, share, restoredIds)
+    (i) =>
+      frozenClock || shownAll === hour || i.state !== 'open' || hasPopped(puzzle.jobs, i.job, hour, share, restoredIds)
   );
+  // Open posts of this hour the player has not been shown yet.
+  const unseen = allItems.filter((i) => i.state === 'open' && !items.includes(i)).length;
   const poppedKey = puzzle.jobs
-    .filter((j) => j.arrives === hour && (restoredIds.has(j.id) || hasPopped(puzzle.jobs, j, hour, share)))
+    .filter(
+      (j) =>
+        j.arrives === hour && (shownAll === hour || restoredIds.has(j.id) || hasPopped(puzzle.jobs, j, hour, share))
+    )
     .map((j) => j.id)
     .join(',');
   const popping = useMemo(
@@ -236,9 +247,18 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
    * sheet stays if its post is still there; an open post's sheet whose post
    * just closed goes, with a note.
    */
+  const newPending = confirmNew !== null && confirmNew.hour === hour && confirmNew.sends === assignments.length;
+
   const advance = (auto: boolean) => {
     if (submitting) return;
-    if (!auto && atRisk > 0 && !armed) {
+    // Never move on past a post the player has not seen: show it, then ask.
+    if (!auto && unseen > 0) {
+      setShownAll(hour);
+      setConfirmNew({ hour, sends: assignments.length, count: unseen });
+      return;
+    }
+    // One confirmation is enough: the new openings one counts for closing posts too.
+    if (!auto && atRisk > 0 && !armed && !newPending) {
       dispatch({ type: 'arm' });
       return;
     }
@@ -284,7 +304,9 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
 
   const nextLabel = submitting
     ? 'Closing the office...'
-    : armed && atRisk > 0
+    : newPending && confirmNew
+      ? `${confirmNew.count} new ${confirmNew.count === 1 ? 'opening' : 'openings'} came in. Move on?`
+      : armed && atRisk > 0
       ? `${atRisk} ${atRisk === 1 ? 'post' : 'posts'} will close. Tap again`
       : lastHour
         ? 'End shift'
@@ -422,7 +444,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
           <button
             type="button"
             className="btn-primary on-dark w-full"
-            data-armed={armed && atRisk > 0}
+            data-armed={newPending || (armed && atRisk > 0)}
             disabled={submitting}
             onClick={pressNext}
           >

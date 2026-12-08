@@ -7,13 +7,14 @@ import type { DayModifiers } from '../../shared/types.ts';
 import {
   CROWD_LINE_COUNT,
   HOUR_SECONDS,
-  POP_FROM,
-  POP_TO,
+  POP_BY_S,
+  POP_FIRST_S,
   applicantCount,
   countLabel,
   crowdLine,
   finalApplicants,
   hasPopped,
+  popSecond,
   popShare,
   secondsLeft,
   timeLeftLabel,
@@ -28,15 +29,24 @@ void test('HOUR_SECONDS is the one knob for the length of an hour', () => {
   assert.equal(HOUR_SECONDS, 90);
 });
 
-void test('pop timing: inside the pop window, one at a time in puzzle order, the same every time', () => {
+void test('pop timing: every post of an hour within 20 s, the first about 1 s in, a few seconds apart, the same every time', () => {
   for (const p of days) {
     for (let hour = 0; hour <= 7; hour++) {
-      const shares = p.jobs.filter((j) => j.arrives === hour).map((j) => popShare(p.jobs, j));
-      for (const s of shares) assert.ok(s >= POP_FROM && s < POP_TO, `pop at ${s}`);
-      for (let k = 1; k < shares.length; k++) {
-        assert.ok((shares[k] ?? 0) > (shares[k - 1] ?? 0), 'posts of an hour pop one after another');
+      const secs = p.jobs.filter((j) => j.arrives === hour).map((j) => popSecond(p.jobs, j));
+      if (secs.length === 0) continue;
+      const first = secs[0] ?? 0;
+      assert.ok(first >= POP_FIRST_S && first <= POP_FIRST_S + 0.5, `first pop at ${first} s`);
+      for (const s of secs) assert.ok(s < POP_BY_S, `pop at ${s} s`);
+      for (let k = 1; k < secs.length; k++) {
+        const gap = (secs[k] ?? 0) - (secs[k - 1] ?? 0);
+        assert.ok(gap >= 2 && gap <= 9, `${gap} s between pops: one after another, a few seconds apart`);
       }
     }
+    // 9am: both opening posts are up within the first few seconds.
+    const nine = p.jobs.filter((j) => j.arrives === 0).map((j) => popSecond(p.jobs, j));
+    assert.equal(nine.length, 2);
+    assert.ok(Math.max(...nine) <= 6, `9am posts up by ${Math.max(...nine)} s`);
+    for (const j of p.jobs) assert.equal(popShare(p.jobs, j), popSecond(p.jobs, j) / HOUR_SECONDS);
     const again = generatePuzzle(p.day, NO_MODS);
     assert.deepEqual(
       again.jobs.map((j) => popShare(again.jobs, j)),
@@ -111,4 +121,14 @@ void test('missed line: blames the crowd, with its final count, fixed per post',
     }
   }
   assert.ok(lines.size >= 4, 'the lines vary');
+});
+
+void test('pop timing: even a crowded hour has every post up by 20 s, in order', () => {
+  const p = days[0];
+  assert.ok(p);
+  // Every post of the day in one hour: far more than any real hour.
+  const crowd = p.jobs.map((j) => ({ ...j, arrives: 3 }));
+  const secs = crowd.map((j) => popSecond(crowd, j));
+  for (let k = 1; k < secs.length; k++) assert.ok((secs[k] ?? 0) > (secs[k - 1] ?? 0));
+  assert.ok(Math.max(...secs) < POP_BY_S, `last pop at ${Math.max(...secs)} s`);
 });

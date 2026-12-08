@@ -117,10 +117,14 @@ S1c. Live hours (client only: PlayScreen, the map, the shift state; v13). Each h
     a real clock of HOUR_SECONDS = 90 (src/client/lib/liveHour.ts). The header clock ticks
     through the hour over a thin progress line; when it runs out the hour advances exactly
     as "Next hour" does, with no second tap (after hour 7 the shift ends). "Next hour" still
-    skips ahead. The posts the engine opens in an hour pop up one at a time inside 4-62% of
-    it: the window is cut into one stretch per post in puzzle order and each pops at a point
-    of its stretch hashed from its roll seed and id, so every player gets the same timing.
-    A late pop changes nothing in the rules: the post is open from its arrival hour for
+    skips ahead, but never past a post not yet shown: pressed before every post of the hour
+    has popped, it shows the rest at once and asks "2 new openings came in. Move on?"; a
+    second press moves on (it also stands for the "posts will close" check). The posts the
+    engine opens in an hour pop up one at a time early in it, all within 20 s (POP_BY_S):
+    the first about 1 s in, then one about every 3.5 s in puzzle order (less in a crowded
+    hour), each at a point of its own gap hashed from its roll seed and id, so every player
+    gets the same timing. At 9am both opening posts are up by about 5 s. The pop changes
+    nothing in the rules: the post is open from its arrival hour for
     `patience` hours (R1). Each open card shows an applicant count that climbs (t^1.7 from a
     handful at its pop to a final crowd of 380-4,980, 3 times that for Big Tech, hashed per
     post) and a post closed with nobody sent gets a crowd line with that final count (8
