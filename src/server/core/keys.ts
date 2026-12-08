@@ -7,6 +7,10 @@ import { teamKey } from '../../shared/engine';
  * Per-day game data carries a schema version {V}, so data written under
  * other rules is never read back or mixed into the counts:
  *
+ *   v12c ghosting (a wide miss gets no email and keeps the trait hidden),
+ *        with chemistry (CHEMISTRY_ENABLED true)
+ *   v12  ghosting, without chemistry (CHEMISTRY_ENABLED false)
+ *   v11c/v11 had no ghosting: every rejection revealed the trait. Older:
  *   v11c "Recruiting Heaven", every character one consistent person, with
  *        chemistry (CHEMISTRY_ENABLED true)
  *   v11  "Recruiting Heaven", every character one consistent person,
@@ -89,7 +93,7 @@ import { teamKey } from '../../shared/engine';
  */
 
 /** Version of the per-day game data: follows CHEMISTRY_ENABLED (see above). */
-const V = CHEMISTRY_ENABLED ? 'v11c' : 'v11';
+const V = CHEMISTRY_ENABLED ? 'v12c' : 'v12';
 /** Version of the day's post keys: the theme, never the chemistry flag. */
 const POST_V = 'v5';
 
