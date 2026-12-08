@@ -23,7 +23,7 @@ A screen recording of about 55 seconds. It must stay under 1 minute in total.
 | Time      | On screen                                                        | Caption / voice line                                              |
 | --------- | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
 | 0:00-0:04 | The post in the feed: the office tower, the skyline and the shift number. Tap "Start shift". | "Recruiting Heaven. One shift a day, the same for everyone." |
-| 0:04-0:10 | The job board at 9am. Tap a post. Hold on its tags and its needs in Code, Logic and People. | "You are a recruiter. Each post shows its tags and what it needs." |
+| 0:04-0:10 | The job board at 9am. Tap a post. Hold on its tags and its needs in Code, Logic and Nepo. | "You are a recruiter. Each post shows its tags and what it needs." |
 | 0:10-0:16 | In the same post, scroll to the lobby list. Hold on one character, such as the Larper or the Vibecoder, and their CV line. | "Your applicants are job-hunt characters. Each has a hidden trait. The CV line is the clue." |
 | 0:16-0:20 | Tap that person, then "Send". Open a second post and send the person who will be rejected. | "Send people to interviews." |
 | 0:20-0:26 | Press "Next hour". Report card: HIRED stamp, the fee, and "Walk-in: ... takes a seat." | "Hired. You earn the fee and a walk-in takes the seat." |

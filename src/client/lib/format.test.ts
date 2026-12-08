@@ -27,12 +27,12 @@ const solo: PostShape = { slots: 1, team: false, pay: 40, duration: 1 };
 const pair: PostShape = { slots: 2, team: false, pay: 30, duration: 2 };
 const team: PostShape = { slots: 3, team: true, pay: 100, duration: 3 };
 
-void test('skills keep their code keys and show as Code, Logic, People', () => {
+void test('skills keep their code keys and show as Code, Logic, Nepo', () => {
   assert.deepEqual(SKILLS, ['muscle', 'brains', 'charm']);
-  assert.deepEqual(SKILLS.map(skillInitial), ['C', 'L', 'P']);
+  assert.deepEqual(SKILLS.map(skillInitial), ['C', 'L', 'N']);
 });
 
-void test('needs list in Code, Logic, People order', () => {
+void test('needs list in Code, Logic, Nepo order', () => {
   assert.deepEqual(needList({ charm: 3, brains: 7 }), [
     { skill: 'brains', need: 7 },
     { skill: 'charm', need: 3 },
@@ -45,7 +45,7 @@ void test('a need shows as a clue in three levels, never as its number', () => {
   // The team post asks three people for 9 to 13 between them.
   assert.deepEqual([9, 10, 11, 12, 13].map((n) => needLevel(n, true)), ['some', 'solid', 'solid', 'heavy', 'heavy']);
   assert.equal(needClue('muscle', 4, false), 'Code: solid');
-  assert.equal(needClue('charm', 12, true), 'People: heavy');
+  assert.equal(needClue('charm', 12, true), 'Nepo: heavy');
   for (let n = 0; n <= 15; n++) {
     assert.doesNotMatch(needClue('brains', n, false) + needClue('brains', n, true), /\d/);
   }

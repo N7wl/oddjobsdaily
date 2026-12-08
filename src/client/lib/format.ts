@@ -6,7 +6,7 @@ import type { ChemistryHit, JobDef, Rating, Skill, Tag, WorkerStatus } from '../
 
 export const SKILLS: Skill[] = ['muscle', 'brains', 'charm'];
 
-/** One letter per skill for the tight lobby badge: C, L, P. */
+/** One letter per skill for the tight lobby badge: C, L, N. */
 export const skillInitial = (skill: Skill): string => SKILL_LABELS[skill].charAt(0);
 
 /** The stamp on a report card and on the result sheet. */
@@ -87,7 +87,7 @@ export const needLevel = (need: number, team: boolean): NeedLevel => {
 export const needClue = (skill: Skill, need: number, team: boolean): string =>
   `${SKILL_LABELS[skill]}: ${needLevel(need, team)}`;
 
-/** The post's needed skills, in Code, Logic, People order. */
+/** The post's needed skills, in Code, Logic, Nepo order. */
 export const needList = (needs: Partial<Record<Skill, number>>): Need[] =>
   SKILLS.flatMap((skill) => {
     const need = needs[skill];

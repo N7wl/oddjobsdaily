@@ -14,7 +14,7 @@ export const CHEMISTRY_ENABLED = true;
 export const SKILL_LABELS: Record<Skill, string> = {
   muscle: 'Code',
   brains: 'Logic',
-  charm: 'People',
+  charm: 'Nepo',
 };
 
 export const ROLE_LABELS: Record<Role, string> = {

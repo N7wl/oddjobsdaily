@@ -42,7 +42,7 @@ Most scenes also have a 1024x768 version in the same folder.
   and Vibecoder), and 2 new applicants. Another 10 walk-ins wait in a queue. Walk-ins are
   other job-hunt characters of the same kind.
 - Each day has 12 to 14 job posts. A post shows its title, client, role, tags, pay, interview
-  length, how long it stays open, and a clue for each skill it needs (Code, Logic, People):
+  length, how long it stays open, and a clue for each skill it needs (Code, Logic, Nepo):
   "some", "solid" or "heavy". The exact number is never shown before the interview.
 - Each applicant shows a character name, their stage in life (for example "Fresh CS grad"),
   a short description, a CV line and a score from 1 to 5 in each skill. A character has the
@@ -174,7 +174,7 @@ server uses the same code to generate the shift and score submissions.
 
 The code keeps some names from the first version of the game: a `worker` is an applicant, a
 `job` is a job post and a `quirk` is a hidden trait. The skill keys in code also differ from
-the labels on screen. `src/shared/config.ts` maps them to Code, Logic and People.
+the labels on screen. `src/shared/config.ts` maps them to Code, Logic and Nepo.
 
 ## Project layout
 

@@ -5,7 +5,7 @@
 // Code keeps the old names (worker = applicant, job = job post, quirk =
 // hidden trait) so the engine and server change as little as possible.
 
-/** Shown on screen as Code (muscle), Logic (brains), People (charm). See SKILL_LABELS. */
+/** Shown on screen as Code (muscle), Logic (brains), Nepo (charm). See SKILL_LABELS. */
 export type Skill = 'muscle' | 'brains' | 'charm';
 
 /**
