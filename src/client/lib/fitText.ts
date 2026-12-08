@@ -11,7 +11,8 @@ export const MIN_FIT = 0.72;
 /**
  * Every one-line text in a box whose size does not follow its text: post
  * slip pay, facts and time left, stamps and rating chips, tag chips, lobby
- * badge names, skills and state lines, pick ribbons, the header clock, hour,
+ * badge names, skills and state lines, pick ribbons, the names and bands on
+ * applicant cards, the header clock, hour,
  * game name, shift number, EARNED and pace label, report card money, need
  * labels and counts, the Send button, and the sign on the splash.
  */
@@ -27,6 +28,10 @@ export const FIT_SELECTOR = [
   '.badge-name',
   '.badge-skills',
   '.badge-line',
+  '.tcard-name',
+  '.tcard-band',
+  '.cvcard-name',
+  '.cvcard-stats small',
   '.clock-card',
   '.clock-hour',
   '.game-name',

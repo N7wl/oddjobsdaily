@@ -1,0 +1,663 @@
+/* Applicants as trading cards. One design everywhere: a small card (the
+   lobby strip on the map, the hand on a post's desk) and a large one (lifted
+   onto the desk, and on the applicant's own sheet): a paper CV made into a
+   collectible card. The desk is the pale blue-grey of the office glass, so
+   the warm paper of the cards is what stands out; navy frames, cobalt
+   numbers and the lanyard-yellow trim come from the theme tokens. */
+@layer components {
+  .tcard,
+  .cvcard,
+  .desk {
+    --paper: #fffdf6;
+    --paper-edge: #e7e1d2;
+    --open-green: #2c9c5a;
+  }
+
+  /* ---------- the small card ---------- */
+
+  .tcard {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 88px;
+    padding: 3px 3px 3px;
+    border: 1.5px solid var(--color-tower);
+    border-radius: 7px;
+    background: var(--paper);
+    color: var(--color-ink);
+    font: inherit;
+    box-shadow: 0 2px 0 rgb(16 24 40 / 0.3);
+  }
+
+  .tcard:active {
+    translate: 0 1px;
+    box-shadow: 0 1px 0 rgb(16 24 40 / 0.3);
+  }
+
+  .lobby .tcard:focus-visible {
+    outline-color: var(--color-card);
+    outline-offset: 1px;
+  }
+
+  /* Code and Logic in the top corners, the regular's star between them */
+  .tcard-corner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0 2px;
+  }
+
+  .tcard-corner,
+  .tcard-nepo {
+    color: var(--color-steel);
+    font-family: var(--font-label);
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .tcard-corner b,
+  .tcard-nepo b {
+    margin-left: 1px;
+    color: var(--color-cobalt-deep);
+    font-family: var(--font-display);
+    font-size: 13px;
+  }
+
+  /* the face: the portrait cropped to a wide photo */
+  .tcard-photo {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    width: 100%;
+    margin-top: 3px;
+    aspect-ratio: 3 / 2;
+    border-radius: 5px;
+    background: var(--color-card-dim);
+  }
+
+  .tcard-photo .portrait {
+    width: 100%;
+    height: auto;
+    margin-top: -4%;
+  }
+
+  .tcard-photo[data-open='true'],
+  .cvcard-photo[data-open='true'] {
+    box-shadow:
+      0 0 0 1px var(--paper),
+      0 0 0 3px var(--open-green);
+  }
+
+  /* what a glance needs, across the bottom of the photo */
+  .tcard-band,
+  .cvcard-band {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    overflow: hidden;
+    padding: 0 2px;
+    background: var(--color-tower);
+    color: #fff;
+    font-family: var(--font-label);
+    font-size: 10px;
+    line-height: 13px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-align: center;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .tcard-band[data-kind='burntOut'],
+  .cvcard-band[data-kind='burntOut'] {
+    background: var(--color-ink);
+  }
+
+  .tcard-band[data-kind='firedUp'],
+  .cvcard-band[data-kind='firedUp'] {
+    background: var(--color-lanyard);
+    color: var(--color-ink);
+  }
+
+  .tcard-band[data-kind='known'] {
+    background: var(--color-cobalt);
+  }
+
+  .tcard-name {
+    overflow: hidden;
+    width: 100%;
+    margin-top: 3px;
+    font-family: var(--font-label);
+    font-size: 13px;
+    line-height: 15px;
+    font-weight: 700;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* at an interview: still in the seat, greyed out */
+  .tcard[data-away='true'] {
+    border-color: var(--color-steel);
+    background: #cdd5e0;
+    color: var(--color-steel);
+    box-shadow: none;
+  }
+
+  .tcard[data-away='true'] .portrait,
+  .cvcard[data-away='true'] .portrait {
+    filter: grayscale(1);
+    opacity: 0.6;
+  }
+
+  .tcard[data-away='true'] .tcard-corner b,
+  .tcard[data-away='true'] .tcard-nepo b {
+    color: var(--color-steel);
+  }
+
+  /* lifted out of the hand: its place stays, as an outline */
+  .tcard[data-picked='true'] {
+    border-style: dashed;
+    border-color: var(--color-cobalt);
+    background: rgb(255 255 255 / 0.5);
+    box-shadow: none;
+  }
+
+  .tcard[data-picked='true'] > :not(.tcard-tick) {
+    opacity: 0.42;
+  }
+
+  .tcard-tick {
+    position: absolute;
+    top: -7px;
+    right: -6px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 1.5px solid var(--color-card);
+    border-radius: 50%;
+    background: var(--color-cobalt);
+    color: #fff;
+  }
+
+  /* ---------- the large card: a paper CV, made collectible ---------- */
+
+  .cvcard {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 2px solid var(--color-tower);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--color-ink);
+    box-shadow: 0 6px 14px rgb(16 24 40 / 0.3);
+  }
+
+  .cvcard[data-size='large'] {
+    width: min(100%, 324px);
+  }
+
+  .cvcard[data-size='mini'] {
+    flex: 1 1 0;
+    max-width: 172px;
+    border-radius: 10px;
+  }
+
+  .cvcard-clip {
+    position: absolute;
+    z-index: 2;
+    top: -12px;
+    right: 14px;
+    color: #9aa7b9;
+    filter: drop-shadow(0 1px 0 rgb(16 24 40 / 0.35));
+  }
+
+  .cvcard[data-size='mini'] .cvcard-clip {
+    right: 8px;
+    scale: 0.8;
+    transform-origin: top right;
+  }
+
+  /* the name plate: tower navy with the lanyard trim under it */
+  .cvcard-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+    padding: 7px 34px 6px 12px;
+    border-bottom: 3px solid var(--color-lanyard);
+    border-radius: 9px 9px 0 0;
+    background: var(--color-tower);
+    color: #fff;
+  }
+
+  .cvcard-name {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow: hidden;
+    min-width: 0;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 19px;
+    line-height: 23px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .cvcard-regular {
+    color: var(--color-lanyard);
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 15px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .cvcard-stage {
+    flex: 1 0 100%;
+    margin: 0;
+    color: #c9d4e6;
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 15px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .cvcard-body {
+    display: flex;
+    gap: 10px;
+    padding: 10px 10px 0;
+  }
+
+  /* the photo, clipped on */
+  .cvcard-photo {
+    position: relative;
+    display: block;
+    flex: none;
+    overflow: hidden;
+    align-self: flex-start;
+    border: 1.5px solid var(--color-tower);
+    border-radius: 8px;
+    line-height: 0;
+  }
+
+  .cvcard-band {
+    font-size: 11px;
+    line-height: 15px;
+  }
+
+  .cvcard-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .cvcard-role {
+    margin: 0 0 6px;
+    padding-bottom: 5px;
+    border-bottom: 1.5px solid var(--color-ink);
+    font-size: 13px;
+    line-height: 17px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .cvcard-h {
+    margin: 0;
+    color: var(--color-cobalt);
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 15px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .cvcard-cv {
+    position: relative;
+    margin: 2px 0 0;
+    padding-left: 11px;
+    font-size: 13px;
+    line-height: 17px;
+    overflow-wrap: anywhere;
+  }
+
+  .cvcard-cv::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 1px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+
+  /* Code, Logic, Nepo: three bold boxes */
+  .cvcard-stats {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr);
+    gap: 6px;
+    margin: 10px 10px 10px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cvcard-stats li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    padding: 3px 2px 4px;
+    border: 1.5px solid var(--color-tower);
+    border-radius: 8px;
+    background: var(--color-card);
+    text-align: center;
+  }
+
+  .cvcard-stats b {
+    color: var(--color-cobalt);
+    font-family: var(--font-display);
+    font-size: 23px;
+    line-height: 25px;
+    font-weight: 700;
+  }
+
+  .cvcard-stats span {
+    color: var(--color-steel);
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* Nepo, as the job site would put it */
+  .cvcard-stats small {
+    overflow: hidden;
+    max-width: 100%;
+    margin-top: 1px;
+    color: var(--color-cobalt-deep);
+    font-family: var(--font-label);
+    font-size: 11px;
+    line-height: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .cvcard-trait {
+    margin: 0 10px 10px;
+    padding: 4px 8px;
+    border: 1.5px dashed var(--color-steel);
+    border-radius: 6px;
+    background: var(--color-card);
+    font-size: 13px;
+    line-height: 17px;
+  }
+
+  .cvcard-trait[data-known='true'] {
+    border: 1.5px solid var(--color-tower);
+    background: var(--color-cobalt-wash);
+    font-weight: 600;
+  }
+
+  .cvcard-trait-h {
+    margin-right: 6px;
+    color: var(--color-steel);
+    font-family: var(--font-label);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .cvcard-trait[data-known='true'] .cvcard-trait-h {
+    color: var(--color-cobalt-deep);
+  }
+
+  /* on a desk the whole card is the button that puts it back; the cross in
+     its corner says so */
+  .cvcard-back {
+    position: absolute;
+    z-index: 3;
+    inset: -2px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+  }
+
+  .cvcard-back span {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 1.5px solid var(--color-tower);
+    border-radius: 50%;
+    background: var(--color-card);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 18px;
+    line-height: 1;
+    font-weight: 600;
+  }
+
+  /* two or three side by side: everything a size down, photo on top */
+  .cvcard[data-size='mini'] .cvcard-head {
+    padding: 5px 13px 4px 13px;
+    border-bottom-width: 2px;
+    border-radius: 7px 7px 0 0;
+  }
+
+  .cvcard[data-size='mini'] .cvcard-name {
+    gap: 3px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .cvcard[data-size='mini'] .cvcard-stage {
+    min-height: 24px;
+    font-size: 10px;
+    line-height: 12px;
+    letter-spacing: 0.03em;
+  }
+
+  .cvcard[data-size='mini'] .cvcard-body {
+    flex: 1;
+    flex-direction: column;
+    gap: 5px;
+    padding: 7px 6px 0;
+  }
+
+  .cvcard[data-size='mini'] .cvcard-photo {
+    align-self: center;
+    border-radius: 6px;
+  }
+
+  .cvcard[data-size='mini'] .cvcard-h {
+    font-size: 10px;
+    line-height: 12px;
+  }
+
+  .cvcard[data-size='mini'] .cvcard-cv {
+    padding-left: 0;
+    font-size: 11.5px;
+    line-height: 14px;
+  }
+
+  .cvcard[data-size='mini'] .cvcard-cv::before {
+    content: none;
+  }
+
+  /* the mutual connections line runs under the three boxes */
+  .cvcard[data-size='mini'] .cvcard-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+    margin: 6px 5px 6px;
+    padding-bottom: 14px;
+  }
+
+  .cvcard[data-size='mini'] .cvcard-stats li {
+    padding: 2px 1px 3px;
+    border-radius: 6px;
+  }
+
+  .cvcard[data-size='mini'] .cvcard-stats b {
+    font-size: 17px;
+    line-height: 19px;
+  }
+
+  .cvcard[data-size='mini'] .cvcard-stats span {
+    font-size: 9.5px;
+    line-height: 11px;
+    letter-spacing: 0;
+  }
+
+  .cvcard[data-size='mini'] .cvcard-stats small {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    overflow: hidden;
+    margin: 0;
+    font-size: 10px;
+    line-height: 12px;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .cvcard[data-size='mini'] .cvcard-trait {
+    margin: 0 5px 6px;
+    padding: 2px 4px;
+    font-size: 11px;
+    line-height: 14px;
+  }
+
+  .cvcard[data-size='mini'] .cvcard-trait-h {
+    display: block;
+    font-size: 10px;
+  }
+
+  /* ---------- the desk under a job listing ---------- */
+
+  .desk {
+    margin: 12px -12px -12px;
+    padding-top: 6px;
+    border-top: 3px solid var(--color-lanyard);
+    background:
+      repeating-linear-gradient(90deg, rgb(20 33 61 / 0.045) 0 1px, transparent 1px 58px),
+      linear-gradient(180deg, #d6e0ee 0%, #c2cfe2 100%);
+    box-shadow: inset 0 7px 8px -7px rgb(16 24 40 / 0.35);
+  }
+
+  .desk-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 10px;
+    padding: 0 12px;
+    color: var(--color-tower);
+  }
+
+  .desk-hint {
+    color: var(--color-steel);
+    letter-spacing: 0.03em;
+    text-transform: none;
+  }
+
+  /* where lifted cards lie */
+  .desk-top {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 6px;
+    padding: 14px 10px 2px;
+  }
+
+  .desk-top[data-empty='true'] {
+    padding: 0;
+  }
+
+  .desk-slot {
+    display: grid;
+    place-items: center;
+    min-height: 48px;
+    padding: 6px 8px;
+    border: 1.5px dashed rgb(20 33 61 / 0.45);
+    border-radius: 10px;
+    color: var(--color-tower);
+    font-family: var(--font-label);
+    font-size: 13px;
+    line-height: 16px;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .desk-slot[data-size='mini'] {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 172px;
+    min-height: 96px;
+  }
+
+  /* the hand: the lobby, fanned along the bottom edge */
+  .desk-hand {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+    padding: 12px 9px 22px;
+  }
+
+  .desk-fan {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 72px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes lift {
+    from {
+      opacity: 0;
+      translate: 0 34px;
+      scale: 0.82;
+      rotate: -3deg;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+      scale: 1;
+      rotate: 0deg;
+    }
+  }
+
+  .desk .anim-lift {
+    animation: lift 240ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  }
+
+  .tcard {
+    transition:
+      translate 120ms ease,
+      box-shadow 120ms ease,
+      background-color 120ms ease;
+  }
+}

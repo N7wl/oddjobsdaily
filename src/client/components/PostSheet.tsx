@@ -11,14 +11,13 @@ import {
   leftLabel,
   lengthLabel,
   money,
-  needList,
   payLabel,
   slotsLabel,
   traitEffect,
 } from '../lib/format';
 import { type BoardItem, CLOSING_HOUR, backAt, hoursLeft, sendHint } from '../lib/shiftState';
-import { ApplicantPick } from './ApplicantPick';
 import { BottomSheet } from './BottomSheet';
+import { CardDesk } from './CardDesk';
 import { CoachMark } from './CoachMarks';
 import { PostNeeds } from './NeedBars';
 import { RatingStamp } from './RatingStamp';
@@ -50,8 +49,8 @@ const people = (applicants: ShiftWorker[], ids: readonly string[]): ShiftWorker[
 
 /**
  * One job post in full: the blurb, role, tags, needs with numbers, openings,
- * interview length, pay and time left. An open post lists the lobby to pick
- * from and a Send button that says what is missing. A post with people on
+ * interview length, pay and time left. An open post has the desk (the lobby
+ * as a hand of cards to pick from) and a Send button that says what is missing. A post with people on
  * it shows who went and when they are back. A closed post shows its report.
  */
 export const PostSheet = ({
@@ -77,7 +76,6 @@ export const PostSheet = ({
     job,
     draft.map((w) => w.name)
   );
-  const needed = needList(job.needs).map((n) => n.skill);
 
   const big = isBigTech(job);
   const company = companyOf(job);
@@ -125,7 +123,7 @@ export const PostSheet = ({
       header={header}
       footer={footer}
       onClose={onClose}
-      maxShare={0.86}
+      maxShare={0.9}
     >
       <div className="relative px-3 pb-3">
         {job.team && (
@@ -165,25 +163,13 @@ export const PostSheet = ({
         {state === 'open' && (
           <>
             {coachStep === 1 && <CoachMark step={1} onDismiss={onCoachDismiss} placement="above-picks" />}
-            <p className="label m-0 mt-3 text-steel">
-              {job.team ? 'Pick three from the lobby' : job.slots === 1 ? 'Pick one from the lobby' : 'Pick one or two from the lobby'}
-            </p>
-            <div className="mt-[6px] flex flex-col gap-[6px]" role="group" aria-label="Lobby">
-              {lobby.map((w) => {
-                const s = states.get(w.id);
-                if (s === undefined) return null;
-                return (
-                  <ApplicantPick
-                    key={w.id}
-                    worker={w}
-                    state={s}
-                    picked={draftWorkerIds.includes(w.id)}
-                    needed={needed}
-                    onTap={() => onToggleWorker(w.id)}
-                  />
-                );
-              })}
-            </div>
+            <CardDesk
+              job={job}
+              lobby={lobby}
+              states={states}
+              draftWorkerIds={draftWorkerIds}
+              onToggleWorker={onToggleWorker}
+            />
           </>
         )}
 

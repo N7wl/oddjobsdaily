@@ -128,6 +128,9 @@ const pressNext = (delay: number) => {
   }, delay + 80);
 };
 
+/** A card in a post's hand that can be picked. */
+const PICK = '.desk-hand .tcard[data-away="false"]';
+
 const HOURS = [0, 1, 2, 3, 4, 5, 6, 7];
 
 /** The report cards that come up when "Next hour" is pressed at `hour`. */
@@ -293,13 +296,13 @@ const view = () => {
     case 'post':
       // An ordinary post, one person picked.
       click('.map-slip[data-state="open"][data-team="false"]', 150);
-      click('.pick[data-away="false"]', 450);
+      click(PICK, 450);
       return play(postHour());
     case 'postteam':
       // The team post, two of three picked: Send says what is missing.
       click('.map-slip[data-state="open"][data-team="true"]', 150);
-      click('.pick[data-away="false"][aria-pressed="false"]', 450);
-      click('.pick[data-away="false"][aria-pressed="false"]', 600);
+      click(`${PICK}[aria-pressed="false"]`, 450);
+      click(`${PICK}[aria-pressed="false"]`, 600);
       return play(teamHour());
     case 'bigtech':
       // The map with the golden tower on it.
@@ -309,21 +312,21 @@ const view = () => {
       click('.map-slip[data-state="open"][data-tier="big"]', 150);
       return play(bigHour());
     case 'applicant':
-      click('.badge', 150);
+      click('.lobby .tcard', 150);
       return play(0);
     case 'applicantrevealed':
-      click('.badge:has(.badge-known)', 150);
+      click('.lobby .tcard:has(.tcard-band[data-kind="known"])', 150);
       return play(revealedHour());
     case 'tips2':
       click('.map-slip[data-state="open"]', 150);
       return play(0);
     case 'tips3':
       click('.map-slip[data-state="open"]', 150);
-      click('.pick[data-away="false"]', 450);
+      click(PICK, 450);
       return play(0);
     case 'tips4':
       click('.map-slip[data-state="open"]', 150);
-      click('.pick[data-away="false"]', 450);
+      click(PICK, 450);
       click('.send-btn', 600);
       return play(0);
     case 'mid':

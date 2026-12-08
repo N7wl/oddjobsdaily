@@ -118,6 +118,18 @@ export const lengthLabel = (job: PostShape): string => `${job.duration} hr inter
 /** Hours left before the post closes: "last call" in the final hour. */
 export const leftLabel = (left: number): string => (left <= 1 ? 'last call' : `closes in ${left} hr`);
 
+const MUTUALS = ['2', '12', '48', '150', '500+'];
+
+/**
+ * The Nepo number as a job-site joke: 1 is "2 mutual connections", 5 is
+ * "500+ mutual connections". Numbers off the 1-5 scale (a burnt out or
+ * fired up regular) read as its nearest end.
+ */
+export const mutualConnections = (nepo: number): string => {
+  const step = Math.min(MUTUALS.length, Math.max(1, Math.round(nepo)));
+  return `${MUTUALS[step - 1] ?? '2'} mutual connections`;
+};
+
 /** "Lots of meetings -2": where a trait counts and by how much. */
 export const traitEffect = (tag: Tag, mod: number): string => `${TAG_LABELS[tag]} ${signed(mod)}`;
 

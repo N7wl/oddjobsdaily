@@ -32,7 +32,8 @@ import {
   unfilledExpiring,
 } from '../lib/shiftState';
 import { coachSeen, markCoachSeen, saveProgress } from '../lib/storage';
-import { ApplicantBadge, EmptySeat } from './ApplicantBadge';
+import { EmptySeat } from './ApplicantBadge';
+import { SmallCard } from './ApplicantCard';
 import { ApplicantSheet } from './ApplicantSheet';
 import { CityMap } from './CityMap';
 import { COACH_STEPS, CoachMark } from './CoachMarks';
@@ -307,10 +308,11 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
               const s = w ? states.get(w.id) : undefined;
               if (!w || !s) return <EmptySeat key={`seat-${i}`} />;
               return (
-                <ApplicantBadge
+                <SmallCard
                   key={w.id}
                   worker={w}
                   state={s}
+                  use="open"
                   arriving={!reduced && arrivals.some((a) => a.id === w.id)}
                   onTap={() => {
                     if (submitting) return;

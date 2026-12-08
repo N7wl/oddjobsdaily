@@ -11,6 +11,7 @@ import {
   hourLabel,
   leftLabel,
   lengthLabel,
+  mutualConnections,
   needClue,
   needLevel,
   needList,
@@ -98,4 +99,20 @@ void test('lines get their names and a chemistry line its bonus', () => {
     chemistryText({ ...hit, bonus: 20, line: 'Ana and Bo clicked.' }, () => undefined),
     'Ana and Bo clicked. (+$20)'
   );
+});
+
+void test('the Nepo number reads as mutual connections, 2 up to 500+', () => {
+  assert.deepEqual(
+    [1, 2, 3, 4, 5].map(mutualConnections),
+    [
+      '2 mutual connections',
+      '12 mutual connections',
+      '48 mutual connections',
+      '150 mutual connections',
+      '500+ mutual connections',
+    ]
+  );
+  // burnt out below 1 or fired up above 5: the nearest end of the scale
+  assert.equal(mutualConnections(0), '2 mutual connections');
+  assert.equal(mutualConnections(6), '500+ mutual connections');
 });
