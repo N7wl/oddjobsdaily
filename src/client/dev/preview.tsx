@@ -131,6 +131,9 @@ const pressNext = (delay: number) => {
 };
 
 /** A card in a post's hand that can be picked. */
+/** A free card in the phone's hand row. */
+const HAND_FREE = '.hand-row .hcard[data-away="false"]';
+
 const PICK = '.desk-hand .tcard[data-away="false"]';
 
 const HOURS = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -318,7 +321,19 @@ const view = () => {
       click('.map-slip[data-state="open"][data-team="true"]', 150);
       click(`${PICK}[aria-pressed="false"]`, 450);
       click(`${PICK}[aria-pressed="false"]`, 600);
+      // On a phone the picks go through the CV layer: open, Pick, back, twice.
+      click(HAND_FREE, 450);
+      click('.cv-primary', 550);
+      click('.cv-layer-back', 650);
+      click(`${HAND_FREE}[data-picked="false"]`, 750);
+      click('.cv-primary', 850);
+      click('.cv-layer-back', 950);
       return play(teamHour());
+    case 'postcv':
+      // Phones: an applicant's CV opened as its own layer over the desk.
+      click('.map-slip[data-state="open"][data-team="false"]', 150);
+      click(HAND_FREE, 450);
+      return play(postHour());
     case 'bigtech':
       // The map with the golden tower on it.
       return play(bigHour());

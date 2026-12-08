@@ -649,7 +649,7 @@ export const ResultScreen = ({
               </h2>
               <button
                 type="button"
-                className="btn-primary w-full"
+                className="btn-primary share-inline w-full"
                 disabled={share !== 'idle'}
                 onClick={() => void shareResult()}
               >
@@ -788,6 +788,23 @@ export const ResultScreen = ({
           )}
         </div>
       </main>
+      {/* Phones: Share stays in view at the foot of the screen, whatever the scroll. */}
+      {!local && (
+        <div className={`share-bar ${late}`} style={lateStyle}>
+          <button
+            type="button"
+            className="btn-primary w-full"
+            disabled={share !== 'idle'}
+            onClick={() => void shareResult()}
+          >
+            {share === 'pending'
+              ? 'Posting...'
+              : share === 'done'
+                ? 'Shared to comments'
+                : 'Share to comments'}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

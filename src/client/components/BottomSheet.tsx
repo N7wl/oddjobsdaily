@@ -14,6 +14,10 @@ type BottomSheetProps = {
   children: ReactNode;
   /** A row pinned under the scrolling body (the Send row). */
   footer?: ReactNode;
+  /** A layer over the body only (the CV layer): the header and footer stay in view. */
+  overlay?: ReactNode;
+  /** Take the whole height of the screen (phones, while picking). */
+  full?: boolean;
   /** Tallest the sheet may get, as a share of the screen. */
   maxShare?: number;
   onClose: () => void;
@@ -32,6 +36,8 @@ export const BottomSheet = ({
   header,
   children,
   footer,
+  overlay,
+  full = false,
   maxShare = 0.62,
   onClose,
 }: BottomSheetProps) => {
@@ -42,7 +48,9 @@ export const BottomSheet = ({
   // Focus moves into the sheet, and back to whatever opened it on close.
   useEffect(() => {
     const opener =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     closeRef.current?.focus({ preventScroll: true });
     return () => {
       if (opener?.isConnected) opener.focus({ preventScroll: true });
@@ -87,8 +95,10 @@ export const BottomSheet = ({
         aria-modal="true"
         aria-label={title}
         className="sheet anim-sheet flex flex-col"
+        data-full={full}
         style={{
-          maxHeight: `${Math.round(maxShare * 100)}%`,
+          maxHeight: full ? '100%' : `${Math.round(maxShare * 100)}%`,
+          height: full ? '100%' : undefined,
           translate: dy > 0 ? `0 ${dy}px` : undefined,
           transition: dy > 0 ? 'none' : undefined,
         }}
@@ -114,10 +124,15 @@ export const BottomSheet = ({
             </button>
           </div>
         </div>
-        <div className="sheet-body min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          {children}
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div className="sheet-body min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {children}
+          </div>
+          {overlay}
         </div>
-        {footer !== undefined && <div className="sheet-foot shrink-0">{footer}</div>}
+        {footer !== undefined && (
+          <div className="sheet-foot shrink-0">{footer}</div>
+        )}
       </section>
     </div>
   );

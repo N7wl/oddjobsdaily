@@ -235,6 +235,21 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     setSheet(null);
   };
 
+  // Phones: "Send Eddie" on a one-opening post's CV layer picks and sends in one go.
+  const sendOne = (workerId: string) => {
+    if (submitting || sheetItem === null) return;
+    const next = { jobId: sheetItem.job.id, workerIds: [workerId], hour };
+    if (!isFree(states, workerId) || !canAssign(puzzle, assignments, next)) {
+      showToast('They cannot be sent to this post right now.');
+      return;
+    }
+    if (!(draftWorkerIds.length === 1 && draftWorkerIds[0] === workerId)) dispatch({ type: 'toggleWorker', workerId });
+    stepCoach(1);
+    stepCoach(2);
+    dispatch({ type: 'send' });
+    setSheet(null);
+  };
+
   const callBack = (jobId: string) => {
     if (submitting) return;
     dispatch({ type: 'undoJob', jobId });
@@ -493,6 +508,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
             }}
             onToggleWorker={toggleWorker}
             onSend={send}
+            onSendOne={sendOne}
             onCallBack={() => callBack(sheetItem.job.id)}
             onClose={closeSheet}
           />

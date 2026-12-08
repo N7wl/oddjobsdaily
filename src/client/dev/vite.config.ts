@@ -5,7 +5,7 @@
 // Run from the repo root:
 //   npx vite --config src/client/dev/vite.config.ts
 // then open http://localhost:5199/dev/preview.html?scene=board
-// Scenes: board, start, post, postteam, bigtech, postbig (both with &live), applicant, applicantrevealed, mid,
+// Scenes: board, start, post, postcv (phones: the CV layer), postteam, bigtech, postbig (both with &live), applicant, applicantrevealed, mid,
 // sent, done, emptyseat, lasthour, archive, reports, reportrejected, reportghosted,
 // reportteam, reportmissed, result, resultpromo, resultopen, resultnostats, resultfew, resultlocal, resultarchive,
 // tips, tips2, tips3, tips4, splash, splashrank, splashplayed, loading, loaderror.
