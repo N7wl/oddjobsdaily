@@ -14,7 +14,6 @@ import {
   emailSender,
   emailSubject,
   emailWording,
-  stampSchedule,
 } from '../lib/email';
 import { chemistryText, traitEffect } from '../lib/format';
 import { NeedBars } from './NeedBars';
@@ -174,11 +173,6 @@ const ReportLayer = ({
     () => emailWording(puzzle.day, order, names ?? '', job.client),
     [puzzle.day, order, names, job.client]
   );
-  const fit = rolled?.fit ?? 0;
-  const schedule = useMemo(
-    () => stampSchedule(fit, `${at}:${card.key}`),
-    [fit, at, card.key]
-  );
   const money = (
     <p className={`report-money m-0 ${card.ghosted ? 'rate-ghosted' : `rate-${card.rating}`}`}>
       <span className="sr-only">Earned </span>
@@ -253,7 +247,6 @@ const ReportLayer = ({
             ) : (
               <EmailReveal
                 wording={wording}
-                schedule={schedule}
                 rating={card.rating}
                 settled={settled}
                 onSettled={onSettled}

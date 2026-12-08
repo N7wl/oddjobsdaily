@@ -3,8 +3,8 @@
 //
 // Nothing here decides anything. The engine rolled a whole number 0-99 and
 // hired when roll < fit; this module only chooses the email's wording and
-// how the stamp wobbles before it comes down on that result.
-import { hashString, mulberry32 } from '../../shared/rng.ts';
+// when the stamp comes down on that result.
+import { hashString } from '../../shared/rng.ts';
 
 // ---------------------------------------------------------------------------
 // Wording
@@ -78,90 +78,20 @@ export const emailSubject = (title: string, names: string | null): string =>
   names === null ? `Position closed: ${title}` : `Re: ${names} for ${title}`;
 
 // ---------------------------------------------------------------------------
-// The stamp
-// ---------------------------------------------------------------------------
-
-export type StampFace = 'hired' | 'rejected';
-
-/** The stamp showing one face for a while, tilted `tilt` degrees. */
-export type StampBeat = { face: StampFace; ms: number; tilt: number };
-
-export type StampSchedule = {
-  /** What the hovering stamp shows, in order, before it comes down. */
-  beats: StampBeat[];
-  /** How long the hover lasts: the beats added up. */
-  ms: number;
-  /** 0 (a sure thing either way) to 1 (a coin toss). */
-  tension: number;
-};
-
-/** The shortest a face shows: long enough to read it. */
-export const STAMP_MIN_BEAT_MS = 70;
-
-/** How close to a coin toss a fit is: 1 at 50%, 0 at 0% and at 100%. */
-export const stampTension = (fit: number): number => {
-  const f = Math.max(0, Math.min(100, fit));
-  return 1 - Math.abs(f - 50) / 50;
-};
-
-/**
- * How the stamp hovers over the email for a fit %. It flips between HIRED and
- * REJECTED and spends about `fit` % of the time on HIRED, so a 90% fit looks
- * safe and a 40% fit does not: the closer to a coin toss, the more flips, the
- * longer the hover and the harder the tilt. At 100% it never shows REJECTED
- * and at 0% never HIRED. `key` (post and applicants) only varies the rhythm.
- *
- * The hover is only the wait: what the stamp says when it comes down is the
- * engine's result and nothing in here.
- */
-export const stampSchedule = (fit: number, key: string): StampSchedule => {
-  const f = Math.max(0, Math.min(100, Math.round(fit)));
-  const tension = stampTension(f);
-  const rng = mulberry32(hashString(`stamp:${key}:${f}`));
-  const jitter = () => 0.75 + rng() * 0.5;
-  const likely: StampFace = f >= 50 ? 'hired' : 'rejected';
-  const other: StampFace = likely === 'hired' ? 'rejected' : 'hired';
-  const certain = f === 0 || f === 100;
-  // An odd number of beats: the hover starts and ends on the likely side.
-  const count = certain ? 3 : 3 + 2 * Math.round(tension * 4);
-  const total = certain ? 600 : 1000 + 900 * tension;
-  const faces = Array.from({ length: count }, (_, i): StampFace => (certain || i % 2 === 0 ? likely : other));
-  const weights = faces.map(jitter);
-  const share = (face: StampFace): number => (face === 'hired' ? f / 100 : 1 - f / 100);
-  const weightOf = (face: StampFace): number =>
-    faces.reduce((sum, x, i) => (x === face ? sum + (weights[i] ?? 0) : sum), 0);
-  const sums: Record<StampFace, number> = { hired: weightOf('hired'), rejected: weightOf('rejected') };
-  // Degrees: a wide stamp tilted far would not fit its row.
-  const amp = certain ? 1.5 : 2 + 7 * tension;
-  const beats = faces.map((face, i): StampBeat => {
-    const part = sums[face] > 0 ? (weights[i] ?? 0) / sums[face] : 0;
-    const lean = certain ? (i % 2 === 0 ? -1 : 1) : face === 'hired' ? -1 : 1;
-    return {
-      face,
-      ms: Math.max(STAMP_MIN_BEAT_MS, Math.round(total * share(face) * part)),
-      tilt: Math.round(lean * amp * (0.7 + rng() * 0.3) * 10) / 10,
-    };
-  });
-  return { beats, ms: beats.reduce((sum, b) => sum + b.ms, 0), tension };
-};
-
-// ---------------------------------------------------------------------------
-// The timeline: typing, the pause, the hover
+// The timeline: typing, the pause, then the stamp
 // ---------------------------------------------------------------------------
 
 /** One character of the email, typed. */
 export const TYPE_MS = 13;
 /** The breath between the opener and the cliffhanger. */
 export const PARAGRAPH_MS = 220;
-/** The pause on the cliffhanger before the stamp shows up. */
+/** The pause on the cliffhanger before the stamp comes down. */
 export const CLIFF_MS = 420;
 
 export type EmailFrame = {
   /** Characters typed so far, of the opener, a space and the cliffhanger. */
   typed: number;
-  /** The hovering stamp, or null while the email is still being typed. */
-  stamp: StampBeat | null;
-  /** True once the hover is over: the stamp comes down. */
+  /** True once the typing and the pause are over: the stamp comes down, once, on the result. */
   done: boolean;
 };
 
@@ -169,26 +99,17 @@ export type EmailFrame = {
 export const bodyLength = (wording: EmailWording): number => wording.opener.length + 1 + wording.cliffhanger.length;
 
 /** How long the email takes from the first character to the stamp coming down. */
-export const emailMs = (wording: EmailWording, schedule: StampSchedule): number =>
-  bodyLength(wording) * TYPE_MS + PARAGRAPH_MS + CLIFF_MS + schedule.ms;
+export const emailMs = (wording: EmailWording): number => bodyLength(wording) * TYPE_MS + PARAGRAPH_MS + CLIFF_MS;
 
 /** What the card shows `elapsed` ms after it came up. */
-export const emailFrame = (wording: EmailWording, schedule: StampSchedule, elapsed: number): EmailFrame => {
+export const emailFrame = (wording: EmailWording, elapsed: number): EmailFrame => {
   const all = bodyLength(wording);
   const first = wording.opener.length + 1;
   const t = Math.max(0, elapsed);
   const openerEnd = first * TYPE_MS;
-  if (t < openerEnd) return { typed: Math.floor(t / TYPE_MS), stamp: null, done: false };
-  if (t < openerEnd + PARAGRAPH_MS) return { typed: first, stamp: null, done: false };
+  if (t < openerEnd) return { typed: Math.floor(t / TYPE_MS), done: false };
+  if (t < openerEnd + PARAGRAPH_MS) return { typed: first, done: false };
   const typingEnd = openerEnd + PARAGRAPH_MS + (all - first) * TYPE_MS;
-  if (t < typingEnd) {
-    return { typed: first + Math.floor((t - openerEnd - PARAGRAPH_MS) / TYPE_MS), stamp: null, done: false };
-  }
-  if (t < typingEnd + CLIFF_MS) return { typed: all, stamp: null, done: false };
-  let left = t - typingEnd - CLIFF_MS;
-  for (const beat of schedule.beats) {
-    if (left < beat.ms) return { typed: all, stamp: beat, done: false };
-    left -= beat.ms;
-  }
-  return { typed: all, stamp: null, done: true };
+  if (t < typingEnd) return { typed: first + Math.floor((t - openerEnd - PARAGRAPH_MS) / TYPE_MS), done: false };
+  return { typed: all, done: t >= typingEnd + CLIFF_MS };
 };

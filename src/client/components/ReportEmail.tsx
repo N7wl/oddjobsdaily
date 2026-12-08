@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GAME_NAME } from '../../shared/config';
 import type { Rating, ShiftWorker } from '../../shared/types';
-import { type EmailFrame, type EmailWording, type StampFace, type StampSchedule, emailFrame } from '../lib/email';
+import { type EmailFrame, type EmailWording, emailFrame } from '../lib/email';
 import { GHOSTED_LABEL, RATING_LABEL, hourLabel } from '../lib/format';
 import { nearWords, rollHires, rollLine, rollRule } from '../lib/roll';
 import { WorkerPortrait } from './WorkerPortrait';
@@ -53,10 +53,8 @@ export const EmailHead = ({ from, subject, at, count, who }: EmailHeadProps) => 
   </header>
 );
 
-const FACE_LABEL: Record<StampFace, string> = { hired: RATING_LABEL.ok, rejected: RATING_LABEL.rejected };
-
-/** The face of the stamp once it is down. */
-const faceOf = (rating: Rating): StampFace | 'missed' =>
+/** The face of the stamp: its colour. */
+const faceOf = (rating: Rating): 'hired' | 'rejected' | 'missed' =>
   rating === 'missed' ? 'missed' : rating === 'rejected' ? 'rejected' : 'hired';
 
 type MailStampProps = { rating: Rating; ghosted?: boolean };
@@ -70,8 +68,6 @@ export const MailStamp = ({ rating, ghosted = false }: MailStampProps) => (
 
 type EmailRevealProps = {
   wording: EmailWording;
-  /** How the stamp hovers before it comes down: from the fit %, never the roll. */
-  schedule: StampSchedule;
   /** The engine's result: what the stamp says once it is down. */
   rating: Rating;
   /** True once the stamp is down (at once with reduced motion). */
@@ -84,14 +80,14 @@ type EmailRevealProps = {
 
 /**
  * The body of the email and its stamp. The body types itself out and stops
- * on the cliffhanger; a rubber stamp then hovers over it, flipping between
- * HIRED and REJECTED as the schedule says (mostly on the likely side), and
- * comes down on the result the engine already decided. When `settled` is
- * true from the start (reduced motion, or a tap) the finished email shows at
- * once with the stamp down.
+ * on the cliffhanger; after a pause one rubber stamp comes down, once, on the
+ * result the engine already decided. Until then there is no stamp at all, so
+ * it never shows anything but the real result. When `settled` is true from
+ * the start (reduced motion, or a tap) the finished email shows at once with
+ * the stamp down.
  */
-export const EmailReveal = ({ wording, schedule, rating, settled, onSettled, money }: EmailRevealProps) => {
-  const [frame, setFrame] = useState<EmailFrame>(() => emailFrame(wording, schedule, 0));
+export const EmailReveal = ({ wording, rating, settled, onSettled, money }: EmailRevealProps) => {
+  const [frame, setFrame] = useState<EmailFrame>(() => emailFrame(wording, 0));
   const done = useRef(onSettled);
 
   useLayoutEffect(() => {
@@ -103,21 +99,17 @@ export const EmailReveal = ({ wording, schedule, rating, settled, onSettled, mon
     const start = performance.now();
     let id = 0;
     const step = (now: number) => {
-      const next = emailFrame(wording, schedule, now - start);
-      setFrame((prev) =>
-        prev.typed === next.typed && prev.stamp === next.stamp && prev.done === next.done ? prev : next
-      );
+      const next = emailFrame(wording, now - start);
+      setFrame((prev) => (prev.typed === next.typed && prev.done === next.done ? prev : next));
       if (next.done) done.current();
       else id = requestAnimationFrame(step);
     };
     id = requestAnimationFrame(step);
     return () => cancelAnimationFrame(id);
-  }, [settled, wording, schedule]);
+  }, [settled, wording]);
 
   const body = `${wording.opener} ${wording.cliffhanger}`;
   const typed = settled ? body.length : Math.min(frame.typed, body.length);
-  const hover = settled ? null : frame.stamp;
-  const beat = hover === null ? -1 : schedule.beats.indexOf(hover);
 
   return (
     <>
@@ -127,22 +119,8 @@ export const EmailReveal = ({ wording, schedule, rating, settled, onSettled, mon
         {typed < body.length && <span className="mail-caret" />}
         <span className="mail-untyped">{body.slice(typed)}</span>
       </p>
-      <div className="mail-verdict" data-tension={schedule.tension >= 0.6 ? 'high' : 'low'}>
-        <span className="mail-stamp-slot">
-          {settled && <MailStamp rating={rating} />}
-          {hover !== null && (
-            <span className="mail-stamp-float" aria-hidden="true">
-              <span
-                key={beat}
-                className="mail-stamp mail-stamp-hover"
-                data-face={hover.face}
-                style={{ rotate: `${hover.tilt}deg` }}
-              >
-                {FACE_LABEL[hover.face]}
-              </span>
-            </span>
-          )}
-        </span>
+      <div className="mail-verdict">
+        <span className="mail-stamp-slot">{settled && <MailStamp rating={rating} />}</span>
         {settled && money}
       </div>
     </>
