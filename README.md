@@ -157,7 +157,7 @@ Stars compare your score with the day's perfect score.
 | Score                  | Stars |
 | ---------------------- | ----- |
 | 90% of perfect or more | 3     |
-| 75% of perfect or more | 2     |
+| 70% of perfect or more | 2     |
 | 50% of perfect or more | 1     |
 | Below 50%              | 0     |
 

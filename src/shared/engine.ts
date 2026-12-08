@@ -60,8 +60,8 @@ export const MIN_POSTS_PER_SHIFT = 12;
 export const MAX_POSTS_PER_SHIFT = 14;
 /** R4: the team post takes exactly this many applicants. */
 export const TEAM_SIZE = 3;
-/** Arrivals per hour are capped; hour 0 always gets 2 or 3 posts. */
-export const MAX_ARRIVALS_PER_HOUR = 3;
+/** Arrivals per hour are capped; hour 0 always gets exactly FIRST_HOUR_POSTS. */
+export const MAX_ARRIVALS_PER_HOUR = 2;
 export const MAX_GENERATION_TRIES = 16;
 /** R2: a character's skills are 1-5 and sum to this. */
 export const GENERATED_SKILL_SUM = 9;
@@ -228,9 +228,10 @@ export const earnedFor = (pay: number, rating: Rating): number => (isHired(ratin
  * it: the shares are set so that a sensible player who cannot see the luck
  * (sensible.ts) averages about 2 stars over 60 days (2.02 with chemistry on
  * and 2.12 off before Big Tech posts; 1.77 and 1.93 with them, as the perfect
- * plan nearly always lands that fee; see the balance report).
+ * plan nearly always lands that fee; at 2 posts an hour with 2 at 9am, the
+ * 2-star share went from 75 to 70: 1.85 and 1.93; see the balance report).
  */
-export const STAR_SHARES = [90, 75, 50] as const;
+export const STAR_SHARES = [90, 70, 50] as const;
 
 /** S1 stars for a score against the perfect score (see STAR_SHARES). 0 when perfect is 0. */
 export const starsFor = (score: number, perfectScore: number): 0 | 1 | 2 | 3 => {
@@ -1898,17 +1899,43 @@ const buildGenerated = (
 
 // Posts per shift 12, 13, 14.
 const POST_COUNT_WEIGHTS = [1, 1, 1] as const;
-// Patience 1 or 2.
-const PATIENCE_WEIGHTS = [1, 3] as const;
-// Posts at hour 0: 2 or 3.
-const FIRST_HOUR_WEIGHTS = [1, 1] as const;
+// Patience 1 or 2 hours, mostly 2: a live post can pop late in its first hour.
+const PATIENCE_WEIGHTS = [1, 4] as const;
+/** Posts that open at 9am: always this many. */
+export const FIRST_HOUR_POSTS = 2;
+// New posts in each later hour, while any are left: 1 or 2, never 3.
+const LATER_HOUR_WEIGHTS = [1, 1] as const;
+/** The last hour a post can open (hour 6 = 3pm; none at 4pm). */
+export const LAST_ARRIVAL_HOUR = HOURS_PER_SHIFT - 2;
+
+/**
+ * How many posts open at each hour 0..LAST_ARRIVAL_HOUR: FIRST_HOUR_POSTS at
+ * hour 0, then 1 or 2 an hour until `total` runs out (never more than
+ * MAX_ARRIVALS_PER_HOUR). An hour takes 2 whenever 1 would leave more posts
+ * than the hours after it can hold, so every post opens by
+ * LAST_ARRIVAL_HOUR. Hours after the posts run out get none.
+ */
+export const arrivalCounts = (rng: Rng, total: number): number[] => {
+  const first = Math.min(total, FIRST_HOUR_POSTS);
+  const counts: number[] = [first];
+  let left = total - first;
+  for (let hour = 1; hour <= LAST_ARRIVAL_HOUR; hour++) {
+    const room = (LAST_ARRIVAL_HOUR - hour) * MAX_ARRIVALS_PER_HOUR;
+    const drawn = 1 + weightedIndex(rng, LATER_HOUR_WEIGHTS);
+    const count = Math.min(left, left - 1 > room ? MAX_ARRIVALS_PER_HOUR : drawn);
+    counts.push(count);
+    left -= count;
+  }
+  if (left > 0) throw new Error(`${total} posts do not fit in the shift`);
+  return counts;
+};
 
 /**
  * 12-14 distinct posts from the day's hand, exactly 1 of them the team post
  * and exactly 1 the Big Tech post (it takes the place of a normal post; a
  * hand without one keeps that normal post).
- * Arrivals: 2-3 at hour 0, the rest spread over hours 1-6 with at most 3 per
- * hour. Patience 1-2. Sorted by arrival (stable).
+ * Arrivals: exactly 2 at hour 0, then 1 or 2 an hour (arrivalCounts) until
+ * they run out, none after hour 6. Patience 1-2. Sorted by arrival (stable).
  */
 const pickPosts = (rng: Rng, hand: DealtHand): ShiftJob[] => {
   const bigPosts = hand.bigPosts.slice(0, 1);
@@ -1921,14 +1948,9 @@ const pickPosts = (rng: Rng, hand: DealtHand): ShiftJob[] => {
     ...hand.teamPosts.slice(0, 1),
     ...bigPosts,
   ]);
-  const firstHour = 2 + weightedIndex(rng, FIRST_HOUR_WEIGHTS);
-  const slots: number[] = [];
-  for (let hour = 1; hour <= HOURS_PER_SHIFT - 2; hour++) {
-    for (let k = 0; k < MAX_ARRIVALS_PER_HOUR; k++) slots.push(hour);
-  }
-  const laterHours = shuffled(rng, slots);
+  const hours = arrivalCounts(rng, chosen.length).flatMap((count, hour) => Array<number>(count).fill(hour));
   const jobs = chosen.map((job, index): ShiftJob => {
-    const arrives = index < firstHour ? 0 : (laterHours[index - firstHour] ?? 1);
+    const arrives = hours[index] ?? LAST_ARRIVAL_HOUR;
     const patience = 1 + weightedIndex(rng, PATIENCE_WEIGHTS);
     return { ...job, arrives, patience };
   });

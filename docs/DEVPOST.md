@@ -52,7 +52,7 @@ better. Normal posts take 1 or 2 people and judge each one alone. One team post 
 takes exactly 3 people and judges their combined skills.
 
 Your score is the fees you earned against the exact perfect score for the day, which is the
-best possible shift with that day's luck. Stars are awarded at 90%, 75% and 50% of perfect.
+best possible shift with that day's luck. Stars are awarded at 90%, 70% and 50% of perfect.
 A player who always sends the best visible fit averages about 2 stars.
 
 - Certain pairs of traits have chemistry when they are sent to the same post, which adds a bonus or a penalty and a line on the result screen. TODO: KEEP THIS BULLET ONLY IF CHEMISTRY IS IN THE SUBMITTED BUILD.

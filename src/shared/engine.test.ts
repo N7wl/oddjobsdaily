@@ -8,7 +8,10 @@ import {
   GENERATED_SKILL_SUM,
   SKILL_BUILDS,
   LAUNCH_DAY,
+  FIRST_HOUR_POSTS,
+  LAST_ARRIVAL_HOUR,
   allApplicants,
+  arrivalCounts,
   applicantStates,
   buildShareText,
   canAssign,
@@ -37,6 +40,7 @@ import {
 import type { ContentPack } from './engine.ts';
 import { NO_MODS, applicant, dayAt, must, post, puzzleOf, randomPlay, randomSmallPuzzle, rolled } from './fixtures.test.ts';
 import type { ApplicantState, Assignment, Puzzle } from './types.ts';
+import { mulberry32 } from './rng.ts';
 
 const stateOf = (states: ApplicantState[], id: string): ApplicantState => must(states.find((s) => s.workerId === id));
 
@@ -182,11 +186,11 @@ void test('the same send gives the same result on every scoring of the day', () 
   }
 });
 
-void test('stars at 90% / 75% / 50% of perfect', () => {
+void test('stars at 90% / 70% / 50% of perfect', () => {
   assert.equal(starsFor(90, 100), 3);
   assert.equal(starsFor(89, 100), 2);
-  assert.equal(starsFor(75, 100), 2);
-  assert.equal(starsFor(74, 100), 1);
+  assert.equal(starsFor(70, 100), 2);
+  assert.equal(starsFor(69, 100), 1);
   assert.equal(starsFor(50, 100), 1);
   assert.equal(starsFor(49, 100), 0);
   assert.equal(starsFor(0, 0), 0);
@@ -558,10 +562,13 @@ void test('generation shape: 3 regulars + a01-a02 in the lobby, a03-a12 queued, 
     assert.equal(new Set(p.jobs.map((j) => j.id)).size, p.jobs.length);
     const byHour = new Map<number, number>();
     for (const j of p.jobs) byHour.set(j.arrives, (byHour.get(j.arrives) ?? 0) + 1);
-    const first = byHour.get(0) ?? 0;
-    assert.ok(first === 2 || first === 3, `${first} posts at 9am`);
-    for (const [hour, n] of byHour) {
-      assert.ok(hour >= 0 && hour <= 6 && n <= 3, `${n} posts at hour ${hour}`);
+    // Exactly 2 at 9am, then 1 or 2 each hour until the posts run out, never 3.
+    assert.equal(byHour.get(0), 2, '2 posts at 9am');
+    const last = Math.max(...byHour.keys());
+    assert.ok(last <= 6, `a post opens at hour ${last}`);
+    for (let hour = 1; hour <= last; hour++) {
+      const n = byHour.get(hour) ?? 0;
+      assert.ok(n === 1 || n === 2, `${n} posts at hour ${hour}`);
     }
     for (const j of p.jobs) assert.ok(j.patience === 1 || j.patience === 2);
     assert.deepEqual(p.jobs.map((j) => j.arrives), [...p.jobs].map((j) => j.arrives).sort((x, y) => x - y));
@@ -747,4 +754,27 @@ void test('buildShareText: a 2-slot post with one sent shows the rating then a m
   const p = puzzleOf([applicant('a', [5, 1, 1]), applicant('b', [4, 1, 1])], [], [post('two', { muscle: 5 }, { slots: 2 })]);
   const result = scoreShift(p, [send('two', ['b'], 0)]);
   assert.equal(must(buildShareText(p, result).split('\n')[1]), '9am 🟨⬛');
+});
+
+void test('arrivalCounts: 2 at 9am, then 1 or 2 an hour until the posts run out, all by 3pm', () => {
+  for (let seed = 1; seed <= 400; seed++) {
+    for (const total of [12, 13, 14]) {
+      const counts = arrivalCounts(mulberry32(seed), total);
+      assert.equal(counts.length, LAST_ARRIVAL_HOUR + 1);
+      assert.equal(counts[0], FIRST_HOUR_POSTS);
+      assert.equal(counts.reduce((a, b) => a + b, 0), total);
+      const last = counts.findLastIndex((n) => n > 0);
+      counts.forEach((n, hour) => {
+        if (hour === 0) return;
+        if (hour <= last) assert.ok(n === 1 || n === 2, `seed ${seed}: ${n} posts at hour ${hour}`);
+        else assert.equal(n, 0);
+      });
+    }
+  }
+  // 14 posts fill every hour with 2; fewer leave room for single hours.
+  assert.deepEqual(arrivalCounts(mulberry32(7), 14), [2, 2, 2, 2, 2, 2, 2]);
+  const seen = new Set<string>();
+  for (let seed = 1; seed <= 50; seed++) seen.add(arrivalCounts(mulberry32(seed), 12).join(''));
+  assert.ok(seen.size > 3, 'the hours vary by day');
+  assert.throws(() => arrivalCounts(mulberry32(1), 15));
 });
