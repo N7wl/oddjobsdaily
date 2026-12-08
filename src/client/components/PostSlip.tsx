@@ -48,7 +48,9 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
             {ratings.length === 0 ? (
               <RatingStamp rating="missed" variant="chip" />
             ) : (
-              ratings.map((o) => <RatingStamp key={o.workerId} rating={o.rating} variant="chip" />)
+              ratings.map((o) => (
+                <RatingStamp key={o.workerId} rating={o.rating} variant="chip" ghosted={o.ghosted} />
+              ))
             )}
           </span>
           <span className="post-title post-title-done">{job.title}</span>

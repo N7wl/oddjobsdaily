@@ -10,6 +10,9 @@ export const SKILLS: Skill[] = ['muscle', 'brains', 'charm'];
 export const skillInitial = (skill: Skill): string => SKILL_LABELS[skill].charAt(0);
 
 /** The stamp on a report card and on the result sheet. */
+/** A rejection that never got an email (Outcome.ghosted). */
+export const GHOSTED_LABEL = 'GHOSTED';
+
 export const RATING_LABEL: Record<Rating, string> = {
   great: 'HIRED',
   ok: 'HIRED',

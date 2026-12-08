@@ -1119,6 +1119,10 @@
   .rate-missed {
     --rate: var(--color-missed);
   }
+  /* a ghosting: no email came, so no red ink either */
+  .rate-ghosted {
+    --rate: var(--color-steel);
+  }
 
   .rate-chip {
     display: inline-block;
@@ -1574,6 +1578,31 @@
 
   .mail-stamp[data-face='rejected'] {
     color: var(--color-rejected);
+  }
+
+  .mail-stamp[data-face='ghosted'] {
+    color: var(--color-steel);
+  }
+
+  .report-card[data-tone='ghost'] {
+    --rate-edge: var(--color-steel);
+  }
+
+  /* a ghosting: the inbox the reply never reached */
+  .mail-empty {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 14px 16px;
+    border: 1.5px dashed var(--color-hairline);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .mail-empty .label {
+    color: var(--color-steel);
+    font-size: 11px;
+    line-height: 14px;
   }
 
   .mail-stamp-hover {

@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 're
 import { GAME_NAME } from '../../shared/config';
 import type { Rating, ShiftWorker } from '../../shared/types';
 import { type EmailFrame, type EmailWording, type StampFace, type StampSchedule, emailFrame } from '../lib/email';
-import { RATING_LABEL, hourLabel } from '../lib/format';
+import { GHOSTED_LABEL, RATING_LABEL, hourLabel } from '../lib/format';
 import { nearWords, rollHires, rollLine, rollRule } from '../lib/roll';
 import { WorkerPortrait } from './WorkerPortrait';
 
@@ -59,12 +59,12 @@ const FACE_LABEL: Record<StampFace, string> = { hired: RATING_LABEL.ok, rejected
 const faceOf = (rating: Rating): StampFace | 'missed' =>
   rating === 'missed' ? 'missed' : rating === 'rejected' ? 'rejected' : 'hired';
 
-type MailStampProps = { rating: Rating };
+type MailStampProps = { rating: Rating; ghosted?: boolean };
 
-/** The rubber stamp, down on the email: the engine's result. */
-export const MailStamp = ({ rating }: MailStampProps) => (
-  <span className="mail-stamp mail-stamp-down" data-face={faceOf(rating)}>
-    {RATING_LABEL[rating]}
+/** The rubber stamp, down on the email: the engine's result (GHOSTED when no email came). */
+export const MailStamp = ({ rating, ghosted = false }: MailStampProps) => (
+  <span className="mail-stamp mail-stamp-down" data-face={ghosted ? 'ghosted' : faceOf(rating)}>
+    {ghosted ? GHOSTED_LABEL : RATING_LABEL[rating]}
   </span>
 );
 

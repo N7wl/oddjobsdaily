@@ -155,7 +155,7 @@ const ReportLayer = ({
     }
   };
 
-  const tone = settled ? toneFor(card.rating) : undefined;
+  const tone = settled ? (card.ghosted ? 'ghost' : toneFor(card.rating)) : undefined;
   const rolled = cardRoll(card);
   const who = people(applicants, card.workerIds);
   const revealed = people(applicants, card.revealedIds);
@@ -180,7 +180,7 @@ const ReportLayer = ({
     [fit, at, card.key]
   );
   const money = (
-    <p className={`report-money m-0 rate-${card.rating}`}>
+    <p className={`report-money m-0 ${card.ghosted ? 'rate-ghosted' : `rate-${card.rating}`}`}>
       <span className="sr-only">Earned </span>
       {pay.earned}
       {pay.of !== null && <span className="report-of"> {pay.of}</span>}
@@ -227,7 +227,20 @@ const ReportLayer = ({
             who={who}
           />
           <div className="mail-main">
-            {card.kind === 'missed' || rolled === null ? (
+            {card.ghosted ? (
+              <>
+                <div className="mail-empty">
+                  <p className="label m-0">Inbox · no new messages</p>
+                  <p className="mail-body m-0">{card.line}</p>
+                </div>
+                <div className="mail-verdict">
+                  <span className="mail-stamp-slot">
+                    <MailStamp rating={card.rating} ghosted />
+                  </span>
+                  {money}
+                </div>
+              </>
+            ) : card.kind === 'missed' || rolled === null ? (
               <>
                 <p className="mail-body m-0">{EMAIL_NOBODY}</p>
                 <div className="mail-verdict">
@@ -247,7 +260,9 @@ const ReportLayer = ({
                 money={money}
               />
             )}
-            {settled && <p className="mail-rest m-0">{card.line}</p>}
+            {settled && !card.ghosted && (
+              <p className="mail-rest m-0">{card.line}</p>
+            )}
           </div>
           <div className="report-numbers">
             {had !== null && rolled !== null && names !== null ? (
@@ -313,6 +328,11 @@ const ReportLayer = ({
                 {chemistryText(hit, nameOf)}
               </p>
             ))}
+          {settled && card.ghosted && (
+            <p className="report-quiet m-0">
+              Nobody said why, so the trait stays hidden.
+            </p>
+          )}
           {settled && emptySlots > 0 && (
             <p className="report-quiet m-0">
               {emptySlots === 1

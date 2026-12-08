@@ -215,7 +215,9 @@ export type Assignment = { jobId: string; workerIds: string[]; hour: number };
  * One applicant's interview result. `line` is filled (hire line or trait
  * feedback). `fit` is the hiring chance in percent (0-100) and `roll` the
  * number rolled (0-99): hired when roll < fit. On the team post all three
- * outcomes carry the team's fit and roll.
+ * outcomes carry the team's fit and roll. `ghosted` marks a rejection that
+ * got no email (engine ghostedFor): `line` is then a "no reply" line, and
+ * the trait stays hidden.
  */
 export type Outcome = {
   workerId: string;
@@ -224,6 +226,7 @@ export type Outcome = {
   line: string;
   fit: number;
   roll: number;
+  ghosted: boolean;
 };
 
 /**
