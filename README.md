@@ -55,7 +55,7 @@ Most scenes also have a 1024x768 version in the same folder.
   other job-hunt characters of the same kind.
 - Each day has 12 to 14 job posts. A post reads like a real job listing: its title, client,
   role, tags, pay, interview length, how long it stays open, and two short parts. "The job"
-  is the joke. "What they want" is two or three lines of corporate speak. The game never
+  is the joke. "What they want" is two or three lines of corporate slop. The game never
   says which skills a post needs or how much of them: you read the post and decode it. The
   exact numbers show only after the interview.
 - Each applicant shows a character name, their stage in life (for example "Fresh CS grad"),
@@ -167,7 +167,7 @@ the badge to read the result. Landmark signs are small and hide while a card or 
 sits on them. A dashed route runs from the agency to every building someone is
 interviewing at.
 
-- Certain pairs of traits have chemistry when they are sent to the same post, which adds a bonus or a penalty to that post's fee and a line on the result screen (switch: `CHEMISTRY_ENABLED` in `src/shared/config.ts`). TODO: KEEP THIS BULLET ONLY IF CHEMISTRY IS IN THE SUBMITTED BUILD.
+- Certain pairs of traits have chemistry when they are sent to the same post, which adds a bonus or a penalty to that post's fee and a line on the result screen (switch: `CHEMISTRY_ENABLED` in `src/shared/config.ts`).
 
 ### Stars
 

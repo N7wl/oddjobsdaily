@@ -15,7 +15,7 @@ export const SKILL_KEY: { skill: Skill; means: string; example: string }[] = [
 
 export const TOUR_TEXT = {
   find: 'Welcome to the agency. A job just opened. Tap it.',
-  read: 'Posts never say what they need. Decode the corporate-speak.',
+  read: 'Posts never say what they need. Decode the corporate slop.',
   hand: 'Every applicant has three stats: C Code, L Logic, N Nepo. Tap one to read the CV.',
   send: 'Good enough? Send them. Nobody is a perfect fit.',
   clock: "They're at the interview. The clock is live now: 9 to 5, new posts every hour.",
