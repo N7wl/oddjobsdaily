@@ -186,7 +186,6 @@ the labels on screen. `src/shared/config.ts` maps them to Code, Logic and People
 | `src/shared`             | Types, config, the engine, the seeded random generator and unit tests. |
 | `src/shared/content`     | Characters, traits, CV lines, regulars, posts and team posts.      |
 | `docs/RECRUITER_SPEC.md` | The current rules. This is the source of truth.                    |
-| `SPEC.md`                | The rules of the earlier version (v3). Kept for history.           |
 | `DECISIONS.md`           | Choices made during the build, with reasons.                       |
 | `docs/`                  | Submission text, submission checklist, video script and screenshots. |
 
