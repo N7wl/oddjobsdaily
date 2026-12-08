@@ -575,10 +575,13 @@ void test('generated applicants: a character with their own skills, trait and CV
     const p = generatePuzzle(dayAt(d), NO_MODS);
     const people = allApplicants(p);
     assert.equal(new Set(people.map((w) => w.name)).size, 15, 'a name repeats');
-    // The 12 dealt share no trait among themselves (a walk-in may share a regular's).
+    // The 12 dealt share no trait among themselves, and at most one shares a regular's.
     const dealt = people.filter((w) => !w.regular);
     assert.equal(dealt.length, 12);
     assert.equal(new Set(dealt.map((w) => w.quirk.id)).size, 12, 'two generated applicants share a trait');
+    const regularTraits = new Set(people.filter((w) => w.regular).map((w) => w.quirk.id));
+    assert.ok(dealt.filter((w) => regularTraits.has(w.quirk.id)).length <= 1, "two walk-ins share a regular's trait");
+    assert.ok(new Set(people.map((w) => w.quirk.id)).size >= 14, 'fewer than 14 different traits in a day');
     for (const w of people.filter((x) => !x.regular)) {
       const s = w.skills;
       assert.equal(s.muscle + s.brains + s.charm, GENERATED_SKILL_SUM);
@@ -611,16 +614,15 @@ void test('a character is the same person every day, and the whole cast gets dea
   const cast = (['muscle', 'brains', 'charm'] as const).flatMap((k) => CONTENT.characters[k]);
   const traitOf = new Map<string, string>();
   const linesOf = new Map<string, Set<string>>();
-  let sharedWithRegular = 0;
+  const dealtDays = new Map<string, number>();
   const days = 120;
   for (let d = 0; d < days; d++) {
     const people = allApplicants(generatePuzzle(dayAt(d), NO_MODS));
-    const regularTraits = new Set(people.filter((w) => w.regular).map((w) => w.quirk.id));
     for (const w of people.filter((x) => !x.regular)) {
       assert.equal(traitOf.get(w.name) ?? w.quirk.id, w.quirk.id, `${w.name} changed trait`);
       traitOf.set(w.name, w.quirk.id);
       linesOf.set(w.name, (linesOf.get(w.name) ?? new Set<string>()).add(w.bio));
-      if (regularTraits.has(w.quirk.id)) sharedWithRegular++;
+      dealtDays.set(w.name, (dealtDays.get(w.name) ?? 0) + 1);
     }
   }
   // Nobody is left out, including the three who share a regular's trait.
@@ -628,8 +630,12 @@ void test('a character is the same person every day, and the whole cast gets dea
   // The CV line varies by day: most characters have shown at least two of their three.
   const varied = [...linesOf.values()].filter((lines) => lines.size >= 2).length;
   assert.ok(varied >= cast.length - 4, `only ${varied} characters showed more than one CV line`);
-  // A walk-in shares a regular's trait on some days, never on most of the lobby.
-  assert.ok(sharedWithRegular > 0 && sharedWithRegular <= days * 1.5, `${sharedWithRegular} walk-ins shared a regular's trait in ${days} days`);
+  // Nobody is a fixture or a rarity, the three who share a regular's trait
+  // included: 12 of 42 a day is 34 days of 120 each, give or take.
+  for (const c of cast) {
+    const n = dealtDays.get(c.name) ?? 0;
+    assert.ok(n >= 15 && n <= 60, `${c.name} was dealt on ${n} of ${days} days`);
+  }
 });
 
 void test('regulars: fixed trait, CV line rotates by day, modifiers only touch regulars', () => {

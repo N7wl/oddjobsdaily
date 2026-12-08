@@ -190,8 +190,9 @@ average score. One button posts a spoiler-free summary as a comment on the post.
 - The 12 new applicants of a day are characters from the cast. Each has their own three
   skills that add up to 9, their own trait, a short description and three CV lines of their
   own that hint at the trait (one shows a day). No character appears twice in a day, and the
-  12 are dealt so that no two of them share a trait where possible. With the 3 regulars the
-  cast is 45 people and every trait is held by 2 or 3 of them.
+  12 are dealt so that no two of them share a trait where possible, and at most one of them
+  shares a regular's trait. With the 3 regulars the cast is 45 people and every trait is held
+  by 2 or 3 of them.
 - Every company in the game is a fictional parody. None of them is a real company.
 - Exactly 1 post a day is a Big Tech post, from 10 posts at 5 parody tech giants (Gooble,
   Macrohard, Facebork, Netflicks, Amason). It has one opening, pays 2.5 to 3 times a normal
