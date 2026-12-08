@@ -210,70 +210,72 @@ export const PostSheet = ({
     >
       {roomy ? (
         <div className="post-roomy">
-          {job.team && (
-            <p className="team-note m-0">
-              <strong>Team post.</strong> Send exactly three, judged together.
-            </p>
-          )}
-          <div className="post-job-row" data-open={jobOpen}>
-            <p className="post-job">
-              <span className="post-part-inline">The job </span>
-              {job.blurb}
-            </p>
-            <button
-              type="button"
-              className="post-more"
-              aria-expanded={jobOpen}
-              onClick={() => setJobOpen((was) => !was)}
-            >
-              {jobOpen ? 'less' : 'more'}
-            </button>
-          </div>
-          {jobOpen && big && (
-            <div className="big-note">
-              {company !== null && (
-                <p className="m-0 italic">{company.personality}</p>
-              )}
-              <p className="m-0 mt-[3px]">
-                <strong>Big Tech pays {money(job.pay)}</strong>, but the bar is
-                far above a normal post.
+          <div className="post-strip">
+            {job.team && (
+              <p className="team-note m-0">
+                <strong>Team post.</strong> Send exactly three, judged together.
               </p>
+            )}
+            <div className="post-job-row" data-open={jobOpen}>
+              <p className="post-job">
+                <span className="post-part-inline">The job </span>
+                {job.blurb}
+              </p>
+              <button
+                type="button"
+                className="post-more"
+                aria-expanded={jobOpen}
+                onClick={() => setJobOpen((was) => !was)}
+              >
+                {jobOpen ? 'less' : 'more'}
+              </button>
             </div>
-          )}
-          {wants.length > 0 && (
-            <div className="post-wants-box">
-              <h3 className="post-part">
-                What they want
-                {job.team
-                  ? ', from the three together'
-                  : job.slots > 1
-                    ? ', from each person'
-                    : ''}
-              </h3>
-              <ul className="post-wants">
-                {wants.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <ul className="chip-line" aria-label="Post details">
-            {job.tags.map((tag) => (
-              <li key={tag} className="tag-chip flat-chip">
-                {TAG_LABELS[tag]}
+            {jobOpen && big && (
+              <div className="big-note">
+                {company !== null && (
+                  <p className="m-0 italic">{company.personality}</p>
+                )}
+                <p className="m-0 mt-[3px]">
+                  <strong>Big Tech pays {money(job.pay)}</strong>, but the bar
+                  is far above a normal post.
+                </p>
+              </div>
+            )}
+            {wants.length > 0 && (
+              <div className="post-wants-box">
+                <h3 className="post-part">
+                  What they want
+                  {job.team
+                    ? ', from the three together'
+                    : job.slots > 1
+                      ? ', from each person'
+                      : ''}
+                </h3>
+                <ul className="post-wants">
+                  {wants.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <ul className="chip-line" aria-label="Post details">
+              {job.tags.map((tag) => (
+                <li key={tag} className="tag-chip flat-chip">
+                  {TAG_LABELS[tag]}
+                </li>
+              ))}
+              <li>{slotsLabel(job)}</li>
+              <li>{lengthLabel(job)}</li>
+              <li>{payLabel(job)}</li>
+              <li data-last={left <= 1} className="ticket-clock">
+                {live === null
+                  ? leftLabel(left)
+                  : timeLeftLabel(live.secondsLeft)}
               </li>
-            ))}
-            <li>{slotsLabel(job)}</li>
-            <li>{lengthLabel(job)}</li>
-            <li>{payLabel(job)}</li>
-            <li data-last={left <= 1} className="ticket-clock">
-              {live === null
-                ? leftLabel(left)
-                : timeLeftLabel(live.secondsLeft)}
-            </li>
-            {live !== null && <li>{countLabel(live.applicants)} applied</li>}
-          </ul>
-          <div className="relative">
+              {live !== null && <li>{countLabel(live.applicants)} applied</li>}
+            </ul>
+          </div>
+          <div className="post-hand relative">
             {coachStep === 1 && (
               <CoachMark
                 step={1}

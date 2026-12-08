@@ -1393,3 +1393,115 @@
     max-width: 340px;
   }
 }
+
+@layer components {
+  /* the job strip scrolls on its own; the hand stays pinned above the Send row */
+  .post-roomy {
+    height: 100%;
+    padding-bottom: 0;
+    gap: 0;
+  }
+
+  .post-strip {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    margin: 0 -12px;
+    padding: 0 12px 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .post-hand {
+    flex: none;
+  }
+
+  .hand-wrap {
+    padding: 8px 0 8px;
+  }
+
+  .hcard {
+    min-height: 140px;
+    padding: 6px 6px 7px;
+  }
+
+  .hcard-photo .portrait {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+@layer components {
+  /* nothing in the strip is squeezed: it scrolls instead */
+  .post-strip > * {
+    flex: none;
+  }
+
+  .hcard {
+    width: 116px;
+  }
+
+  /* the photo sits on a wide pale mat so the band never covers the face */
+  .hcard-photo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    padding-top: 2px;
+    border-radius: 7px;
+    background: var(--color-card-dim);
+  }
+
+  .hcard-band {
+    position: static;
+    align-self: stretch;
+    font-size: 12px;
+    line-height: 15px;
+    white-space: nowrap;
+  }
+
+  .hcard-name {
+    justify-content: center;
+    font-size: 14px;
+    overflow-wrap: normal;
+    word-break: keep-all;
+  }
+}
+
+@layer components {
+  .post-strip {
+    padding-bottom: 14px;
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
+  }
+
+  .post-roomy .post-wants-box .post-part {
+    margin-bottom: 2px;
+  }
+
+  .hand-title {
+    padding-bottom: 4px;
+  }
+
+  .hcard {
+    min-height: 132px;
+  }
+}
+
+@layer components {
+  /* the strip takes what it needs; the desk fills the rest down to the Send row */
+  .post-strip {
+    flex: 0 1 auto;
+  }
+
+  .post-hand {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+
+  .post-hand .hand-wrap {
+    flex: 1;
+  }
+}
