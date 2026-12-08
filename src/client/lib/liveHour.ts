@@ -93,7 +93,7 @@ const CROWD_LINES = [
   '{n} people applied. They picked the one who replied "per my last email".',
   'Filled by someone from the {n} applicants who already worked there.',
   'Gone. {n} applicants, and the hiring manager went with his gym buddy.',
-  '{n} applications. An AI screener read none of them and picked a LinkedIn influencer.',
+  '{n} applications. An AI screener read none of them and picked a job-site influencer.',
   'Closed. {n} applicants. The role was quietly "put on hold" for a reorg.',
   '{n} applicants later, they rehired the guy they laid off in March.',
 ] as const;
