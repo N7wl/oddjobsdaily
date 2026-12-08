@@ -14,7 +14,7 @@ const FRONTEND: JobDef[] = [
   {
     id: 'frontend-family',
     title: 'Frontend Dev, "We\'re a Family"',
-    client: 'Hearth & Hustle',
+    client: 'Shopifam',
     blurb:
       "We're a family here, at our desks, five days a week. Pizza once a quarter. Unlimited time off that nobody has ever taken.",
     wants: [
@@ -39,7 +39,7 @@ const FRONTEND: JobDef[] = [
   {
     id: 'frontend-button-mover',
     title: 'Senior Button Mover',
-    client: 'Beige Systems Ltd',
+    client: 'Adobo',
     blurb:
       'Move the button 2 pixels left. Sit through 3 meetings to approve it. Move it back. All that interview grind, for this.',
     wants: [
@@ -65,7 +65,7 @@ const FRONTEND: JobDef[] = [
   {
     id: 'frontend-due-yesterday',
     title: 'Landing Page, Due Yesterday',
-    client: 'Three Weeks Left Inc',
+    client: 'Squarespaced',
     blurb:
       'Launch was yesterday. The page does not exist yet. The founder calls this "a high agency moment". Bring snacks.',
     wants: [
@@ -91,7 +91,7 @@ const FRONTEND: JobDef[] = [
   {
     id: 'frontend-live-demo',
     title: 'Live Demo Developer',
-    client: 'Smile & Spinner Co',
+    client: 'HubSpotty',
     blurb:
       'Build the screen, then show it to the client while it is still loading. Keep talking. Never look at the spinner.',
     wants: [
@@ -117,7 +117,7 @@ const FRONTEND: JobDef[] = [
   {
     id: 'frontend-2009-site',
     title: 'Frontend for a 2009 Website',
-    client: 'Cobweb & Sons Online',
+    client: 'Yahoot',
     blurb:
       'The site has a visitor counter and a guestbook. The users love it. Do not make it modern. Just make it load.',
     wants: [
@@ -143,7 +143,7 @@ const FRONTEND: JobDef[] = [
   {
     id: 'frontend-ai-chat-box',
     title: 'AI Chat Box Decorator',
-    client: 'Sockwell & Toe',
+    client: 'Etsee',
     blurb:
       'Every app needs an AI chat box now. Ours sells socks. The boss is AI-pilled. Add it anyway. Make it sparkle.',
     wants: [
@@ -169,7 +169,7 @@ const FRONTEND: JobDef[] = [
   {
     id: 'frontend-remote-ui',
     title: 'Remote UI Dev, Camera Optional',
-    client: 'Sofa Systems',
+    client: 'Dropbux',
     blurb:
       "Fully remote, so 8,000 people applied in 5 days. Nobody on the team has ever met. We think it's going great. Hard to tell.",
     wants: [
@@ -194,7 +194,7 @@ const FRONTEND: JobDef[] = [
   {
     id: 'frontend-night-checkout',
     title: 'Checkout Page Night Fixer',
-    client: 'Midnight Basket',
+    client: 'Instacarp',
     blurb:
       'The pay button breaks at night, when people shop. You fix it at night, when people sleep. Your phone will buzz. A lot.',
     wants: [
@@ -220,7 +220,7 @@ const FRONTEND: JobDef[] = [
   {
     id: 'frontend-design-review',
     title: 'Design Review Survivor',
-    client: 'Bluer Blue Design',
+    client: 'Figmo',
     blurb:
       'You build the page. Then 9 people from the client discuss the shade of blue for an hour. Every day. Bring opinions.',
     wants: [
@@ -245,7 +245,7 @@ const FRONTEND: JobDef[] = [
   {
     id: 'frontend-dashboard-peace',
     title: 'Dashboard Peacemaker',
-    client: 'Grumble Freight',
+    client: 'FedUp',
     blurb:
       'Our biggest client has hated their dashboard since 2013. Sit with them. Fix what you can. Nod at the rest.',
     wants: [
@@ -271,7 +271,7 @@ const FRONTEND: JobDef[] = [
   {
     id: 'frontend-vibe-coder',
     title: 'Vibe Coder (Frontend)',
-    client: 'Describe It Harder Inc',
+    client: 'Repleat',
     blurb:
       'Describe the screen to the AI. Whatever slop comes out goes live. If users complain, describe it harder. We launch daily.',
     wants: [
@@ -297,7 +297,7 @@ const FRONTEND: JobDef[] = [
   {
     id: 'frontend-application-form',
     title: 'Job Application Form Dev',
-    client: 'Box Fifteen Ltd',
+    client: 'Workdaze',
     blurb:
       'Applicants upload their CV, then type it all again into 14 boxes. Our form is from 2006. Build box 15. It asks for the CV.',
     wants: [
@@ -326,7 +326,7 @@ const BACKEND: JobDef[] = [
   {
     id: 'backend-entry-level',
     title: 'Entry-Level Backend Dev',
-    client: 'Moss & Modem',
+    client: 'Strife',
     blurb:
       'Entry level. Needs 5 years with a tool from last year, two degrees and 3 languages. Must be cracked. Job title: junior.',
     wants: [
@@ -352,7 +352,7 @@ const BACKEND: JobDef[] = [
   {
     id: 'backend-seven-rounds',
     title: 'Backend Dev, 7 Interview Rounds',
-    client: 'Loop Loop Loop',
+    client: 'Goldman Snacks',
     blurb:
       "Round 1 is a chat. Round 3 is an AI that interrupts you. Round 7 is the CEO's dog. The take-home task is our real product.",
     wants: [
@@ -378,7 +378,7 @@ const BACKEND: JobDef[] = [
   {
     id: 'backend-old-server',
     title: 'Keeper of the Old Server',
-    client: 'Dustbyte Insurance',
+    client: 'Geicko',
     blurb:
       'It lives under a desk on floor 2. Nobody knows the password. It runs payroll. Sit next to it and keep it alive.',
     wants: [
@@ -404,7 +404,7 @@ const BACKEND: JobDef[] = [
   {
     id: 'backend-quiet-nights',
     title: 'On-Call Dev, "Quiet Nights"',
-    client: 'Snooze Button Hosting',
+    client: 'PagerDoozy',
     blurb:
       'The alarm rarely goes off, they say. It went off 14 times last night. "Rarely" is pure cope.',
     wants: [
@@ -430,7 +430,7 @@ const BACKEND: JobDef[] = [
   {
     id: 'backend-systems-plumber',
     title: 'Remote Systems Plumber',
-    client: 'Pipe Dream Hosting',
+    client: 'Zappier',
     blurb:
       'Connect system A to system B from home. Nobody will speak to you for weeks. After 2,000 unanswered applications, you are ready.',
     wants: [
@@ -455,7 +455,7 @@ const BACKEND: JobDef[] = [
   {
     id: 'backend-botsitter',
     title: 'Backend Botsitter',
-    client: 'Token Furnace AI',
+    client: 'Curser',
     blurb:
       'The AI writes 4,000 lines a day. You read all of them. When you find a mistake, it says "you\'re absolutely right".',
     wants: [
@@ -481,7 +481,7 @@ const BACKEND: JobDef[] = [
   {
     id: 'backend-old-bank',
     title: 'Payments Dev at an Old Bank',
-    client: 'Dusty Vault Bank',
+    client: 'Citibonk',
     blurb:
       'The system is from 1998 and moves real money. If it stops at 3am, your phone rings. Do not sneeze near it.',
     wants: [
@@ -507,7 +507,7 @@ const BACKEND: JobDef[] = [
   {
     id: 'backend-founding-engineer',
     title: 'Founding Engineer #1',
-    client: 'Seedless Ventures',
+    client: 'Why Combinator',
     blurb:
       'Sweaty people only. You are the whole team. Also support. Also the 3am alarm. Pay: small, plus 0.01% of a dream.',
     wants: [
@@ -533,7 +533,7 @@ const BACKEND: JobDef[] = [
   {
     id: 'backend-client-desk',
     title: "Fix-It Dev at the Client's Desk",
-    client: 'Pointing Finger Group',
+    client: 'Capgemeh',
     blurb:
       'Sit in the client\'s office, five days a week, and fix what they point at. Week one is an unpaid "trial task". They point a lot.',
     wants: [
@@ -558,7 +558,7 @@ const BACKEND: JobDef[] = [
   {
     id: 'backend-remote-ish',
     title: 'Backend Dev, Remote-ish',
-    client: 'Circle Back Co',
+    client: 'Zoomba',
     blurb:
       'Fully remote! Plus 6 hours of video calls a day. Your kitchen is the meeting room now. Mute button required.',
     wants: [
@@ -583,7 +583,7 @@ const BACKEND: JobDef[] = [
   {
     id: 'backend-database-untangler',
     title: 'Database Untangler',
-    client: 'Noodle Ledger',
+    client: 'Oragle',
     blurb:
       'One table has 412 columns. Three are named "temp". One is named "DO NOT USE" and everything uses it. Since 2007.',
     wants: [
@@ -608,7 +608,7 @@ const BACKEND: JobDef[] = [
   {
     id: 'backend-rejection-emails',
     title: 'Rejection Email Engineer',
-    client: 'Not The Right Fit Inc',
+    client: 'ZipRejecter',
     blurb:
       'Our bot rejects people at 2am, 3 minutes after they apply. Make it wait until morning, so it looks like someone read the CV.',
     wants: [
@@ -637,7 +637,7 @@ const DATA: JobDef[] = [
   {
     id: 'data-unread-dashboards',
     title: 'Analyst, Unread Dashboards',
-    client: 'Wobble Analytics',
+    client: 'Tabloo',
     blurb:
       'Make charts for the Monday meeting. Nobody looks at them. They ask for more charts. Repeat until Friday.',
     wants: [
@@ -663,7 +663,7 @@ const DATA: JobDef[] = [
   {
     id: 'data-cat-or-not',
     title: 'AI Trainer: Cat or Not Cat',
-    client: 'Not Cat Labs',
+    client: 'Scaly AI',
     blurb:
       'Click "cat" or "not cat" 6,000 times a day, from home, so the AI can feel smart. Degree required. Dogs are a trick question.',
     wants: [
@@ -689,7 +689,7 @@ const DATA: JobDef[] = [
   {
     id: 'data-spreadsheet-digger',
     title: 'Spreadsheet Archaeologist',
-    client: 'Bean Counter & Sons',
+    client: 'Intwit',
     blurb:
       'The whole company runs on one spreadsheet from 2011. It has 84 tabs. If tab 37 breaks, we are cooked. Nobody knows why.',
     wants: [
@@ -715,7 +715,7 @@ const DATA: JobDef[] = [
   {
     id: 'data-growth-chart',
     title: 'Growth Chart Specialist',
-    client: 'Up And To The Right Co',
+    client: 'Snowflaky',
     blurb:
       "The founder says we're so back. The chart disagrees. Fix the chart before Friday's investor call. The axis is flexible.",
     wants: [
@@ -741,7 +741,7 @@ const DATA: JobDef[] = [
   {
     id: 'data-night-watcher',
     title: 'Night Shift Number Watcher',
-    client: 'Nightlight Cloud',
+    client: 'Datadoze',
     blurb:
       'Watch the numbers all night. If the line goes red, wake up somebody braver. Entry level. Needs 5 years of staying awake.',
     wants: [
@@ -767,7 +767,7 @@ const DATA: JobDef[] = [
   {
     id: 'data-client-reports',
     title: 'Client Reports Analyst',
-    client: 'Seasonal Dip Partners',
+    client: 'Salesfarce',
     blurb:
       'Explain to the client why their sales fell. You may use the word "seasonal". You may not use the word "you".',
     wants: [
@@ -793,7 +793,7 @@ const DATA: JobDef[] = [
   {
     id: 'data-ai-in-everything',
     title: 'Data Scientist, AI in Everything',
-    client: 'Lukewarm Labs',
+    client: 'Envidia',
     blurb:
       'AI-maxxing: there is AI in the office kettle, the lift, payroll and the interview you are about to have. Come in and see what works.',
     wants: [
@@ -819,7 +819,7 @@ const DATA: JobDef[] = [
   {
     id: 'data-survey-counter',
     title: 'Office Survey Counter',
-    client: 'Lanyard Group',
+    client: 'SurveyDonkey',
     blurb:
       'Count the staff survey answers. By hand. At your desk, in the office. The survey asks if people like the office.',
     wants: [
@@ -845,7 +845,7 @@ const DATA: JobDef[] = [
   {
     id: 'data-leaky-pipes',
     title: 'Remote Data Engineer',
-    client: 'Leaky Pipe Data',
+    client: 'Databricked',
     blurb:
       'Pipes carry the data from A to B. One of them leaks. You fix it from your sofa, usually at 2am on a Sunday.',
     wants: [
@@ -871,7 +871,7 @@ const DATA: JobDef[] = [
   {
     id: 'data-weekly-forecast',
     title: 'Forecast Analyst, Weekly Guess',
-    client: 'Maybe Later Labs',
+    client: 'Pain & Company',
     blurb:
       "Predict the client's sales for next year. Present it in 4 meetings a week. Be wrong in all 4. Keep smiling.",
     wants: [
@@ -897,7 +897,7 @@ const DATA: JobDef[] = [
   {
     id: 'data-ghost-job-counter',
     title: 'Ghost Job Counter',
-    client: 'Ghost Town Jobs',
+    client: 'GhostDaddy',
     blurb:
       "Count how many job posts on our startup's site are real. Work from home. Our office is not real either.",
     wants: [
@@ -923,7 +923,7 @@ const DATA: JobDef[] = [
   {
     id: 'data-salary-range',
     title: 'Salary Range Analyst',
-    client: 'Competitive Pay Co',
+    client: 'Paylessity',
     blurb:
       'Set the pay range on our startup\'s job posts. It must be wide enough to mean nothing. Current favourite: "competitive".',
     wants: [
@@ -951,7 +951,7 @@ const QA: JobDef[] = [
   {
     id: 'qa-ghost-job',
     title: 'QA Tester (Ghost Job?)',
-    client: 'Pending Approval Inc',
+    client: 'IBMaybe',
     blurb:
       'Posted 14 months ago. Reposted every Monday. Nobody has ever been hired. The office desk is ready, though. Dusty, but ready.',
     wants: [
@@ -976,7 +976,7 @@ const QA: JobDef[] = [
   {
     id: 'qa-ai-output-checker',
     title: 'AI Output Checker',
-    client: 'Hallucinate Labs',
+    client: 'Perplexedity',
     blurb:
       'The AI says all the tests pass. The AI also wrote the tests. Somebody should look into that. You.',
     wants: [
@@ -1002,7 +1002,7 @@ const QA: JobDef[] = [
   {
     id: 'qa-bug-apology',
     title: 'Bug Apology Specialist',
-    client: 'Oops & Co',
+    client: 'Zenmess',
     blurb:
       'Clients find the bugs. You say sorry, write it down, then say sorry again. A friendly voice is a must.',
     wants: [
@@ -1026,7 +1026,7 @@ const QA: JobDef[] = [
   {
     id: 'qa-midnight-release',
     title: 'Friday Midnight Release Tester',
-    client: 'Ship First Ltd',
+    client: 'Netlifty',
     blurb:
       'We release at midnight every Friday. You test at 11:58pm. If it breaks in the night, you were the last one to touch it.',
     wants: [
@@ -1052,7 +1052,7 @@ const QA: JobDef[] = [
   {
     id: 'qa-ancient-app',
     title: 'Tester of the Ancient App',
-    client: "Yesterday's Tech",
+    client: 'Novelltea',
     blurb:
       'The app is 19 years old. Every bug is "a feature some client relies on". Learn which ones before you report any.',
     wants: [
@@ -1077,7 +1077,7 @@ const QA: JobDef[] = [
   {
     id: 'qa-meeting-checker',
     title: 'Meeting Outcome Checker',
-    client: 'Deck & Deck Consulting',
+    client: 'McKinda',
     blurb:
       'Sit in every meeting. Check if anything was decided. Write down: no. Come back and do it again tomorrow.',
     wants: [
@@ -1103,7 +1103,7 @@ const QA: JobDef[] = [
   {
     id: 'qa-remote-game-tester',
     title: 'Remote Game Tester',
-    client: 'Grindset Games',
+    client: 'Ubisoftlock',
     blurb:
       'Walk into the same wall 400 times and write down what happens. From home. After 1,000 job applications, you know the feeling.',
     wants: [
@@ -1129,7 +1129,7 @@ const QA: JobDef[] = [
   {
     id: 'qa-first-tester',
     title: "A Startup's First Ever Tester",
-    client: 'Crumbwave',
+    client: 'Bumbled',
     blurb:
       'We have never tested anything. Users do that for free. Your real job: tell the founder his app has bugs. Gently.',
     wants: [
@@ -1155,7 +1155,7 @@ const QA: JobDef[] = [
   {
     id: 'qa-office-printers',
     title: 'Office Printer Tester',
-    client: 'Stapler Dynamics',
+    client: 'Howlett-Packard',
     blurb:
       'Print one page from each of our 60 ancient office printers every morning. Report which ones are angry today.',
     wants: [
@@ -1180,7 +1180,7 @@ const QA: JobDef[] = [
   {
     id: 'qa-chatbot-manners',
     title: 'Chatbot Manners Tester',
-    client: 'Polite Reply AI',
+    client: 'Intercomedy',
     blurb:
       'Our support bot keeps telling customers "skill issue". It also screens our job applicants. Chat with it all day. Report every rude reply.',
     wants: [
@@ -1206,7 +1206,7 @@ const QA: JobDef[] = [
   {
     id: 'qa-sign-off-lead',
     title: 'Sign-Off Lead, Real Pen',
-    client: 'Stamp & Seal Software',
+    client: 'DocuSigh',
     blurb:
       'Nothing ships without 5 meetings and your signature. In the office. On paper. Perks: a pen. The pen is the whole benefits package.',
     wants: [
@@ -1232,7 +1232,7 @@ const QA: JobDef[] = [
   {
     id: 'qa-status-page',
     title: 'Status Page Writer (Nights)',
-    client: 'Looking Into It Ltd',
+    client: 'Cloudflair',
     blurb:
       'When the site breaks at night, you tell customers "we are looking into it". Nobody is looking into it yet. Sound calm.',
     wants: [
@@ -1261,7 +1261,7 @@ const INTERN: JobDef[] = [
   {
     id: 'intern-babysit-ai',
     title: 'Intern: Babysit the AI',
-    client: 'Autocomplete & Co',
+    client: 'Tabnein',
     blurb:
       'The AI writes the code. You say "good job" and fix it at night when it breaks. We call this being AI-first.',
     wants: [
@@ -1287,7 +1287,7 @@ const INTERN: JobDef[] = [
   {
     id: 'intern-three-jobs',
     title: 'Intern (3 Jobs in 1)',
-    client: 'Scrappy & Co',
+    client: 'TaskRabid',
     blurb:
       'The pay is "exposure". You will do 3 jobs. One is the founder\'s. Requires 2 past internships. Yes, for an internship.',
     wants: [
@@ -1312,7 +1312,7 @@ const INTERN: JobDef[] = [
   {
     id: 'intern-coffee-calendars',
     title: 'Intern, Coffee and Calendars',
-    client: 'Kettle & Cable',
+    client: 'Calendully',
     blurb:
       'Book the rooms. Bring the coffee. Then sit in the meeting and wonder what anyone in this office does all day.',
     wants: [
@@ -1338,7 +1338,7 @@ const INTERN: JobDef[] = [
   {
     id: 'intern-who-are-you',
     title: 'Remote Intern (Who Are You?)',
-    client: 'Forty Chats Ltd',
+    client: 'Slackluster',
     blurb:
       'You get added to 40 group chats and nobody says hello. On day 3, someone asks who you are. Fair question.',
     wants: [
@@ -1363,7 +1363,7 @@ const INTERN: JobDef[] = [
   {
     id: 'intern-old-system',
     title: 'Intern for the Old System',
-    client: 'Hand-Me-Down Systems',
+    client: 'Zerox',
     blurb:
       'Nobody else will touch it, so it is yours. "We will train you": the manual is a photo of a whiteboard from 2012. Half is wiped.',
     wants: [
@@ -1388,7 +1388,7 @@ const INTERN: JobDef[] = [
   {
     id: 'intern-support-desk',
     title: 'Support Desk Intern',
-    client: 'Hold Music Ltd',
+    client: 'Verizzz',
     blurb:
       'Answer the phones, nights included. Every caller is upset. None of it is your fault. There were 3 interview rounds for this. Three.',
     wants: [
@@ -1414,7 +1414,7 @@ const INTERN: JobDef[] = [
   {
     id: 'intern-weekend-cover',
     title: 'Weekend Cover Intern',
-    client: 'Owl Shift Hosting',
+    client: 'Herokoops',
     blurb:
       'The whole team is at a wedding this weekend. You get the alarm phone and one page of notes. The notes say "good luck".',
     wants: [
@@ -1439,7 +1439,7 @@ const INTERN: JobDef[] = [
   {
     id: 'intern-return-offer',
     title: 'Intern, Return Offer "Likely"',
-    client: 'Vaguely Inc',
+    client: 'Delayotte',
     blurb:
       'Come to the office five days a week for 12 weeks. The return offer is "being discussed". It has been since 2023.',
     wants: [
@@ -1465,7 +1465,7 @@ const INTERN: JobDef[] = [
   {
     id: 'intern-prompt',
     title: 'Prompt Intern',
-    client: 'Please & Thank You AI',
+    client: 'Anthropolite',
     blurb:
       'From your sofa, type nice things to the AI until it does the task. Say please. We count how often you say please.',
     wants: [
@@ -1491,7 +1491,7 @@ const INTERN: JobDef[] = [
   {
     id: 'intern-meeting-notes',
     title: 'Meeting Notes Intern',
-    client: 'Sync & Sync Again',
+    client: 'Utter.ai',
     blurb:
       'Join 9 video calls a day from home and write down what was said. Spoiler: it was "let\'s circle back".',
     wants: [
@@ -1517,7 +1517,7 @@ const INTERN: JobDef[] = [
   {
     id: 'intern-human-scanner',
     title: 'Intern, You Are the Scanner',
-    client: 'Tall Pile Paperworks',
+    client: 'Cannot',
     blurb:
       "Type 3,000 paper forms into the office computer. The scanner broke in 2016. You are the scanner now. Master's degree preferred.",
     wants: [
@@ -1543,7 +1543,7 @@ const INTERN: JobDef[] = [
   {
     id: 'intern-stand-up-timer',
     title: 'Stand-Up Timer Intern',
-    client: 'Just One More Thing Co',
+    client: 'Someday.com',
     blurb:
       'Our remote team has a daily "quick stand-up" on video. It runs 55 minutes. Hold the timer. Cough at "one more thing".',
     wants: [

@@ -69,7 +69,7 @@ export const emailWording = (day: string, order: number, names: string, client: 
   return { opener: fill(opener, { names, client }), cliffhanger };
 };
 
-/** "Hearth & Hustle Hiring Team": the From line. */
+/** "Shopifam Hiring Team": the From line. */
 export const emailSender = (client: string, jobId: string): string =>
   `${client} ${at(EMAIL_SENDERS, hashString(`sender:${jobId}`))}`;
 

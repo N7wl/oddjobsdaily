@@ -208,7 +208,10 @@ average score. One button posts a spoiler-free summary as a comment on the post.
   12 are dealt so that no two of them share a trait where possible, and at most one of them
   shares a regular's trait. With the 3 regulars the cast is 45 people and every trait is held
   by 2 or 3 of them.
-- Every company in the game is a fictional parody. None of them is a real company.
+- Every company in the game is an obvious parody near-copy of a real one, such as Oragle,
+  Salesfarce, McKinda or DocuSigh, and the Big Tech five. The exact real names never appear
+  (a content test bans them), nor any real logo, slogan, product or person, and the jokes
+  stay general workplace satire, never claims about the real company.
 - Exactly 1 post a day is a Big Tech post, from 10 posts at 5 parody tech giants (Gooble,
   Macrohard, Facebork, Netflicks, Amason). It has one opening, pays 2.5 to 3 times a normal
   post and asks for far more than anyone has, so even the best applicant is a long shot. On

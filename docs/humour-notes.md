@@ -136,7 +136,7 @@ Marks: [S] means safe to use, [D] means dated, [A] means avoid.
 
 ## 6. Safety notes for a Reddit game
 
-- Use fictional companies only, such as "ProLink" in place of LinkedIn and "BigTech" in place of real company names. Name no real people or creators.
+- Every company is an obvious parody near-copy of a real one (one or two letters changed or a pun: "Oragle", "Salesfarce", "DocuSigh"), suited to the post's joke where possible. Never the exact real name (the content test bans those), no real logos, slogans or product names, and keep the joke general workplace satire, never a factual claim about the real company. Name no real people or creators.
 - Use no slurs or slur parodies (see the [A] terms), nothing sexual or crude, no looks or body jokes, and no "Ozempic" or other drug jokes.
 - Never use self-harm, breakdowns or despair as a punchline. One viral unemployment joke wished to be hit by a car; never echo it. Leave out homelessness and debt.
 - Never mock a protected trait, even though real rejection stories involve age, race, hair, accent, pregnancy or disability. Visa and immigration status is also off limits, even though it is all over CS forums.

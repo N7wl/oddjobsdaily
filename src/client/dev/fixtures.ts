@@ -173,7 +173,7 @@ const POSTS: ShiftJob[] = [
   post(
     'j01',
     'Entry-Level Backend Dev',
-    'Blorp Systems',
+    'Strife',
     'Entry level, they said. Needs 5 years with a tool from last year. Must be cracked. Pay is mid.',
     'backend',
     ['legacy'],
@@ -192,7 +192,7 @@ const POSTS: ShiftJob[] = [
   post(
     'j02',
     'QA Tester (Ghost Job?)',
-    'Reposted Weekly Ltd',
+    'IBMaybe',
     'Posted 14 months ago. Reposted every Monday. Nobody has ever been hired. Be the first.',
     'qa',
     ['meetings', 'office'],
@@ -211,7 +211,7 @@ const POSTS: ShiftJob[] = [
   post(
     'j03',
     'Intern: Babysit the AI',
-    'Promptly',
+    'Tabnein',
     'The AI writes the code. You say "good job" and fix it at night. We call this AI-first.',
     'intern',
     ['ai'],
@@ -230,7 +230,7 @@ const POSTS: ShiftJob[] = [
   post(
     'j04',
     'Frontend Dev, "We\'re a Family"',
-    'Hearth & Co',
+    'Shopifam',
     'We are a family here. Pizza once a quarter. Unlimited time off that nobody has ever taken.',
     'frontend',
     ['startup', 'office'],
@@ -243,13 +243,13 @@ const POSTS: ShiftJob[] = [
     {
       great: '{worker} was adopted on the spot. There is already a mug with their name on it.',
       ok: '{worker} is in the family now. Slightly distant cousin, but in.',
-      missed: 'Hearth & Co hired the founder\'s actual cousin instead.',
+      missed: 'Shopifam hired the founder\'s actual cousin instead.',
     }
   ),
   post(
     'j05',
     'Launch Squad: Ships Friday',
-    'Moonshot Labs',
+    'SoftBonk',
     'Three people, one launch, four days. The pager is shared. So is the blame. Equity is "coming soon".',
     'backend',
     ['startup', 'oncall'],
@@ -268,7 +268,7 @@ const POSTS: ShiftJob[] = [
   post(
     'j06',
     'Data Analyst, Dashboard Farm',
-    'Chartreuse Analytics',
+    'Tabloo',
     'You will build dashboards. Nobody will open them. The dashboards about dashboard usage are the saddest.',
     'data',
     ['remote'],
@@ -287,7 +287,7 @@ const POSTS: ShiftJob[] = [
   post(
     'j07',
     'Backend Dev, 7 Interview Rounds',
-    'Gauntlet Inc',
+    'Goldman Snacks',
     'Round 1 is a vibe check. Round 7 is the CEO\'s dog. The take-home task is our actual product.',
     'backend',
     ['meetings'],
@@ -306,7 +306,7 @@ const POSTS: ShiftJob[] = [
   post(
     'j08',
     'Support Engineer (Client Calls)',
-    'Ringback',
+    'Verizzz',
     'Clients call. You answer. They are never calling to say thanks. Headset provided, patience not.',
     'qa',
     ['clients', 'oncall'],
@@ -325,7 +325,7 @@ const POSTS: ShiftJob[] = [
   post(
     'j09',
     'Intern: Rename All Variables',
-    'TidyByte',
+    'JetBrainz',
     'The old team named everything x, x2 and final_final. You will fix that. All of it. By hand.',
     'intern',
     ['legacy'],
@@ -344,7 +344,7 @@ const POSTS: ShiftJob[] = [
   post(
     'j10',
     'Frontend Dev, Pixel Perfect',
-    'Nudge Studio',
+    'Adobo',
     'The designer moves a button one pixel a day. You move it back. Fully remote, fully watched.',
     'frontend',
     ['remote', 'ai'],
@@ -363,7 +363,7 @@ const POSTS: ShiftJob[] = [
   post(
     'j11',
     'Data Engineer, Pipeline Duty',
-    'Sluice',
+    'Databricked',
     'The pipeline breaks at 3am. Always 3am. You will learn to love the pager, or at least fear it less.',
     'data',
     ['oncall'],
@@ -382,7 +382,7 @@ const POSTS: ShiftJob[] = [
   post(
     'j12',
     'QA Lead, Finds 41 Bugs',
-    'Regress & Sons',
+    'Trellno',
     'Find the bugs. Explain the bugs to people who wrote the bugs. Smile while doing it.',
     'qa',
     ['meetings', 'clients'],

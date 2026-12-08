@@ -10,7 +10,7 @@ export const TEAM_POSTS: JobDef[] = [
   {
     id: 'team-demo-day',
     title: 'Demo Day Launch Squad',
-    client: 'Napkin Sketch Ventures',
+    client: 'SoftBonk',
     blurb:
       'Three people, one app, 48 hours until the investors arrive. The app is a drawing on a napkin. The pay is equity in the napkin.',
     wants: [
@@ -35,7 +35,7 @@ export const TEAM_POSTS: JobDef[] = [
   {
     id: 'team-great-migration',
     title: 'The Great Data Migration',
-    client: 'Old Guard Mutual',
+    client: 'Allstale',
     blurb:
       'Move 20 years of records to the new system in one weekend, phones on all night. The old system knows. It is not happy.',
     wants: [
@@ -61,7 +61,7 @@ export const TEAM_POSTS: JobDef[] = [
   {
     id: 'team-war-room',
     title: 'War Room: The Site Is Down',
-    client: 'Panic Button Ltd',
+    client: 'Twitchy',
     blurb:
       'Everything is down. The CEO is typing in all caps. Three of you, one shared screen, no blame. Not yet.',
     wants: [
@@ -87,7 +87,7 @@ export const TEAM_POSTS: JobDef[] = [
   {
     id: 'team-ai-task-force',
     title: 'AI Strategy Task Force',
-    client: 'Board Said So Group',
+    client: 'KPMGPT',
     blurb:
       'The board got AI-pilled and said "do AI". Nobody knows what that means. Three of you will find out, in meetings, with slides.',
     wants: [
@@ -113,7 +113,7 @@ export const TEAM_POSTS: JobDef[] = [
   {
     id: 'team-client-pitch',
     title: 'Big Client Pitch Team',
-    client: 'Firm Grip Partners',
+    client: 'Accenshure',
     blurb:
       'A huge client wants a demo on Thursday. Nothing exists yet. Three of you sell it anyway. Delulu? A bit.',
     wants: [
@@ -139,7 +139,7 @@ export const TEAM_POSTS: JobDef[] = [
   {
     id: 'team-office-move',
     title: 'Office Move Tech Crew',
-    client: 'Fourth Floor Holdings',
+    client: 'WeWorkout',
     blurb:
       'We are moving floors. 200 desks, 400 screens, one lift. It must all work on Monday. Everyone will ask you why it does not.',
     wants: [
@@ -165,7 +165,7 @@ export const TEAM_POSTS: JobDef[] = [
   {
     id: 'team-remote-hackathon',
     title: '24 Hour Online Hackathon Team',
-    client: 'Hoodie Prize Events',
+    client: 'Minor League Hacking',
     blurb:
       'A team of three for a 24 hour online hackathon. You will never meet. First prize is one hoodie and "exposure".',
     wants: [
@@ -191,7 +191,7 @@ export const TEAM_POSTS: JobDef[] = [
   {
     id: 'team-bug-bash',
     title: 'Weekend Bug Bash',
-    client: 'Countdown Apps',
+    client: 'Trellno',
     blurb:
       'We launch on Monday. We found 212 bugs on Friday. Three testers, one weekend. Are we cooked? Depends on you.',
     wants: [

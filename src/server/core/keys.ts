@@ -7,9 +7,11 @@ import { teamKey } from '../../shared/engine';
  * Per-day game data carries a schema version {V}, so data written under
  * other rules is never read back or mixed into the counts:
  *
- *   v14c 2 posts at 9am, then 1 or 2 an hour (live hours), patience
- *        mostly 2, 2 stars from 70%; with chemistry (CHEMISTRY_ENABLED true)
- *   v14  the same without chemistry (CHEMISTRY_ENABLED false)
+ *   v15c every post's client is a parody of a real company (Oragle);
+ *        with chemistry (CHEMISTRY_ENABLED true)
+ *   v15  the same without chemistry (CHEMISTRY_ENABLED false)
+ *   v14c/v14 2 posts at 9am, then 1 or 2 an hour (live hours), patience
+ *        mostly 2, 2 stars from 70%.
  *   v13c/v13 every character has a first name and a type, with ghosting:
  *        up to 3 posts an hour, 2-3 at 9am.
  *   v12c/v12 named each character by their type ("Networker"). A frozen
@@ -101,7 +103,7 @@ import { teamKey } from '../../shared/engine';
  */
 
 /** Version of the per-day game data: follows CHEMISTRY_ENABLED (see above). */
-const V = CHEMISTRY_ENABLED ? 'v14c' : 'v14';
+const V = CHEMISTRY_ENABLED ? 'v15c' : 'v15';
 /** Version of the day's post keys: the theme, never the chemistry flag. */
 const POST_V = 'v5';
 

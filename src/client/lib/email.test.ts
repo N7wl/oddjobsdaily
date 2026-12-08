@@ -58,7 +58,7 @@ void test('wording: no opener and no cliffhanger repeats within a run of cards a
 void test('wording: the same card always reads the same, placeholders are filled, days start in different places', () => {
   assert.deepEqual(emailWording('2026-12-09', 2, 'Tariq', 'Acme'), emailWording('2026-12-09', 2, 'Tariq', 'Acme'));
   for (let order = 0; order < 20; order++) {
-    const w = emailWording('2026-12-09', order, 'Ada, Bo and Cy', 'Hearth & Hustle');
+    const w = emailWording('2026-12-09', order, 'Ada, Bo and Cy', 'Shopifam');
     assert.equal(/\{[a-z]+\}/.exec(w.opener + w.cliffhanger), null, `card ${order} has a placeholder left`);
   }
   const firsts = new Set(Array.from({ length: 40 }, (_, d) => emailWording(`2027-03-${d + 1}`, 0, 'A', 'B').opener));
@@ -94,7 +94,7 @@ void test('timeline: types the opener, waits, types the cliffhanger, waits, then
     wasDone = done;
   }
   for (let order = 0; order < 12; order++) {
-    const w = emailWording('2026-12-09', order, 'Ada, Bo and Cy', 'Hearth & Hustle Limited Co');
+    const w = emailWording('2026-12-09', order, 'Ada, Bo and Cy', 'Minor League Hacking Corp');
     const ms = emailMs(w);
     assert.ok(ms <= 3500, `card ${order}: ${ms} ms`);
   }

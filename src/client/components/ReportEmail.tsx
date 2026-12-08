@@ -7,7 +7,7 @@ import { nearWords, rollHires, rollLine, rollRule } from '../lib/roll';
 import { WorkerPortrait } from './WorkerPortrait';
 
 type EmailHeadProps = {
-  /** "Hearth & Hustle Hiring Team". */
+  /** "Shopifam Hiring Team". */
   from: string;
   subject: string;
   /** The hour the email came in. */

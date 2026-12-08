@@ -15,7 +15,7 @@ perfect score. Same applicants and posts for everyone each day. The existing com
 (players, average score, "x% sent the same people") stay.
 
 ## What is visible
-- Post: title, client (fictional company), role, tags (chips), slots, interview length, pay,
+- Post: title, client (a parody near-copy of a real company, e.g. Oragle), role, tags (chips), slots, interview length, pay,
   time left, and the listing in two short parts: "The job" (`blurb`, the joke) and "What
   they want" (`wants`, 2 or 3 lines of corporate speak).
 - Nothing tells the player what a post needs before the result: no needs box, no meters, no
@@ -169,7 +169,7 @@ teamPosts.ts (>= 6), chemistry.ts (<= 6 rules), index.ts.
 - Team post needs (combined): one or two skills at 9-13. Pay 80-120. Duration 2-3.
 - Big Tech posts (bigTech.ts: BIG_TECH, the 5 companies; BIG_TECH_POSTS, 10 posts, two per
   company and two per role, `tier: 'big'`; every other post is `tier: 'normal'`). The companies
-  are parodies with made-up names (Gooble, Macrohard, Facebork, Netflicks, Amason); the real
+  are parodies (Gooble, Macrohard, Facebork, Netflicks, Amason); the real
   names stay banned, and no real logo, slogan, product or person is used. Each company has a
   codename team and a one-line personality. Needs: one skill at 9-10, or two skills at 6-9
   adding up to 15-16, so the best applicant of a typical day fits about 45-70%. Pay 110-120
