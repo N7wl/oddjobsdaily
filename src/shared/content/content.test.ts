@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { SKILL_LABELS, TAG_LABELS } from '../config.ts';
-import type { JobDef, Role, Skill, Tag } from '../types.ts';
+import type { Age, JobDef, Role, Skill, Tag } from '../types.ts';
 import { CHARACTERS } from './characters.ts';
 import { CHEMISTRY } from './chemistry.ts';
 import { CV_LINES } from './cvLines.ts';
@@ -19,6 +19,7 @@ import { TRAITS } from './traits.ts';
 const SKILLS: Skill[] = ['muscle', 'brains', 'charm'];
 const TAGS: Tag[] = ['startup', 'legacy', 'meetings', 'office', 'remote', 'ai', 'oncall', 'clients'];
 const ROLE_LIST: Role[] = ['frontend', 'backend', 'data', 'qa', 'intern'];
+const AGES: Age[] = ['young', 'mid', 'older'];
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** Ids the engine gives generated applicants (a01..a12): regulars must not look like them. */
 const GENERATED_ID = /^a\d\d$/;
@@ -34,6 +35,7 @@ const LIMITS = {
   hireLine: 110,
   name: 14,
   roleText: 34,
+  stage: 24,
   about: 120,
 };
 
@@ -136,6 +138,81 @@ void test('characters: at least 12 per top skill, unique one-word names, role an
   }
 });
 
+void test('characters: fixed skills 1-5 summing to 9, top skill is the group, every build on 2 or 3 characters', () => {
+  const uses = new Map<string, number>();
+  for (const group of SKILLS) {
+    for (const c of CHARACTERS[group]) {
+      let sum = 0;
+      for (const skill of SKILLS) {
+        const v = c.skills[skill];
+        assert.ok(Number.isInteger(v) && v >= 1 && v <= 5, `${c.name}: ${skill} ${v}`);
+        sum += v;
+      }
+      assert.equal(sum, 9, `${c.name}: skills sum to ${sum}`);
+      const top = Math.max(...SKILLS.map((skill) => c.skills[skill]));
+      assert.equal(c.skills[group], top, `${c.name}: listed under ${group} but that is not a top skill`);
+      const key = SKILLS.map((skill) => c.skills[skill]).join('-');
+      uses.set(key, (uses.get(key) ?? 0) + 1);
+    }
+  }
+  // The builds the engine used to deal at random (1-5 each, sum 9): the cast
+  // spreads over all of them, so a day's lobby is as mixed as random dealing.
+  let builds = 0;
+  for (let muscle = 1; muscle <= 5; muscle++) {
+    for (let brains = 1; brains <= 5; brains++) {
+      const charm = 9 - muscle - brains;
+      if (charm < 1 || charm > 5) continue;
+      builds++;
+      const n = uses.get(`${muscle}-${brains}-${charm}`) ?? 0;
+      assert.ok(n >= 2 && n <= 3, `build ${muscle}-${brains}-${charm} is on ${n} characters`);
+    }
+  }
+  assert.equal(uses.size, builds);
+  const skillsOf = (name: string) => CAST.find((c) => c.name === name)?.skills;
+  assert.deepEqual(skillsOf('Mogger'), { muscle: 2, brains: 2, charm: 5 });
+  assert.deepEqual(skillsOf('Leetcoder'), { muscle: 5, brains: 3, charm: 1 });
+  assert.equal(skillsOf('Overthinker')?.brains, 5);
+});
+
+void test('stages: every character and regular has one within 24 characters and an age band that fits it', () => {
+  const everyone = [...CAST, ...REGULARS];
+  for (const c of everyone) {
+    assert.ok(c.stage.length > 0 && c.stage.length <= LIMITS.stage, `${c.name}: stage length ${c.stage.length}`);
+    assert.deepEqual(placeholders(c.stage), [], `${c.name}: placeholder`);
+    assert.ok(AGES.includes(c.age), `${c.name}: age "${c.age}"`);
+    // Students and fresh graduates look young; only a long career looks older.
+    if (/student|Fresh|\d(st|nd|rd) year|Final year/.test(c.stage)) {
+      assert.equal(c.age, 'young', `${c.name}: "${c.stage}" should be young`);
+    }
+    const years = Number(/(\d+) years in/.exec(c.stage)?.[1] ?? 0);
+    assert.equal(c.age === 'older', years >= 8, `${c.name}: "${c.stage}" and age "${c.age}" disagree`);
+    if (years > 0 && years < 8) assert.equal(c.age, 'mid', `${c.name}: "${c.stage}" should be mid`);
+  }
+  const count = (re: RegExp): number => everyone.filter((c) => re.test(c.stage)).length;
+  // A real mix of where people are in life.
+  assert.ok(count(/student|\d(st|nd|rd) year|Final year/) >= 10, 'too few students');
+  for (const year of ['1st year', '2nd year', '3rd year', 'Final year']) {
+    assert.ok(count(new RegExp(year)) >= 1, `nobody in ${year}`);
+  }
+  assert.ok(count(/Fresh/) >= 4, 'too few fresh graduates');
+  assert.equal(count(/Master's student/), 1);
+  assert.equal(count(/PhD dropout/), 1);
+  assert.ok(count(/Bootcamp grad/) >= 2, 'too few bootcamp graduates');
+  assert.ok(count(/Self-taught/) >= 2, 'too few self-taught');
+  assert.ok(count(/switching|Bootcamp grad, ex-/) >= 3, 'too few career switchers');
+  assert.ok(count(/laid off/) >= 5, 'too few laid off');
+  assert.equal(count(/Serial intern/), 1);
+  assert.ok(count(/^/) - everyone.filter((c) => c.age === 'young').length >= 12, 'too few people past uni');
+  // The stage agrees with the role and about lines.
+  const stageOf = (name: string): string => everyone.find((c) => c.name === name)?.stage ?? '';
+  assert.match(stageOf('Bootcamper'), /Bootcamp grad/);
+  assert.match(stageOf('Postgrad'), /Master's student/);
+  assert.match(stageOf('Dropout'), /1st year/);
+  assert.match(stageOf('Intern'), /Serial intern/);
+  assert.equal(stageOf('OpenToWork'), 'Fresh CS grad');
+  assert.match(stageOf('Larper'), /ex-intern/);
+});
+
 // ---------------------------------------------------------------------------
 // Traits, CV lines
 // ---------------------------------------------------------------------------
@@ -222,6 +299,11 @@ void test('regulars: exactly 3, unique ids and names, skills 1-5 summing to 9, r
   }
   const tops = REGULARS.map((r) => SKILLS.reduce((a, b) => (r.skills[b] > r.skills[a] ? b : a)));
   assert.equal(new Set(tops).size, 3, 'the 3 regulars should each lead a different skill');
+  // Skills fit the character: the graduate codes, the vibecoder does not, the poster talks.
+  const skillsOf = (id: string) => REGULARS.find((r) => r.id === id)?.skills;
+  assert.deepEqual(skillsOf('opentowork'), { muscle: 5, brains: 3, charm: 1 });
+  assert.deepEqual(skillsOf('vibecoder'), { muscle: 2, brains: 4, charm: 3 });
+  assert.deepEqual(skillsOf('larper'), { muscle: 1, brains: 3, charm: 5 });
 });
 
 // ---------------------------------------------------------------------------

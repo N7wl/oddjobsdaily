@@ -63,7 +63,7 @@ export const TEAM_SIZE = 3;
 /** Arrivals per hour are capped; hour 0 always gets 2 or 3 posts. */
 export const MAX_ARRIVALS_PER_HOUR = 3;
 export const MAX_GENERATION_TRIES = 16;
-/** R2: generated applicants' skills are 1-5 and sum to this. */
+/** R2: a character's skills are 1-5 and sum to this. */
 export const GENERATED_SKILL_SUM = 9;
 
 /** A rating an applicant can actually get (everything but 'missed'). */
@@ -1703,8 +1703,11 @@ const statusFor = (workerId: string, mods: DayModifiers): WorkerStatus => {
   return 'normal';
 };
 
-/** Every skill build of 1-5 per skill summing to GENERATED_SKILL_SUM. */
-const SKILL_BUILDS: readonly Record<Skill, number>[] = (() => {
+/**
+ * Every skill build of 1-5 per skill summing to GENERATED_SKILL_SUM: the
+ * builds a character may have (content.test.ts checks the cast against it).
+ */
+export const SKILL_BUILDS: readonly Record<Skill, number>[] = (() => {
   const out: Record<Skill, number>[] = [];
   for (let muscle = 1; muscle <= 5; muscle++) {
     for (let brains = 1; brains <= 5; brains++) {
@@ -1745,6 +1748,8 @@ const buildRegulars = (day: string, mods: DayModifiers, content: ContentPack): S
       id: reg.id,
       name: reg.name,
       role: reg.role,
+      stage: reg.stage,
+      age: reg.age,
       about: reg.about,
       bio,
       skills: { ...reg.skills },
@@ -1760,16 +1765,15 @@ export const generatedId = (i: number): string => `a${String(i + 1).padStart(2, 
 
 /**
  * The 12 generated applicants: a01-a02 join the 9am lobby, a03-a12 are the
- * walk-in queue in order. Skills (1-5, sum 9), a character from the cast
- * whose group is the top skill (ties at random; no repeat in a day, taking
- * from another group only if that one runs out), trait (no repeat in a day,
+ * walk-in queue in order. Each is a character from the cast, picked at
+ * random with no repeat in a day, and keeps that character's own skills
+ * (1-5, sum 9), stage and age. Then a trait (no repeat in a day,
  * regulars' included, where possible) and CV line (2 in 3 a line hinting at
  * the trait if one exists, else neutral; no repeat where possible).
  */
 const buildGenerated = (rng: Rng, regulars: readonly ShiftWorker[], content: ContentPack): ShiftWorker[] => {
   const usedNames = new Set<string>(regulars.map((r) => r.name));
-  const cast = SKILLS.flatMap((s) => content.characters[s]);
-  const unused = (list: readonly CharacterDef[]): CharacterDef[] => list.filter((c) => !usedNames.has(c.name));
+  const cast: CharacterDef[] = SKILLS.flatMap((s) => content.characters[s]);
   const usedTraits = new Set<TraitDef>(
     content.traits.filter((t) => regulars.some((r) => r.quirk.id === t.id))
   );
@@ -1777,11 +1781,7 @@ const buildGenerated = (rng: Rng, regulars: readonly ShiftWorker[], content: Con
   const neutral = content.cvLines.filter((line) => line.traitId === null);
   const out: ShiftWorker[] = [];
   for (let i = 0; i < GENERATED_PER_SHIFT; i++) {
-    const skills = { ...(pickOne(rng, SKILL_BUILDS) ?? { muscle: 3, brains: 3, charm: 3 }) };
-    const top = Math.max(skills.muscle, skills.brains, skills.charm);
-    const topSkill = pickOne(rng, SKILLS.filter((s) => skills[s] === top)) ?? 'muscle';
-    const own = unused(content.characters[topSkill]);
-    const character = pickOne(rng, own.length > 0 ? own : unused(cast));
+    const character = pickOne(rng, cast.filter((c) => !usedNames.has(c.name)));
     if (character === undefined) throw new Error('Content has too few characters');
     usedNames.add(character.name);
     const trait = pickFresh(rng, content.traits, usedTraits);
@@ -1793,9 +1793,11 @@ const buildGenerated = (rng: Rng, regulars: readonly ShiftWorker[], content: Con
       id: generatedId(i),
       name: character.name,
       role: character.role,
+      stage: character.stage,
+      age: character.age,
       about: character.about,
       bio: line?.text ?? '',
-      skills,
+      skills: { ...character.skills },
       quirk: quirkOf(trait, pickOne(rng, trait.feedback) ?? ''),
       regular: false,
       status: 'normal',

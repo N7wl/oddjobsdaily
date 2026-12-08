@@ -35,6 +35,13 @@ export type Rating = 'great' | 'ok' | 'rejected' | 'missed';
 export type WorkerStatus = 'normal' | 'burntOut' | 'firedUp';
 
 /**
+ * How old an applicant looks, set by their stage in life: students and fresh
+ * graduates are young, a few years of work is mid, a long career is older
+ * (the only band the portrait may draw with grey hair).
+ */
+export type Age = 'young' | 'mid' | 'older';
+
+/**
  * A hidden trait. Never shown during play until the applicant has been
  * rejected and is back in the lobby (then `text` and the feedback line show).
  * `mod` applies to every needed skill on posts carrying `tag`.
@@ -55,6 +62,9 @@ export type CvLineDef = { id: string; text: string; traitId: string | null };
  * One applicant for the day. Generated applicants are built from parts
  * (name + skills + trait + CV line); regulars are fixed and come every day.
  * `role` is what they call themselves (flavour only, e.g. "Incoming CEO, ex-intern").
+ * `stage` is where they are in life ("Fresh CS grad", 24 characters at
+ * most) and `age` the band their portrait is drawn in; both are absent on
+ * days stored before v6.
  * `about` is the character's description, shown on their full card (absent on
  * days stored before the cast existed).
  * `bio` is the CV line shown on their card.
@@ -65,6 +75,8 @@ export type WorkerDef = {
   id: string;
   name: string;
   role: string;
+  stage?: string;
+  age?: Age;
   about?: string;
   bio: string;
   skills: Record<Skill, number>;
@@ -73,13 +85,23 @@ export type WorkerDef = {
 };
 
 /**
- * A character a generated applicant can be: who they are, never how they
- * feel about a post tag (the trait is dealt separately each day).
+ * A character a generated applicant can be: who they are (stage in life,
+ * age band, fixed skills of 1-5 summing to 9), never how they feel about a
+ * post tag (the trait is dealt separately each day).
  */
-export type CharacterDef = { name: string; role: string; about: string };
+export type CharacterDef = {
+  name: string;
+  stage: string;
+  age: Age;
+  role: string;
+  about: string;
+  skills: Record<Skill, number>;
+};
 
 /** A regular: fixed person, fixed trait, a few CV lines to rotate through. */
-export type RegularDef = Omit<WorkerDef, 'about' | 'bio' | 'quirk' | 'regular'> & {
+export type RegularDef = Omit<WorkerDef, 'stage' | 'age' | 'about' | 'bio' | 'quirk' | 'regular'> & {
+  stage: string;
+  age: Age;
   about: string;
   traitId: string;
   bios: string[];

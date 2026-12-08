@@ -52,9 +52,13 @@ S2. One counted attempt per player per day; first submission is final.
 - Arrivals over hours 0-6, at most 3 per hour, 2-3 at hour 0, none at hour 7. Patience 1-2.
 - No post repeats within 3 days (as the v3 deal).
 - Applicants: 3 regulars (always, in the 9am lobby, CV line rotates by day) + 12 generated
-  (2 in the lobby, 10 walk-ins). Generated = name (no repeat within a day) + skills (1-5, sum 9)
-  + trait (no repeat within a day where possible) + CV line (2 in 3: a line hinting that trait if
-  one exists; else neutral) + role text picked by their top skill. Ids are stable per day.
+  (2 in the lobby, 10 walk-ins). Generated = a character from the cast (no repeat within a day),
+  who keeps their own name, role, stage in life and fixed skills (1-5, sum 9, the same every
+  day: Mogger is always People 5) + trait (no repeat within a day where possible) + CV line
+  (2 in 3: a line hinting that trait if one exists; else neutral). Ids are stable per day.
+  Across the cast every skill build appears on 2 or 3 characters, so a day is as mixed as
+  random dealing was. Regulars: OpenToWork Code 5 Logic 3 People 1, Vibecoder 2/4/3,
+  Larper 1/3/5.
 - Quality gate as v3 (retry with salt+1): tune thresholds so a careful player can reach 3 stars
   and greedy lands roughly 45-85% of perfect. Generation under 2 s on a laptop.
 - Status: community modifiers apply to the 3 regulars only (most used yesterday = burntOut,

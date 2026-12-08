@@ -6,6 +6,7 @@ import { GAME_NAME } from './config.ts';
 import { CONTENT } from './content/index.ts';
 import {
   GENERATED_SKILL_SUM,
+  SKILL_BUILDS,
   LAUNCH_DAY,
   allApplicants,
   applicantStates,
@@ -489,6 +490,11 @@ void test('generated applicants: skills 1-5 summing to 9, names and traits uniqu
       const character = must(cast.find((c) => c.name === w.name));
       assert.equal(w.role, character.role);
       assert.equal(w.about, character.about);
+      // The character's own skills, stage and age, the same every day.
+      assert.deepEqual(w.skills, character.skills);
+      assert.equal(w.stage, character.stage);
+      assert.equal(w.age, character.age);
+      assert.ok(SKILL_BUILDS.some((b) => b.muscle === s.muscle && b.brains === s.brains && b.charm === s.charm));
       assert.ok(traitIds.has(w.quirk.id));
       const trait = must(CONTENT.traits.find((t) => t.id === w.quirk.id));
       assert.ok(trait.feedback.includes(w.quirk.feedback));

@@ -1,18 +1,22 @@
 // The three regulars. They sit in the 9am lobby every day, so players learn
-// them: fixed skills, a fixed hidden trait, an `about` line, and a CV line
+// them: fixed skills, a fixed hidden trait, a `stage` (where they are in
+// life) with its `age` band, an `about` line, and a CV line
 // that rotates by day and hints at the trait. Their names are not in
 // CHARACTERS.
 import type { RegularDef } from '../types.ts';
 
 export const REGULARS: RegularDef[] = [
-  // The graduate with the green banner. Knows every job post by heart and
-  // tells everyone, clients included, exactly what is wrong with them.
+  // The graduate with the green banner. Can really code, knows every job post
+  // by heart and tells everyone, clients included, exactly what is wrong with
+  // them: all Code, no People.
   {
     id: 'opentowork',
     name: 'OpenToWork',
+    stage: 'Fresh CS grad',
+    age: 'young',
     role: 'Applied to 500 jobs. 499 said no.',
     about: 'Still waiting to hear back on the last one. Knows the requirements of every job ever posted. Says the market is cooked.',
-    skills: { muscle: 3, brains: 4, charm: 2 },
+    skills: { muscle: 5, brains: 3, charm: 1 },
     traitId: 'clients-blunt',
     bios: [
       'Applied to 800 jobs this month. Locked in. Zero replies. Chat, am I cooked?',
@@ -23,13 +27,16 @@ export const REGULARS: RegularDef[] = [
       'Entry level, needs 5 years of experience. Pointed this out. Was not thanked.',
     ],
   },
-  // Ships an app a day and has not read a line of any of them.
+  // Ships an app a day and has not read a line of any of them: the ideas are
+  // fine, the code is the bot's.
   {
     id: 'vibecoder',
     name: 'Vibecoder',
+    stage: '2nd year CS student',
+    age: 'young',
     role: 'Ships fast, reads none of it',
     about: 'Shipped 40 apps and wrote none of them. Calls the bot "my senior engineer". The bot has not agreed to this.',
-    skills: { muscle: 5, brains: 3, charm: 1 },
+    skills: { muscle: 2, brains: 4, charm: 3 },
     traitId: 'ai-pilled',
     bios: [
       'Shipped 6 apps this week. Could not tell you how a single one works.',
@@ -44,6 +51,8 @@ export const REGULARS: RegularDef[] = [
   {
     id: 'larper',
     name: 'Larper',
+    stage: 'Final year, ex-intern',
+    age: 'young',
     role: 'Incoming CEO, ex-intern',
     about: 'Building in stealth since 2022. Nobody has seen the product, Larper included. Never misses a lanyard or a group photo.',
     skills: { muscle: 1, brains: 3, charm: 5 },
