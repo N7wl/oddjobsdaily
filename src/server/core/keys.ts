@@ -7,10 +7,14 @@ import { teamKey } from '../../shared/engine';
  * Per-day game data carries a schema version {V}, so data written under
  * other rules is never read back or mixed into the counts:
  *
- *   v6c  "Recruiting Heaven", the job-hunt cast, with chemistry
+ *   v7c  "Recruiting Heaven", the job-hunt cast, with chemistry
  *        (CHEMISTRY_ENABLED true)
- *   v6   "Recruiting Heaven", the job-hunt cast, without chemistry
+ *   v7   "Recruiting Heaven", the job-hunt cast, without chemistry
  *        (CHEMISTRY_ENABLED false)
+ *   v6c/v6 dealt generated applicants a random skill build and had the
+ *        regulars' old skills. A frozen puzzle holds its applicants, so
+ *        they are never read: the day characters got fixed skills, a
+ *        stage and an age was rebuilt.
  *   v5c/v5 were the same game before the post, CV and feedback texts were
  *        rewritten. A frozen puzzle holds its texts, so they are never
  *        read: the day of the rewrite was rebuilt with the new lines.
@@ -70,7 +74,7 @@ import { teamKey } from '../../shared/engine';
  */
 
 /** Version of the per-day game data: follows CHEMISTRY_ENABLED (see above). */
-const V = CHEMISTRY_ENABLED ? 'v6c' : 'v6';
+const V = CHEMISTRY_ENABLED ? 'v7c' : 'v7';
 /** Version of the day's post keys: the theme, never the chemistry flag. */
 const POST_V = 'v5';
 

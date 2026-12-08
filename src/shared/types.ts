@@ -64,7 +64,7 @@ export type CvLineDef = { id: string; text: string; traitId: string | null };
  * `role` is what they call themselves (flavour only, e.g. "Incoming CEO, ex-intern").
  * `stage` is where they are in life ("Fresh CS grad", 24 characters at
  * most) and `age` the band their portrait is drawn in; both are absent on
- * days stored before v6.
+ * days stored before v7.
  * `about` is the character's description, shown on their full card (absent on
  * days stored before the cast existed).
  * `bio` is the CV line shown on their card.
