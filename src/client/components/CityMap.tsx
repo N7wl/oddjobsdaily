@@ -3,20 +3,17 @@ import { GAME_NAME } from '../../shared/config';
 import { teamLabel } from '../../shared/engine';
 import type { Rating, ShiftWorker } from '../../shared/types';
 import {
-  BUILDING_DOWN,
-  BUILDING_UP,
-  BUILDING_W,
   DISTRICTS,
-  type District,
   type MapItem,
   SLIP_H,
   SLIP_W,
-  buildingPoint,
+  SLOTS,
   cityGeometry,
-  finishedAt,
+  lotPoint,
   routePoints,
-  spotPoint,
+  slipBox,
 } from '../lib/cityLayout';
+import { ROLE_LABELS } from '../../shared/config';
 import { RATING_LABEL, hourLabel, money } from '../lib/format';
 import type { BoardItem } from '../lib/shiftState';
 import { CityBuildings, CityClouds, CityDefs, CityGround } from './CityArt';
@@ -64,21 +61,18 @@ const spokenResult = (item: BoardItem, applicants: ShiftWorker[]): string => {
   return `${item.job.title}: ${teamLabel(sentTo(applicants, item).map((w) => w.name))}, ${RATING_LABEL[stampOf(item)].toLowerCase()}, ${money(result.earned)} earned`;
 };
 
-/** Stamps shown on one building; older ones are counted. */
-const STAMPS_SHOWN = 2;
-
 /**
- * The city map: downtown seen from the agency's side of the sky. Display
- * only; every decision is made by PlayScreen. Each post is a slip pinned
- * beside the building of its first tag, a route runs from the tower to
- * every building someone is interviewing at, next hour's posts are dimmed
- * markers, and a finished post leaves its stamp on the building.
+ * The city map: a dense downtown seen from the agency's side of the sky,
+ * with the agency tower in the middle. Display only; every decision is made
+ * by PlayScreen. Each post is a card standing on the roof of a building (the
+ * landmark of its first tag when that roof is free, the golden tower for
+ * the Big Tech post). A route runs from the tower to every building someone
+ * is interviewing at, next hour's posts are dimmed markers on their roofs,
+ * and a finished post leaves its stamp where its card stood.
  */
 export const CityMap = ({ items, hour, applicants, selectedJobId, onTapPost }: CityMapProps) => {
   const boxRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size | null>(null);
-  // Which finished post a building opens next: each tap moves on to an older one.
-  const [turns, setTurns] = useState<Record<string, number>>({});
 
   useLayoutEffect(() => {
     const el = boxRef.current;
@@ -100,18 +94,9 @@ export const CityMap = ({ items, hour, applicants, selectedJobId, onTapPost }: C
   const slips = items.filter((i) => i.at !== null && i.state !== 'preview' && i.state !== 'done');
   const soon = items.filter((i) => i.at !== null && i.state === 'preview');
   const open = items.filter((i) => i.state === 'open').length;
-  const away = DISTRICTS.filter((d) =>
-    items.some((i) => (i.state === 'sent' || i.state === 'out') && i.home.id === d.id)
-  );
-  const finished = DISTRICTS.map((d) => ({ d, done: finishedAt(items, d) })).filter((f) => f.done.length > 0);
+  const done = items.filter((i) => i.at !== null && i.state === 'done');
+  const away = items.filter((i) => i.at !== null && (i.state === 'sent' || i.state === 'out'));
   const soonWhere = [...new Set(soon.map((i) => i.home.spoken))];
-
-  const tapBuilding = (d: District, done: MapItem[]) => {
-    const item = done[(turns[d.id] ?? 0) % done.length];
-    if (!item) return;
-    setTurns((t) => ({ ...t, [d.id]: ((t[d.id] ?? 0) + 1) % done.length }));
-    onTapPost(item);
-  };
 
   return (
     <section aria-label="City map" className="city-map relative min-h-0 flex-1 overflow-hidden">
@@ -127,15 +112,17 @@ export const CityMap = ({ items, hour, applicants, selectedJobId, onTapPost }: C
             >
               <CityDefs />
               <CityGround g={g} />
-              {away.map((d) => {
-                const points = routePoints(g, d);
+              {away.map((item) => {
+                const slot = SLOTS[item.at ?? -1];
+                if (!slot) return null;
+                const points = routePoints(g, slot.lot);
                 const end = points[points.length - 1];
                 const line = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
                 return (
-                  <g key={d.id} className="city-route" data-district={d.id}>
-                    <polyline points={line} className="city-route-case" strokeWidth={5.5 * g.unit} />
-                    <polyline points={line} className="city-route-line" strokeWidth={2.6 * g.unit} />
-                    {end && <circle cx={end.x} cy={end.y} r={3.4 * g.unit} className="city-route-end" />}
+                  <g key={item.job.id} className="city-route" data-job-id={item.job.id}>
+                    <polyline points={line} className="city-route-case" strokeWidth={5 * g.unit} />
+                    <polyline points={line} className="city-route-line" strokeWidth={2.4 * g.unit} />
+                    {end && <circle cx={end.x} cy={end.y} r={3 * g.unit} className="city-route-end" />}
                   </g>
                 );
               })}
@@ -151,74 +138,47 @@ export const CityMap = ({ items, hour, applicants, selectedJobId, onTapPost }: C
               {GAME_NAME}
             </p>
             {DISTRICTS.map((d) => {
-              const at = buildingPoint(g, d);
+              const at = lotPoint(g, d.lot);
               return (
                 <p
                   key={d.id}
                   className="city-sign"
                   aria-hidden="true"
-                  style={{
-                    left: at.x,
-                    top: at.y + BUILDING_DOWN * g.unit,
-                    fontSize: 10 * g.slip,
-                    maxWidth: BUILDING_W * g.unit + 2,
-                  }}
+                  style={{ left: at.x, top: at.y + 9 * g.unit, fontSize: 8.5 * g.slip }}
                 >
-                  {d.label.map((line) => (
-                    <span key={line}>{line}</span>
-                  ))}
+                  <span>{d.label}</span>
                 </p>
               );
             })}
 
-            {finished.map(({ d, done }) => {
-              const at = buildingPoint(g, d);
-              const shown = done.slice(0, STAMPS_SHOWN);
-              const w = Math.max(44, BUILDING_W * g.unit);
-              const h = Math.max(44, (BUILDING_UP + BUILDING_DOWN - 6) * g.unit);
+            {done.map((item) => {
+              if (item.at === null) return null;
+              const box = slipBox(g, item.at);
+              const rating = stampOf(item);
               return (
                 <button
-                  key={d.id}
+                  key={item.job.id}
                   type="button"
                   className="city-done"
-                  data-district={d.id}
-                  data-selected={done.some((i) => i.job.id === selectedJobId)}
-                  aria-label={`${done.length === 1 ? 'Finished post' : `${done.length} finished posts`} at ${d.spoken}. ${done
-                    .map((i) => spokenResult(i, applicants))
-                    .join('. ')}. Open the report${done.length > 1 ? '; tap again for the next one' : ''}.`}
-                  onClick={() => tapBuilding(d, done)}
-                  style={{
-                    left: at.x - w / 2,
-                    top: at.y + (BUILDING_DOWN - 2) * g.unit - h,
-                    width: w,
-                    height: h,
-                    fontSize: 8 * g.slip,
-                  }}
+                  data-job-id={item.job.id}
+                  data-selected={item.job.id === selectedJobId}
+                  aria-label={`Finished post at ${item.home.spoken}. ${spokenResult(item, applicants)}. Open the report.`}
+                  onClick={() => onTapPost(item)}
+                  style={{ left: box.x0, top: box.y0, width: box.x1 - box.x0, height: box.y1 - box.y0, fontSize: 9 * g.slip }}
                 >
-                  {shown
-                    .map((item, i) => (
-                      <span
-                        key={item.job.id}
-                        className={`city-stamp anim-thunk ${RATE_CLASS[stampOf(item)]}`}
-                        data-depth={i}
-                        aria-hidden="true"
-                      >
-                        {RATING_LABEL[stampOf(item)]}
-                      </span>
-                    ))
-                    .reverse()}
-                  {done.length > STAMPS_SHOWN && (
-                    <span className="city-more" aria-hidden="true">
-                      +{done.length - STAMPS_SHOWN}
-                    </span>
-                  )}
+                  <span className={`city-stamp anim-thunk ${RATE_CLASS[rating]}`} aria-hidden="true">
+                    {RATING_LABEL[rating]}
+                  </span>
+                  <span className="city-earned" aria-hidden="true">
+                    {ROLE_LABELS[item.job.role]} +{money(item.result?.earned ?? 0)}
+                  </span>
                 </button>
               );
             })}
 
             {soon.map((item) => {
               if (item.at === null) return null;
-              const p = spotPoint(g, item.at);
+              const p = { x: (slipBox(g, item.at).x0 + slipBox(g, item.at).x1) / 2, y: (slipBox(g, item.at).y0 + slipBox(g, item.at).y1) / 2 };
               return (
                 <div
                   key={item.job.id}
@@ -240,7 +200,8 @@ export const CityMap = ({ items, hour, applicants, selectedJobId, onTapPost }: C
 
             {slips.map((item) => {
               if (item.at === null) return null;
-              const p = spotPoint(g, item.at);
+              const box = slipBox(g, item.at);
+              const p = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
               return (
                 <MapSlip
                   key={item.job.id}
@@ -251,7 +212,6 @@ export const CityMap = ({ items, hour, applicants, selectedJobId, onTapPost }: C
                   hour={hour}
                   sent={sentTo(applicants, item)}
                   selected={item.job.id === selectedJobId}
-                  borrowed={DISTRICTS[item.at.district]?.id !== item.home.id}
                   onTap={() => onTapPost(item)}
                 />
               );
@@ -270,8 +230,9 @@ export const CityMap = ({ items, hour, applicants, selectedJobId, onTapPost }: C
         </p>
       )}
       <p className="sr-only">
-        The agency tower is in the middle. Around it:{' '}
-        {listOf(DISTRICTS.map((d) => `${d.label.join(' ')}, ${d.spoken}`))}.
+        The agency tower is in the middle of a dense downtown. Each post is a card on the roof of a building.
+        Landmarks:{' '}
+        {listOf(DISTRICTS.map((d) => `${d.label}, ${d.spoken}`))}.
       </p>
     </section>
   );

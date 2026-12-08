@@ -1,15 +1,18 @@
 import { type ReactNode, memo } from 'react';
 import {
+  BIG_ROOF,
   type CityGeometry,
-  DISTRICTS,
-  type District,
   type DistrictId,
-  blockOf,
-  buildingPoint,
+  type Lot,
+  type LotKind,
+  OFFICE_ROOF,
+  lotKind,
+  lotPoint,
   project,
+  visibleLots,
 } from '../lib/cityLayout';
 
-// The downtown drawing: flat ground, then every building as boxes with a
+// The downtown drawing: flat ground, then every lot's building as boxes with a
 // lit top, a mid left wall and a shaded right wall (the light comes from
 // the top left). Inline SVG only; every colour is a variable set in
 // city.css from the theme tokens.
@@ -447,6 +450,217 @@ const DRAW: Record<DistrictId, Draw> = {
 };
 
 // ---------------------------------------------------------------------------
+// Buildings that carry a post without being a landmark, and the scenery
+// ---------------------------------------------------------------------------
+
+const GOLD: Paint = { top: 'var(--gold-t)', left: 'var(--gold-l)', right: 'var(--gold-r)' };
+const PAINTS: Paint[] = [WHITE, STEEL, NAVY, COBALT, WHITE, GLASS, NAVY];
+
+const paintOf = (n: number): Paint => PAINTS[n % PAINTS.length] ?? WHITE;
+const darkOf = (paint: Paint, wall: 'left' | 'right'): string =>
+  paint === NAVY ? 'var(--win-dark)' : paint === GLASS ? 'var(--white-t)' : wall === 'left' ? 'var(--glass-l)' : 'var(--glass-r)';
+
+/**
+ * Window lights of a block: a navy block glows at night-shift strength, a
+ * pale one shows glass with the odd lamp on, so the only gold building in
+ * town is the Big Tech tower.
+ */
+const windowsOf =
+  (paint: Paint, seed: number, wall: 'left' | 'right') =>
+  (c: number, r: number): string => {
+    const on = lit(c, r, seed) && (paint === NAVY || (c * 3 + r * 5 + seed) % 4 === 0);
+    return on ? LIT : darkOf(paint, wall);
+  };
+
+type BoxProps = {
+  pr: Proj;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  z0?: number;
+  z1: number;
+  paint: Paint;
+  seed: number;
+  /** Rows of windows; 0 for a blank wall. */
+  rows: number;
+  cols?: number;
+};
+
+/** A box with a grid of windows on both walls in view. */
+const WindowBox = ({ pr, x0, y0, x1, y1, z0 = 0, z1, paint, seed, rows, cols = 3 }: BoxProps) => (
+  <>
+    <Block pr={pr} x0={x0} y0={y0} x1={x1} y1={y1} z0={z0} z1={z1} paint={paint} />
+    {rows > 0 && (
+      <>
+        <Windows pr={pr} wall="left" at={y1} a={x0 + 1} b={x1 - 1} z0={z0 + 2} z1={z1 - 1.5} cols={cols} rows={rows} fill={windowsOf(paint, seed, 'left')} />
+        <Windows pr={pr} wall="right" at={x1} a={y1 - 1} b={y0 + 1} z0={z0 + 2} z1={z1 - 1.5} cols={cols} rows={rows} fill={windowsOf(paint, seed + 3, 'right')} opacity={0.85} />
+      </>
+    )}
+  </>
+);
+
+const floors = (h: number): number => Math.max(1, Math.floor((h - 3) / 6.5));
+
+/** A plain office block whose flat roof carries a post: a rim and a landing mark. */
+const office = (pr: Proj, u: number, seed: number): ReactNode => {
+  const paint = [WHITE, STEEL, COBALT, WHITE, GLASS, STEEL, WHITE][seed % 7] ?? WHITE;
+  const pad = pr(0, 0, OFFICE_ROOF + 1.4);
+  return (
+    <>
+      <Shadow pr={pr} x0={-13} y0={-13} x1={13} y1={13} h={OFFICE_ROOF} />
+      <WindowBox pr={pr} x0={-13} y0={-13} x1={13} y1={13} z1={OFFICE_ROOF} paint={paint} seed={seed} rows={3} cols={4} />
+      <LeftQuad pr={pr} at={13} a={-3.5} b={3.5} z0={0} z1={6} fill="var(--navy-r)" />
+      <Block pr={pr} x0={-13.6} y0={-13.6} x1={13.6} y1={13.6} z0={OFFICE_ROOF} z1={OFFICE_ROOF + 1.4} paint={NAVY} />
+      <ellipse cx={n1(pad[0])} cy={n1(pad[1])} rx={n1(8 * u)} ry={n1(3.6 * u)} fill="none" stroke="var(--white-t)" strokeWidth={n1(1.2 * u)} opacity={0.8} />
+    </>
+  );
+};
+
+/** The golden Big Tech tower: a stepped crown, gold glass, a mast. */
+const bigTech = (pr: Proj, u: number): ReactNode => {
+  const tip = pr(0, 0, BIG_ROOF);
+  return (
+    <>
+      <Shadow pr={pr} x0={-14} y0={-14} x1={14} y1={14} h={BIG_ROOF} />
+      <Block pr={pr} x0={-14} y0={-14} x1={14} y1={14} z1={7} paint={WHITE} />
+      <LeftQuad pr={pr} at={14} a={-4} b={4} z0={0} z1={6} fill={LIT} />
+      <Block pr={pr} x0={-12} y0={-12} x1={12} y1={12} z0={7} z1={46} paint={GOLD} />
+      <Windows pr={pr} wall="left" at={12} a={-11} b={11} z0={9} z1={45} cols={4} rows={6} fill={(c, r) => (lit(c, r, 1) ? 'var(--white-t)' : 'var(--gold-d)')} />
+      <Windows pr={pr} wall="right" at={12} a={11} b={-11} z0={9} z1={45} cols={4} rows={6} fill={(c, r) => (lit(c, r, 4) ? 'var(--gold-t)' : 'var(--gold-d)')} opacity={0.9} />
+      <Block pr={pr} x0={-12.6} y0={-12.6} x1={12.6} y1={12.6} z0={46} z1={48} paint={WHITE} />
+      <Block pr={pr} x0={-9} y0={-9} x1={9} y1={9} z0={48} z1={55} paint={GOLD} />
+      <Block pr={pr} x0={-5.5} y0={-5.5} x1={5.5} y1={5.5} z0={55} z1={BIG_ROOF} paint={GOLD} />
+      <line x1={n1(tip[0])} y1={n1(tip[1])} x2={n1(tip[0])} y2={n1(tip[1] - 9 * u)} stroke="var(--gold-r)" strokeWidth={n1(1.2 * u)} strokeLinecap="round" />
+    </>
+  );
+};
+
+type Scenery = Extract<LotKind, { kind: 'scenery' }>;
+
+/** One lot of scenery: a building (or two) of one of eight shapes. */
+const scenery = (pr: Proj, u: number, k: Scenery): ReactNode => {
+  const h = k.height;
+  const paint = paintOf(k.paint);
+  const other = paintOf(k.paint + 2);
+  switch (k.shape) {
+    case 'slab': {
+      const d = k.seed % 2 === 0 ? 12 : 9;
+      return (
+        <>
+          <Shadow pr={pr} x0={-13} y0={-d} x1={13} y1={d} h={h} />
+          <WindowBox pr={pr} x0={-13} y0={-d} x1={13} y1={d} z1={h} paint={paint} seed={k.seed} rows={floors(h)} cols={4} />
+          <Block pr={pr} x0={-8} y0={-d + 2} x1={-2} y1={-d + 7} z0={h} z1={h + 3} paint={STEEL} />
+        </>
+      );
+    }
+    case 'stepped': {
+      const mid = h * 0.6;
+      return (
+        <>
+          <Shadow pr={pr} x0={-13} y0={-13} x1={13} y1={13} h={h * 0.8} />
+          <WindowBox pr={pr} x0={-13} y0={-13} x1={13} y1={13} z1={mid} paint={paint} seed={k.seed} rows={floors(mid)} cols={4} />
+          <WindowBox pr={pr} x0={-8.5} y0={-8.5} x1={8.5} y1={8.5} z0={mid} z1={h} paint={other} seed={k.seed + 1} rows={floors(h - mid)} />
+        </>
+      );
+    }
+    case 'twin':
+      return (
+        <>
+          <Shadow pr={pr} x0={-13} y0={-9} x1={-2} y1={9} h={h} />
+          <WindowBox pr={pr} x0={-13} y0={-9} x1={-2} y1={9} z1={h} paint={paint} seed={k.seed} rows={floors(h)} cols={2} />
+          <Shadow pr={pr} x0={3} y0={-9} x1={13} y1={9} h={h * 0.7} />
+          <WindowBox pr={pr} x0={3} y0={-9} x1={13} y1={9} z1={h * 0.7} paint={other} seed={k.seed + 2} rows={floors(h * 0.7)} cols={2} />
+        </>
+      );
+    case 'glass': {
+      const lines: ReactNode[] = [];
+      for (const x of [-6, 0, 6]) {
+        const a = pr(x, 12, 0);
+        const b = pr(x, 12, h);
+        const c = pr(12, x, 0);
+        const d = pr(12, x, h);
+        lines.push(<line key={`l${x}`} x1={n1(a[0])} y1={n1(a[1])} x2={n1(b[0])} y2={n1(b[1])} />);
+        lines.push(<line key={`r${x}`} x1={n1(c[0])} y1={n1(c[1])} x2={n1(d[0])} y2={n1(d[1])} />);
+      }
+      for (let z = 8; z < h - 2; z += 8) {
+        const a = pr(-12, 12, z);
+        const b = pr(12, 12, z);
+        const c = pr(12, -12, z);
+        lines.push(<polyline key={`z${z}`} points={`${n1(a[0])},${n1(a[1])} ${n1(b[0])},${n1(b[1])} ${n1(c[0])},${n1(c[1])}`} fill="none" />);
+      }
+      return (
+        <>
+          <Shadow pr={pr} x0={-12} y0={-12} x1={12} y1={12} h={h} />
+          <Block pr={pr} x0={-12} y0={-12} x1={12} y1={12} z1={h} paint={GLASS} />
+          <g stroke="var(--white-t)" strokeWidth={n1(0.8 * u)} opacity={0.9}>
+            {lines}
+          </g>
+          <Block pr={pr} x0={-12.6} y0={-12.6} x1={12.6} y1={12.6} z0={h} z1={h + 1.4} paint={k.seed % 2 === 0 ? WHITE : COBALT} />
+        </>
+      );
+    }
+    case 'low':
+      return (
+        <>
+          <Shadow pr={pr} x0={-14} y0={-12} x1={14} y1={12} h={h} />
+          <Block pr={pr} x0={-14} y0={-12} x1={14} y1={12} z1={h} paint={{ top: other.top, left: WHITE.left, right: WHITE.right }} />
+          <LeftQuad pr={pr} at={12} a={-14} b={14} z0={h - 2.4} z1={h} fill={other.left} />
+          <RightQuad pr={pr} at={14} a={12} b={-12} z0={h - 2.4} z1={h} fill={other.right} />
+          <LeftQuad pr={pr} at={12} a={-11} b={-3} z0={1.5} z1={h - 4} fill="var(--glass-l)" />
+          <LeftQuad pr={pr} at={12} a={2} b={6} z0={0} z1={h - 4} fill="var(--navy-l)" />
+          <RightQuad pr={pr} at={14} a={8} b={-8} z0={2} z1={h - 4} fill="var(--glass-r)" />
+          <Block pr={pr} x0={-9} y0={-8} x1={-3} y1={-3} z0={h} z1={h + 3} paint={STEEL} />
+        </>
+      );
+    case 'silo': {
+      const tank = (x: number, y: number, r: number, hh: number) => {
+        const base = pr(x, y, 0);
+        const rx = r * u;
+        const ry = r * 0.45 * u;
+        const top = base[1] - hh * u;
+        return (
+          <g key={`${x}`}>
+            <ellipse cx={n1(base[0] + rx * 0.5)} cy={n1(base[1] + ry * 0.3)} rx={n1(rx * 1.3)} ry={n1(ry * 1.1)} fill={SHADE} />
+            <rect x={n1(base[0] - rx)} y={n1(top)} width={n1(rx * 2)} height={n1(hh * u)} fill={paint.left} />
+            <rect x={n1(base[0])} y={n1(top)} width={n1(rx)} height={n1(hh * u)} fill={paint.right} />
+            <ellipse cx={n1(base[0])} cy={n1(base[1])} rx={n1(rx)} ry={n1(ry)} fill={paint.right} />
+            <rect x={n1(base[0] - rx)} y={n1(top + 3 * u)} width={n1(rx * 2)} height={n1(1.8 * u)} fill="var(--cobalt-l)" />
+            <ellipse cx={n1(base[0])} cy={n1(top)} rx={n1(rx)} ry={n1(ry)} fill={paint.top} />
+          </g>
+        );
+      };
+      return (
+        <>
+          {tank(-6, -4, 7, h)}
+          {tank(6, 4, 6, h * 0.75)}
+        </>
+      );
+    }
+    case 'ell':
+      return (
+        <>
+          <Shadow pr={pr} x0={-13} y0={-13} x1={13} y1={-1} h={h} />
+          <WindowBox pr={pr} x0={-13} y0={-13} x1={13} y1={-1} z1={h} paint={paint} seed={k.seed} rows={floors(h)} cols={4} />
+          <Shadow pr={pr} x0={1} y0={-1} x1={13} y1={13} h={h * 0.6} />
+          <WindowBox pr={pr} x0={1} y0={-1} x1={13} y1={13} z1={h * 0.6} paint={other} seed={k.seed + 1} rows={floors(h * 0.6)} cols={2} />
+        </>
+      );
+    case 'spire': {
+      const tip = pr(0, 0, h + 5);
+      return (
+        <>
+          <Shadow pr={pr} x0={-10} y0={-10} x1={10} y1={10} h={h * 0.8} />
+          <WindowBox pr={pr} x0={-10} y0={-10} x1={10} y1={10} z1={h} paint={paint} seed={k.seed} rows={floors(h)} />
+          <Block pr={pr} x0={-6} y0={-6} x1={6} y1={6} z0={h} z1={h + 5} paint={other} />
+          <line x1={n1(tip[0])} y1={n1(tip[1])} x2={n1(tip[0])} y2={n1(tip[1] - 8 * u)} stroke="var(--navy-r)" strokeWidth={n1(1 * u)} strokeLinecap="round" />
+        </>
+      );
+    }
+  }
+};
+
+// ---------------------------------------------------------------------------
 // The agency tower
 // ---------------------------------------------------------------------------
 
@@ -484,33 +698,18 @@ const Tower = ({ g }: { g: CityGeometry }) => {
 };
 
 // ---------------------------------------------------------------------------
-// Ground: blocks, streets, the park
+// Ground: lots, streets, the parks
 // ---------------------------------------------------------------------------
 
-type Lot = 'paved' | 'park' | 'square';
+/** Half a lot's pavement, in lots: the rest is street. */
+const PAD = 0.4;
 
-const lotOf = (x: number, y: number): Lot => {
-  if ((x === 1 && y === 1) || (x === 2 && y === 2)) return 'park';
-  if (x === -1 && y === -1) return 'square';
-  return 'paved';
-};
-
-const LOT_FILL: Record<Lot, string> = {
-  paved: 'var(--pad)',
-  park: 'var(--lawn)',
-  square: 'var(--pad-light)',
-};
-
-/** Half a block's pavement, in blocks: the rest is street. */
-const PAD = 0.41;
-const RANGE = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
-
-const corners = (g: CityGeometry, x: number, y: number, dy: number, half = PAD): string =>
+const corners = (g: CityGeometry, lot: Lot, dy: number, half = PAD): string =>
   [
-    [x - half, y - half],
-    [x + half, y - half],
-    [x + half, y + half],
-    [x - half, y + half],
+    [lot.i - half, lot.j - half],
+    [lot.i + half, lot.j - half],
+    [lot.i + half, lot.j + half],
+    [lot.i - half, lot.j + half],
   ]
     .map(([a, b]) => {
       const p = project(g, { x: a ?? 0, y: b ?? 0 });
@@ -518,110 +717,102 @@ const corners = (g: CityGeometry, x: number, y: number, dy: number, half = PAD):
     })
     .join(' ');
 
-/** Park trees, in blocks from the park's centre, back to front. */
+/** Park trees, in lots from the park's centre, back to front: [x, y, size]. */
 const PARK_TREES: [number, number, number][] = [
-  [-0.3, -0.3, 6.2],
-  [0.02, -0.34, 5],
-  [-0.34, 0.02, 5.4],
-  [0.3, -0.1, 5.6],
-  [-0.1, 0.3, 6],
-  [0.32, 0.22, 5],
-  [0.16, 0.36, 5.6],
-];
-
-/** Trees on a district block's inner corner: [towards the tower along x, along y, size]. */
-const CORNER_TREES: [number, number, number][] = [
-  [0.33, 0.25, 4.6],
-  [0.25, 0.35, 3.8],
+  [-0.3, -0.3, 4.6],
+  [0.04, -0.34, 3.8],
+  [-0.34, 0.04, 4],
+  [0.3, -0.08, 4.2],
+  [-0.08, 0.3, 4.4],
+  [0.32, 0.24, 3.8],
 ];
 
 const SQUARE_TREES: [number, number, number][] = [
-  [-0.3, 0.3, 5.4],
-  [0.3, -0.3, 5.4],
-  [-0.12, 0.38, 4.6],
-  [0.38, -0.12, 4.6],
+  [-0.3, 0.3, 3.8],
+  [0.3, -0.3, 3.8],
 ];
 
 /** A few cars on the streets: [world x, world y, runs along x?, paint]. */
+const YELLOW: Paint = { top: 'var(--lit)', left: 'var(--lit-r)', right: 'var(--lit-r)' };
 const CARS: [number, number, boolean, Paint][] = [
-  [0.5, -0.22, false, { top: 'var(--lit)', left: 'var(--lit-r)', right: 'var(--lit-r)' }],
+  [0.5, -0.22, false, YELLOW],
   [-0.2, 0.5, true, WHITE],
   [0.3, 1.5, true, COBALT],
   [-0.5, -0.9, false, WHITE],
   [1.5, 0.75, false, COBALT],
-  [-0.75, -1.5, true, { top: 'var(--lit)', left: 'var(--lit-r)', right: 'var(--lit-r)' }],
+  [-0.75, -1.5, true, YELLOW],
+  [-1.5, 0.3, false, WHITE],
+  [0.8, -1.5, true, COBALT],
+  [2.5, 1.2, false, YELLOW],
+  [-1.2, 2.5, true, WHITE],
+  [2.2, -0.5, true, WHITE],
+  [-2.5, -0.3, false, COBALT],
 ];
 
 export const CityGround = memo(function CityGround({ g }: { g: CityGeometry }) {
   const u = g.unit;
-  const lots = RANGE.flatMap((x) => RANGE.map((y) => ({ x, y }))).filter(({ x, y }) => {
-    const p = project(g, { x, y });
-    return p.x > -g.kx && p.x < g.w + g.kx && p.y > -g.ky && p.y < g.h + g.ky * 1.2;
-  });
-  const lines = RANGE.flatMap((n) => {
-    const a = project(g, { x: n + 0.5, y: -6 });
-    const b = project(g, { x: n + 0.5, y: 6 });
-    const c = project(g, { x: -6, y: n + 0.5 });
-    const d = project(g, { x: 6, y: n + 0.5 });
-    return [
+  const lots = visibleLots(g);
+  const span = lots.reduce((m, l) => Math.max(m, Math.abs(l.i), Math.abs(l.j)), 1) + 1;
+  const lines: ReactNode[] = [];
+  for (let n = -span; n < span; n++) {
+    const a = project(g, { x: n + 0.5, y: -span });
+    const b = project(g, { x: n + 0.5, y: span });
+    const c = project(g, { x: -span, y: n + 0.5 });
+    const d = project(g, { x: span, y: n + 0.5 });
+    lines.push(
       <line key={`x${n}`} x1={n1(a.x)} y1={n1(a.y)} x2={n1(b.x)} y2={n1(b.y)} />,
-      <line key={`y${n}`} x1={n1(c.x)} y1={n1(c.y)} x2={n1(d.x)} y2={n1(d.y)} />,
-    ];
-  });
-  const pond = project(g, { x: 1.08, y: 1.02 });
-  const fountain = project(g, { x: -1, y: -1 });
-  const pathA = project(g, { x: 1 - PAD, y: 1 });
-  const pathB = project(g, { x: 1 + PAD, y: 1 });
+      <line key={`y${n}`} x1={n1(c.x)} y1={n1(c.y)} x2={n1(d.x)} y2={n1(d.y)} />
+    );
+  }
   return (
     <g>
       <rect width={g.w} height={g.h} fill="var(--asphalt)" />
-      <g stroke="var(--white-t)" strokeWidth={n1(1.1 * u)} strokeDasharray={`${n1(5 * u)} ${n1(6 * u)}`} opacity={0.55}>
+      <g stroke="var(--white-t)" strokeWidth={n1(0.9 * u)} strokeDasharray={`${n1(3.5 * u)} ${n1(4.5 * u)}`} opacity={0.5}>
         {lines}
       </g>
-      {lots.map(({ x, y }) => (
-        <g key={`${x},${y}`}>
-          <polygon points={corners(g, x, y, 3 * u)} fill={lotOf(x, y) === 'park' ? 'var(--lawn-d)' : 'var(--curb)'} />
-          <polygon points={corners(g, x, y, 0)} fill={LOT_FILL[lotOf(x, y)]} />
-          {/* the pavement runs round the edge of a block; the lot inside is a shade lighter */}
-          {lotOf(x, y) === 'paved' && <polygon points={corners(g, x, y, 0, PAD - 0.055)} fill="var(--lot)" />}
-        </g>
-      ))}
-      {/* the park in front of the tower: a path, a pond, trees */}
-      <line x1={n1(pathA.x)} y1={n1(pathA.y)} x2={n1(pathB.x)} y2={n1(pathB.y)} stroke="var(--pad-light)" strokeWidth={n1(4 * u)} />
-      <ellipse cx={n1(pond.x)} cy={n1(pond.y + g.ky * 0.3)} rx={n1(g.kx * 0.2)} ry={n1(g.ky * 0.2)} fill="var(--water)" stroke="var(--pad-light)" strokeWidth={n1(1.4 * u)} />
-      {PARK_TREES.map(([dx, dy, r]) => {
-        const p = project(g, { x: 1 + dx, y: 1 + dy });
-        return <Tree key={`${dx},${dy}`} x={p.x} y={p.y} r={r * u} />;
-      })}
-      {PARK_TREES.slice(0, 5).map(([dx, dy, r]) => {
-        const p = project(g, { x: 2 + dx, y: 2 + dy });
-        return <Tree key={`far${dx},${dy}`} x={p.x} y={p.y} r={r * u} />;
-      })}
-      {/* the square behind the tower: a fountain between trees */}
-      <ellipse cx={n1(fountain.x)} cy={n1(fountain.y + g.ky * 0.42)} rx={n1(g.kx * 0.13)} ry={n1(g.ky * 0.13)} fill="var(--water)" stroke="var(--curb)" strokeWidth={n1(1.6 * u)} />
-      {SQUARE_TREES.map(([dx, dy, r]) => {
-        const p = project(g, { x: -1 + dx, y: -1 + dy });
-        return <Tree key={`sq${dx},${dy}`} x={p.x} y={p.y} r={r * u} />;
-      })}
-      {/* street trees at the corner of every district's block nearest the tower */}
-      {DISTRICTS.flatMap((d) => {
-        const b = blockOf(d);
-        return CORNER_TREES.map(([along, across, r]) => {
-          const p = project(g, { x: b.x - d.side * along, y: b.y + d.side * across });
-          return <Tree key={`${d.id}${along}`} x={p.x} y={p.y} r={r * u} />;
-        });
+      {lots.map((lot) => {
+        const k = lotKind(lot).kind;
+        const green = k === 'park';
+        const at = lotPoint(g, lot);
+        return (
+          <g key={`${lot.i},${lot.j}`}>
+            <polygon points={corners(g, lot, 2.4 * u)} fill={green ? 'var(--lawn-d)' : 'var(--curb)'} />
+            <polygon points={corners(g, lot, 0)} fill={green ? 'var(--lawn)' : k === 'square' || k === 'tower' ? 'var(--pad-light)' : 'var(--pad)'} />
+            {!green && k !== 'square' && k !== 'tower' && <polygon points={corners(g, lot, 0, PAD - 0.06)} fill="var(--lot)" />}
+            {green && (
+              <>
+                {lot.i === 1 && lot.j === 1 && (
+                  <ellipse cx={n1(at.x + g.kx * 0.1)} cy={n1(at.y + g.ky * 0.1)} rx={n1(g.kx * 0.2)} ry={n1(g.ky * 0.2)} fill="var(--water)" stroke="var(--pad-light)" strokeWidth={n1(1.2 * u)} />
+                )}
+                {PARK_TREES.map(([dx, dy, r]) => {
+                  const p = project(g, { x: lot.i + dx, y: lot.j + dy });
+                  return <Tree key={`${dx},${dy}`} x={p.x} y={p.y} r={r * u} />;
+                })}
+              </>
+            )}
+            {k === 'square' && (
+              <>
+                <ellipse cx={n1(at.x)} cy={n1(at.y)} rx={n1(g.kx * 0.17)} ry={n1(g.ky * 0.17)} fill="var(--water)" stroke="var(--curb)" strokeWidth={n1(1.4 * u)} />
+                {SQUARE_TREES.map(([dx, dy, r]) => {
+                  const p = project(g, { x: lot.i + dx, y: lot.j + dy });
+                  return <Tree key={`${dx},${dy}`} x={p.x} y={p.y} r={r * u} />;
+                })}
+              </>
+            )}
+          </g>
+        );
       })}
       {/* the far end of town fades into the sky */}
-      <rect width={g.w} height={n1(g.h * 0.22)} fill="url(#city-haze)" />
+      <rect width={g.w} height={n1(g.h * 0.16)} fill="url(#city-haze)" />
       {CARS.map(([x, y, alongX, paint]) => {
         const p = project(g, { x, y });
         const pr = projAt(g, p.x, p.y);
-        const [hx, hy] = alongX ? [3.6, 1.9] : [1.9, 3.6];
+        const [hx, hy] = alongX ? [3.2, 1.7] : [1.7, 3.2];
         return (
           <g key={`${x},${y}`}>
             <Shadow pr={pr} x0={-hx} y0={-hy} x1={hx} y1={hy} h={3} />
-            <Block pr={pr} x0={-hx} y0={-hy} x1={hx} y1={hy} z1={2.6} paint={paint} />
-            <Block pr={pr} x0={-hx * 0.5} y0={-hy * 0.5} x1={hx * 0.5} y1={hy * 0.5} z0={2.6} z1={4.4} paint={GLASS} />
+            <Block pr={pr} x0={-hx} y0={-hy} x1={hx} y1={hy} z1={2.4} paint={paint} />
+            <Block pr={pr} x0={-hx * 0.5} y0={-hy * 0.5} x1={hx * 0.5} y1={hy * 0.5} z0={2.4} z1={4} paint={GLASS} />
           </g>
         );
       })}
@@ -629,19 +820,26 @@ export const CityGround = memo(function CityGround({ g }: { g: CityGeometry }) {
   );
 });
 
-/** The buildings, back row first, with the tower in the middle of them. */
+/** Every building, back row first, with the tower in the middle of them. */
 export const CityBuildings = memo(function CityBuildings({ g }: { g: CityGeometry }) {
-  const draw = (d: District) => {
-    const at = buildingPoint(g, d);
-    return <g key={d.id}>{DRAW[d.id](projAt(g, at.x, at.y), g.unit)}</g>;
-  };
-  const back = DISTRICTS.filter((d) => d.row < 2).sort((a, b) => a.row - b.row);
-  const front = DISTRICTS.filter((d) => d.row >= 2).sort((a, b) => a.row - b.row);
   return (
     <g>
-      {back.map(draw)}
-      <Tower g={g} />
-      {front.map(draw)}
+      {visibleLots(g).map((lot) => {
+        const k = lotKind(lot);
+        if (k.kind === 'park' || k.kind === 'square') return null;
+        const key = `${lot.i},${lot.j}`;
+        if (k.kind === 'tower') return <Tower key={key} g={g} />;
+        const at = lotPoint(g, lot);
+        const pr = projAt(g, at.x, at.y);
+        return (
+          <g key={key} data-lot={k.kind}>
+            {k.kind === 'landmark' && DRAW[k.district.id](pr, g.unit)}
+            {k.kind === 'office' && office(pr, g.unit, k.seed)}
+            {k.kind === 'bigtech' && bigTech(pr, g.unit)}
+            {k.kind === 'scenery' && scenery(pr, g.unit, k)}
+          </g>
+        );
+      })}
     </g>
   );
 });
@@ -660,21 +858,16 @@ const Cloud = ({ x, y, s, drift, opacity = 0.94 }: CloudProps) => (
   </g>
 );
 
-/**
- * Haze over the far end of town and the clouds: a low bank drifting between
- * the buildings and wisps round the top of the tower.
- */
+/** Wisps round the top of the tower and a low bank at the near edge of town. */
 export const CityClouds = memo(function CityClouds({ g }: { g: CityGeometry }) {
   const k = g.slip;
   const top = TOWER_TOP * k;
   return (
     <g>
-      <Cloud x={g.cx - 30 * k} y={top + 30 * k} s={0.95 * k} drift="a" />
-      <Cloud x={g.cx + 34 * k} y={top + 6 * k} s={0.72 * k} drift="b" />
-      <Cloud x={g.cx - 44 * k} y={top - 12 * k} s={0.5 * k} drift="b" opacity={0.85} />
-      <Cloud x={g.cx + 16 * k} y={g.cy + g.ky * 1.05} s={0.8 * k} drift="b" opacity={0.8} />
-      <Cloud x={g.cx - 26 * k} y={g.h - 8 * k} s={1.25 * k} drift="a" opacity={0.9} />
-      <Cloud x={g.cx + 52 * k} y={g.h - 2 * k} s={0.9 * k} drift="b" opacity={0.85} />
+      <Cloud x={g.cx - 26 * k} y={top + 26 * k} s={0.7 * k} drift="a" />
+      <Cloud x={g.cx + 30 * k} y={top + 4 * k} s={0.55 * k} drift="b" />
+      <Cloud x={g.cx - 30 * k} y={g.h - 4 * k} s={1.1 * k} drift="a" opacity={0.9} />
+      <Cloud x={g.cx + 60 * k} y={g.h - 1 * k} s={0.9 * k} drift="b" opacity={0.85} />
     </g>
   );
 });
@@ -683,7 +876,7 @@ export const CityClouds = memo(function CityClouds({ g }: { g: CityGeometry }) {
 export const CityDefs = () => (
   <defs>
     <linearGradient id="city-haze" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stopColor="var(--haze)" stopOpacity="0.95" />
+      <stop offset="0" stopColor="var(--haze)" stopOpacity="0.9" />
       <stop offset="1" stopColor="var(--haze)" stopOpacity="0" />
     </linearGradient>
   </defs>

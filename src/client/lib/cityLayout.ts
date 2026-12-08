@@ -1,11 +1,15 @@
-// Where things sit on the city map, and which post is pinned where.
+// Where things stand on the city map, and which post sits on which roof.
 //
-// The city is an isometric grid of blocks. World coordinates are in blocks:
-// +x runs down and to the right of the picture, +y down and to the left, and
-// the agency tower stands on block (0, 0). The eight districts stand in two
-// columns either side of the tower, four rows each, so nothing is ever
-// hidden behind the tower. Every district has its building at the outer
-// edge of the picture and two pin spots beside it, one above the other.
+// The city is a dense downtown on an isometric grid of lots, one building
+// (or a park) per lot, with a street between every two lots. Lot (i, j): +i
+// runs down and to the right of the picture, +j down and to the left, and
+// the agency tower stands on lot (0, 0), in the middle. On screen a lot is
+// easier to think of as a column and a row: a = i - j (columns, 60px apart
+// at scale 1) and b = i + j (rows, 30px apart, the back of town at the top).
+//
+// Sixteen buildings can carry a post: the eight landmarks (one per tag, with
+// a joke name), seven plain office blocks and the golden Big Tech tower. A
+// post is a card on the roof of its building. Every other lot is scenery.
 //
 // Nothing here knows how an interview will go: it only places what
 // boardItems (shiftState) says is on the board.
@@ -13,6 +17,15 @@ import type { Assignment, Puzzle, ShiftJob, Tag } from '../../shared/types.ts';
 import { type BoardItem, boardItems } from './shiftState.ts';
 
 export type Point = { x: number; y: number };
+
+/** A lot of the grid. */
+export type Lot = { i: number; j: number };
+
+/** The lot in column a, row b (a and b are both even or both odd). */
+export const lotAt = (a: number, b: number): Lot => ({ i: (a + b) / 2, j: (b - a) / 2 });
+
+export const columnOf = (lot: Lot): number => lot.i - lot.j;
+export const rowOf = (lot: Lot): number => lot.i + lot.j;
 
 export type DistrictId =
   | 'plaza'
@@ -24,33 +37,29 @@ export type DistrictId =
   | 'station'
   | 'callcentre';
 
+/** A landmark: the building of one tag, with a joke name on its sign. */
 export type District = {
   id: DistrictId;
   tag: Tag;
-  /** The sign under the building, one entry per line. */
-  label: string[];
+  /** The sign in front of the building. */
+  label: string;
   /** Spoken name: "the startup garage". */
   spoken: string;
-  /** Left (-1) or right (1) of the tower. */
-  side: -1 | 1;
-  /** 0 (back of the picture) to 3 (front). */
-  row: number;
+  lot: Lot;
+  /** How high its roof stands above the ground, in building units: a card sits there. */
+  roof: number;
 };
 
-/** Pin spots beside each building. */
-export const SPOTS_PER_DISTRICT = 2;
-export const DISTRICT_ROWS = 4;
-
-// Tall buildings stand at the back, low ones at the front.
+// Tall landmarks stand at the back, low ones at the front; four either side of the tower.
 export const DISTRICTS: District[] = [
-  { id: 'plaza', tag: 'office', label: ['RTO', 'Plaza'], spoken: 'the office plaza', side: -1, row: 0 },
-  { id: 'servers', tag: 'legacy', label: ['COBOL', 'Crypt'], spoken: 'the legacy server hall', side: -1, row: 1 },
-  { id: 'garage', tag: 'startup', label: ['Garage', 'Unicorn'], spoken: 'the startup garage', side: -1, row: 2 },
-  { id: 'suburb', tag: 'remote', label: ['Couch HQ'], spoken: 'the remote suburb', side: -1, row: 3 },
-  { id: 'meetings', tag: 'meetings', label: ['Sync', 'Tank'], spoken: 'the meeting block', side: 1, row: 0 },
-  { id: 'factory', tag: 'ai', label: ['Prompt', 'Factory'], spoken: 'the AI factory', side: 1, row: 1 },
-  { id: 'station', tag: 'oncall', label: ['3am', 'Station'], spoken: 'the on-call station', side: 1, row: 2 },
-  { id: 'callcentre', tag: 'clients', label: ['Hold', 'Music Hall'], spoken: 'the client call centre', side: 1, row: 3 },
+  { id: 'plaza', tag: 'office', label: 'RTO Plaza', spoken: 'the office plaza', lot: lotAt(-2, -2), roof: 36 },
+  { id: 'servers', tag: 'legacy', label: 'COBOL Crypt', spoken: 'the legacy server hall', lot: lotAt(-1, -1), roof: 18 },
+  { id: 'garage', tag: 'startup', label: 'Garage Unicorn', spoken: 'the startup garage', lot: lotAt(-2, 2), roof: 16 },
+  { id: 'suburb', tag: 'remote', label: 'Couch HQ', spoken: 'the remote suburb', lot: lotAt(-1, 3), roof: 20 },
+  { id: 'meetings', tag: 'meetings', label: 'Sync Tank', spoken: 'the meeting block', lot: lotAt(1, -3), roof: 34 },
+  { id: 'factory', tag: 'ai', label: 'Prompt Factory', spoken: 'the AI factory', lot: lotAt(2, 0), roof: 22 },
+  { id: 'station', tag: 'oncall', label: '3am Station', spoken: 'the on-call station', lot: lotAt(1, 1), roof: 20 },
+  { id: 'callcentre', tag: 'clients', label: 'Hold Music Hall', spoken: 'the client call centre', lot: lotAt(2, 4), roof: 24 },
 ];
 
 export const districtForTag = (tag: Tag): District => {
@@ -60,8 +69,8 @@ export const districtForTag = (tag: Tag): District => {
 };
 
 /**
- * A post is pinned on the district of its first tag: an intended clue. A
- * post with no tag (never dealt, only in tests) gets a fixed district.
+ * A post belongs to the landmark of its first tag: an intended clue. A post
+ * with no tag (never dealt, only in tests) gets a fixed landmark.
  */
 export const districtFor = (job: ShiftJob): District => {
   const tag = job.tags[0];
@@ -73,36 +82,126 @@ export const districtFor = (job: ShiftJob): District => {
   return fallback;
 };
 
-/** The district's city block, in world coordinates. */
-export const blockOf = (d: District): Point => {
-  const m = 2 * d.row - (DISTRICT_ROWS - 1);
-  return { x: (m + d.side) / 2, y: (m - d.side) / 2 };
+// ---------------------------------------------------------------------------
+// The buildings that can carry a post
+// ---------------------------------------------------------------------------
+
+/** Roof height of a plain office block and of the golden tower, in building units. */
+export const OFFICE_ROOF = 24;
+export const BIG_ROOF = 60;
+
+/** A building whose roof can carry a post's card. */
+export type Slot = {
+  lot: Lot;
+  /** The landmark standing here, or null for an office block or the golden tower. */
+  district: District | null;
+  /** The golden tower: only the Big Tech post goes here. */
+  big: boolean;
+  roof: number;
+};
+
+const OFFICE_LOTS: Lot[] = [
+  lotAt(-1, -3),
+  lotAt(-2, 0),
+  lotAt(-1, 1),
+  lotAt(-2, 4),
+  lotAt(1, -1),
+  lotAt(2, 2),
+  lotAt(1, 3),
+];
+
+/** The golden Big Tech tower: at the back, right of the agency. */
+export const BIG_LOT: Lot = lotAt(2, -2);
+
+/** Landmarks first (in DISTRICTS order), then the office blocks, then the golden tower. */
+export const SLOTS: Slot[] = [
+  ...DISTRICTS.map((d) => ({ lot: d.lot, district: d, big: false, roof: d.roof })),
+  ...OFFICE_LOTS.map((lot) => ({ lot, district: null, big: false, roof: OFFICE_ROOF })),
+  { lot: BIG_LOT, district: null, big: true, roof: BIG_ROOF },
+];
+
+const sameLot = (p: Lot, q: Lot): boolean => p.i === q.i && p.j === q.j;
+
+/** The slot standing on a lot, or -1. */
+export const slotOn = (lot: Lot): number => SLOTS.findIndex((s) => sameLot(s.lot, lot));
+
+// ---------------------------------------------------------------------------
+// Every lot of the city: what stands on it
+// ---------------------------------------------------------------------------
+
+export type SceneryShape = 'slab' | 'stepped' | 'twin' | 'glass' | 'low' | 'silo' | 'ell' | 'spire';
+
+export type LotKind =
+  | { kind: 'tower' }
+  | { kind: 'park' }
+  | { kind: 'square' }
+  | { kind: 'landmark'; district: District }
+  | { kind: 'office'; seed: number }
+  | { kind: 'bigtech' }
+  | { kind: 'scenery'; shape: SceneryShape; height: number; paint: number; seed: number };
+
+const SHAPES: SceneryShape[] = ['slab', 'stepped', 'twin', 'glass', 'low', 'silo', 'ell', 'spire', 'slab', 'stepped'];
+
+/** A fixed scatter per lot: never random, the same city every day. */
+const lotHash = (lot: Lot): number => {
+  let h = Math.imul(lot.i * 73 + 11, 0x9e3779b1) ^ Math.imul(lot.j * 151 + 7, 0x85ebca6b);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d);
+  h ^= h >>> 12;
+  return h >>> 0;
+};
+
+/** What stands on a lot. */
+export const lotKind = (lot: Lot): LotKind => {
+  const a = columnOf(lot);
+  const b = rowOf(lot);
+  if (a === 0 && b === 0) return { kind: 'tower' };
+  // The agency looks out over a park, then a square.
+  if (a === 0 && b === 2) return { kind: 'park' };
+  if (a === 0 && b === 4) return { kind: 'square' };
+  const slot = SLOTS[slotOn(lot)];
+  const h = lotHash(lot);
+  if (slot) {
+    if (slot.big) return { kind: 'bigtech' };
+    return slot.district ? { kind: 'landmark', district: slot.district } : { kind: 'office', seed: h % 7 };
+  }
+  // One more patch of green on each side of town.
+  if ((a === -3 && b === 1) || (a === 3 && b === 3)) return { kind: 'park' };
+  const shape = SHAPES[h % SHAPES.length] ?? 'slab';
+  // The skyline is taller at the back and at the edges, lower in front, so
+  // no block of scenery hides a roof that carries a post.
+  const back = b < -1 || Math.abs(a) >= 3;
+  const base = shape === 'low' ? 9 : shape === 'spire' ? 30 : shape === 'silo' ? 14 : 16;
+  const height = base + ((h >>> 4) % 5) * (back ? 5 : 2.5) + (back ? 8 : 0);
+  return { kind: 'scenery', shape, height, paint: (h >>> 8) % 5, seed: (h >>> 12) % 7 };
+};
+
+/** How many buildings a lot shows (a twin lot has two, a park none). */
+export const buildingsOn = (k: LotKind): number => {
+  if (k.kind === 'park' || k.kind === 'square') return 0;
+  return k.kind === 'scenery' && (k.shape === 'twin' || k.shape === 'ell') ? 2 : 1;
 };
 
 // ---------------------------------------------------------------------------
-// Geometry: world blocks to pixels of the map's box
+// Geometry: lots to pixels of the map's box
 // ---------------------------------------------------------------------------
 
-/** A slip's size in px at scale 1. Both sides are 44px or more: a tap target. */
+/** A card's size in px at scale 1. Both sides are 44px or more: a tap target. */
 export const SLIP_W = 56;
 export const SLIP_H = 44;
-/** Half the gap between a district's two slips. */
-const SLIP_GAP = 1;
-/** How far a slip's outer edge stands in from its cell's centre line. */
-const SLIP_INSET = 7;
-/** Clear ground between a building and the slips, and between it and the box's edge. */
-const BUILDING_GAP = 3;
-/** A building's widest drawing, and its height above and below its base, at unit 1. */
-export const BUILDING_W = 58;
-export const BUILDING_UP = 46;
-export const BUILDING_DOWN = 14;
-/** How far below its cell's centre line a building's base stands, at unit 1. */
-const BUILDING_LIFT = 8;
-/** Room for the sign under a building: two lines. */
-export const SIGN_H = 22;
+/** Half a lot's width and height on screen at scale 1: columns 60px apart, rows 30px. */
+export const LOT_KX = 60;
+export const LOT_KY = 30;
+/** Buildings are drawn in their own units: this many px per unit at scale 1. */
+export const BUILDING_SCALE = 0.98;
+/** The gap between a roof and the card standing on it, at scale 1. */
+export const CARD_GAP = 6;
+/** Room the map needs above and below the agency's lot, at scale 1. */
+const ROOM_UP = 172;
+const ROOM_DOWN = 140;
 /**
  * The smallest box the map is designed for: a little less than the 360 x 380
- * it gets on a 360 x 640 phone, so slips there stay full size.
+ * it gets on a 360 x 640 phone, so cards there stay full size.
  */
 export const MAP_REF_W = 360;
 export const MAP_REF_H = 368;
@@ -110,231 +209,197 @@ export const MAP_REF_H = 368;
 export type CityGeometry = {
   w: number;
   h: number;
-  /** Screen position of the agency's block centre. */
+  /** Screen position of the agency's lot centre. */
   cx: number;
   cy: number;
-  /** Px per block across and down: a block's corner is (kx, 0) and (0, ky) away. */
+  /** Px per lot across and down: a lot's corner is (kx, 0) and (0, ky) away. */
   kx: number;
   ky: number;
-  /** Scale of slips and signs (1 on a 360 x 640 phone, never above 1.25). */
+  /** Scale of cards and signs (1 on a 360 x 640 phone, never above 1.5). */
   slip: number;
-  /** Scale of the buildings. */
+  /** Px per building unit. */
   unit: number;
 };
 
 const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
 
 /**
- * The grid for a box of w x h px. The four rows fill the height, the two
- * columns sit a third of the width either side of the tower (less on a wide
- * box, so the streets keep a believable slope).
+ * The grid for a box of w x h px. Six columns fill the width of a phone; on
+ * a short box everything shrinks so the rows that carry posts still fit. The
+ * agency stands in the middle.
  */
 export const cityGeometry = (w: number, h: number): CityGeometry => {
-  const slip = clamp(Math.min(w / MAP_REF_W, h / MAP_REF_H), 0.6, 1.25);
-  const top = (SLIP_H + SLIP_GAP + 1) * slip;
-  const bottom = (SLIP_H + SLIP_GAP + 2) * slip;
-  const ky = Math.max(8, (h - top - bottom) / (2 * (DISTRICT_ROWS - 1)));
-  const kx = Math.min(w / 3, 2.4 * ky);
+  const slip = clamp(Math.min(w / MAP_REF_W, h / (ROOM_UP + ROOM_DOWN + 4)), 0.6, 1.5);
   const cx = w / 2;
-  const cy = top + (DISTRICT_ROWS - 1) * ky;
-  // The building fills what is left between the slips and the box's edge,
-  // and (with its sign) no more than one row.
-  const room = cx - kx + SLIP_INSET * slip - 2 * BUILDING_GAP;
-  const tall = (2 * ky - SIGN_H * slip - 4) / (BUILDING_UP + BUILDING_DOWN);
-  const headroom = (top - 2) / (BUILDING_UP - BUILDING_LIFT);
-  const footroom = (bottom - SIGN_H * slip - 1) / (BUILDING_LIFT + BUILDING_DOWN);
-  const unit = clamp(Math.min(tall, headroom, footroom, room / BUILDING_W), 0.5, 2);
-  return { w, h, cx, cy, kx, ky, slip, unit };
+  const lo = (ROOM_UP + 1) * slip;
+  const hi = Math.max(lo, h - ROOM_DOWN * slip);
+  const cy = clamp(h / 2, lo, hi);
+  return { w, h, cx, cy, kx: LOT_KX * slip, ky: LOT_KY * slip, slip, unit: BUILDING_SCALE * slip };
 };
 
-/** World (blocks) to px. */
+/** World (lots: x = i, y = j) to px. */
 export const project = (g: CityGeometry, p: Point): Point => ({
   x: g.cx + (p.x - p.y) * g.kx,
   y: g.cy + (p.x + p.y) * g.ky,
 });
 
-/** Px to world (blocks). */
+/** Px to world (lots). */
 export const unproject = (g: CityGeometry, p: Point): Point => {
   const a = (p.x - g.cx) / g.kx;
   const b = (p.y - g.cy) / g.ky;
   return { x: (a + b) / 2, y: (b - a) / 2 };
 };
 
-/** Centre of the district's cell: its slips are stacked around this height. */
-const cellOf = (g: CityGeometry, d: District): Point => project(g, blockOf(d));
-
-/** Centre of a pin spot in px. */
-export const spotPoint = (g: CityGeometry, ref: SpotRef): Point => {
-  const d = DISTRICTS[ref.district] ?? DISTRICTS[0];
-  if (!d) return { x: g.cx, y: g.cy };
-  const cell = cellOf(g, d);
-  const dy = (SLIP_H / 2 + SLIP_GAP) * g.slip;
-  return {
-    x: cell.x - d.side * (SLIP_W / 2 + SLIP_INSET) * g.slip,
-    y: cell.y + (ref.spot === 0 ? -dy : dy),
-  };
-};
-
-/** Where the district's building stands (centre of its base) in px. */
-export const buildingPoint = (g: CityGeometry, d: District): Point => {
-  const cell = cellOf(g, d);
-  const edge = cell.x - d.side * SLIP_INSET * g.slip;
-  return {
-    x: edge + d.side * (BUILDING_GAP + (BUILDING_W / 2) * g.unit),
-    y: cell.y + BUILDING_LIFT * g.unit,
-  };
-};
+/** Centre of a lot in px: where its building stands. */
+export const lotPoint = (g: CityGeometry, lot: Lot): Point => project(g, { x: lot.i, y: lot.j });
 
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 
-/** The building's drawing and its sign, as a box in px. */
-export const buildingBox = (g: CityGeometry, d: District): Box => {
-  const p = buildingPoint(g, d);
-  const half = (BUILDING_W / 2) * g.unit;
-  return {
-    x0: p.x - half,
-    y0: p.y - BUILDING_UP * g.unit,
-    x1: p.x + half,
-    y1: p.y + BUILDING_DOWN * g.unit + SIGN_H * g.slip,
-  };
-};
-
-/** A slip (or a coming-soon marker) on a spot, as a box in px. */
-export const slipBox = (g: CityGeometry, ref: SpotRef): Box => {
-  const p = spotPoint(g, ref);
+/** The card (or marker, or stamp) on a slot's roof, as a box in px. */
+export const slipBox = (g: CityGeometry, slot: number): Box => {
+  const s = SLOTS[slot] ?? SLOTS[0];
+  if (!s) return { x0: 0, y0: 0, x1: 0, y1: 0 };
+  const p = lotPoint(g, s.lot);
+  const bottom = p.y - s.roof * g.unit - CARD_GAP * g.slip;
   const hw = (SLIP_W / 2) * g.slip;
-  const hh = (SLIP_H / 2) * g.slip;
-  return { x0: p.x - hw, y0: p.y - hh, x1: p.x + hw, y1: p.y + hh };
+  return { x0: p.x - hw, y0: bottom - SLIP_H * g.slip, x1: p.x + hw, y1: bottom };
 };
 
-/** Half the tower's width on screen at unit 1. */
-export const TOWER_HALF_W = 34;
+/** Centre of the card on a slot's roof in px. */
+export const slipPoint = (g: CityGeometry, slot: number): Point => {
+  const box = slipBox(g, slot);
+  return { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
+};
+
+/** Half the tower's width on screen, in building units. */
+export const TOWER_HALF_W = 30;
 
 /** The tower's shaft, as a box in px (its top is in the clouds at the top edge). */
 export const towerBox = (g: CityGeometry): Box => ({
   x0: g.cx - TOWER_HALF_W * g.unit,
   y0: 0,
   x1: g.cx + TOWER_HALF_W * g.unit,
-  y1: g.cy + 16 * g.unit + 18 * g.slip,
+  y1: g.cy + 16 * g.unit,
 });
 
 /**
- * The way from the agency to a district, along the streets: out of the
- * tower's block, down the street to the corner nearest the building, then
- * up its drive. In px, for a polyline.
+ * Every lot in or near the box, back row first (then left to right), which
+ * is the order to draw them in.
  */
-export const routePoints = (g: CityGeometry, d: District): Point[] => {
-  const b = blockOf(d);
-  const door = buildingPoint(g, d);
-  const start = project(g, { x: 0, y: 0 });
-  if (b.x === 0 || b.y === 0) return [start, door];
-  const sx = Math.sign(b.x);
-  const sy = Math.sign(b.y);
-  const corner = { x: b.x - sx / 2, y: b.y - sy / 2 };
-  const world: Point[] =
-    Math.abs(b.x) > Math.abs(b.y)
-      ? [{ x: 0, y: sy / 2 }, { x: corner.x, y: sy / 2 }, corner]
-      : [{ x: sx / 2, y: 0 }, { x: sx / 2, y: corner.y }, corner];
-  const points = [start, ...world.map((p) => project(g, p)), door];
-  return points.filter((p, i) => {
-    const prev = points[i - 1];
+export const visibleLots = (g: CityGeometry): Lot[] => {
+  const out: Lot[] = [];
+  const far = Math.ceil(g.w / (2 * g.kx)) + 1;
+  const up = Math.ceil(g.cy / g.ky) + 1;
+  const down = Math.ceil((g.h - g.cy) / g.ky) + 2;
+  for (let b = -up; b <= down; b++) {
+    for (let a = -far; a <= far; a++) {
+      if ((a + b) % 2 !== 0) continue;
+      out.push(lotAt(a, b));
+    }
+  }
+  return out;
+};
+
+/** True when the lot's centre is inside the box: its building is in full view or close to it. */
+export const inView = (g: CityGeometry, lot: Lot): boolean => {
+  const p = lotPoint(g, lot);
+  return p.x >= 0 && p.x <= g.w && p.y >= 0 && p.y <= g.h;
+};
+
+/**
+ * The way from the agency to a building, along the streets: out of the
+ * tower's lot, down that street to the building's row, along the row's
+ * street to its door. In px, for a polyline.
+ */
+export const routePoints = (g: CityGeometry, lot: Lot): Point[] => {
+  const si = lot.i < 0 ? -1 : 1;
+  const sj = lot.j < 0 ? -1 : 1;
+  const world: Point[] = [
+    { x: 0, y: 0 },
+    { x: si / 2, y: 0 },
+    { x: si / 2, y: lot.j - sj / 2 },
+    { x: lot.i, y: lot.j - sj / 2 },
+    { x: lot.i, y: lot.j },
+  ];
+  const points = world.map((p) => project(g, p));
+  return points.filter((p, n) => {
+    const prev = points[n - 1];
     return prev === undefined || prev.x !== p.x || prev.y !== p.y;
   });
 };
 
 // ---------------------------------------------------------------------------
-// Which post is pinned where
+// Which post sits on which roof
 // ---------------------------------------------------------------------------
 
-/** A pin spot: district index in DISTRICTS and spot 0 (upper) or 1 (lower). */
-export type SpotRef = { district: number; spot: number };
-
 export type MapItem = BoardItem & {
-  /** The district of the post's first tag. */
+  /** The landmark of the post's first tag. */
   home: District;
   /**
-   * Where the slip is pinned (nearly always beside its own building). Null
-   * for a finished post: its stamp goes on the building itself.
+   * The slot (index in SLOTS) whose roof carries the post: nearly always its
+   * own landmark, and the golden tower for the Big Tech post. A post keeps
+   * its roof all day: as a coming-soon marker, a card, then its stamp. Null
+   * only when the city ran out of roofs (more posts than a day ever has).
    */
-  at: SpotRef | null;
-  /**
-   * The Big Tech post stands on the map as a tall golden tower: it holds
-   * both spots of one district (`at` is the upper one) and is drawn over the
-   * two. False when no district had both spots free: then it is a tower one
-   * slip high on `at`.
-   */
-  tall: boolean;
+  at: number | null;
 };
 
-/** A Big Tech post (JobDef.tier 'big'): the golden tower. */
+/** A Big Tech post (JobDef.tier 'big'): it goes on the golden tower. */
 export const isBigTechPost = (job: ShiftJob): boolean => job.tier === 'big';
 
-const spotKey = (s: SpotRef): string => `${s.district}:${s.spot}`;
+/** How far apart two lots are on screen, in px at scale 1. */
+const apart = (p: Lot, q: Lot): number =>
+  Math.hypot((columnOf(p) - columnOf(q)) * LOT_KX, (rowOf(p) - rowOf(q)) * LOT_KY);
 
-/** Every spot in the city, nearest the district first (same side before across the street). */
-const spotsNear = (home: number): SpotRef[] => {
-  const from = DISTRICTS[home];
-  if (!from) return [];
-  return DISTRICTS.flatMap((d, district) =>
-    Array.from({ length: SPOTS_PER_DISTRICT }, (_, spot) => ({
-      ref: { district, spot },
-      far: Math.abs(d.row - from.row) + (d.side === from.side ? 0 : 2.5) + spot * 0.1,
-    }))
-  )
-    .sort((a, b) => a.far - b.far)
-    .map((e) => e.ref);
+/**
+ * The slots a post would take, best first: its own landmark, then the office
+ * blocks from the nearest, then other landmarks from the nearest. The golden
+ * tower comes first for a Big Tech post and last for any other.
+ */
+export const slotsFor = (job: ShiftJob): number[] => {
+  const home = districtFor(job);
+  const rank = (s: Slot): number => {
+    if (s.big) return isBigTechPost(job) ? -1 : 1e6;
+    if (s.district?.id === home.id) return 0;
+    return apart(s.lot, home.lot) + (s.district ? 1e4 : 0);
+  };
+  return SLOTS.map((s, n) => ({ n, far: rank(s) }))
+    .sort((p, q) => p.far - q.far || p.n - q.n)
+    .map((e) => e.n);
 };
 
 /**
- * Pins each hour's posts, given the board hour by hour from 9am.
+ * Gives each hour's posts their roof, given the board hour by hour from 9am.
  *
- * A post keeps the spot it got when it first showed up (as a coming-soon
- * marker or a slip) until it is finished, so slips never jump around. A new
- * post takes the first free spot beside its own building; if both are taken
- * it borrows the nearest free spot, so two slips never share one. A finished
- * post gives its spot back. The Big Tech post takes both spots of the nearest
- * district that has both free (see MapItem.tall).
+ * A post keeps the roof it got when it first showed up (as a coming-soon
+ * marker or a card) for the rest of the day, so nothing ever jumps around
+ * and two posts never share a roof. Only if every roof is taken does a new
+ * post take over the roof of the post that finished longest ago.
  */
 export const placeItems = (history: readonly (readonly BoardItem[])[]): MapItem[] => {
-  const held = new Map<string, SpotRef>();
-  /** The lower spot a tall tower also holds. */
-  const heldBelow = new Map<string, SpotRef>();
+  const held = new Map<string, number>();
   let current: MapItem[] = [];
   for (const items of history) {
-    const live = new Set(items.filter((i) => i.state !== 'done').map((i) => i.job.id));
-    for (const id of [...held.keys()]) {
-      if (!live.has(id)) {
-        held.delete(id);
-        heldBelow.delete(id);
-      }
-    }
-    const taken = new Set([...held.values(), ...heldBelow.values()].map(spotKey));
+    const taken = new Set(held.values());
     for (const item of items) {
-      if (item.state === 'done' || held.has(item.job.id)) continue;
-      const home = DISTRICTS.indexOf(districtFor(item.job));
-      if (isBigTechPost(item.job)) {
-        const upper = spotsNear(home).find(
-          (s) => s.spot === 0 && !taken.has(spotKey(s)) && !taken.has(spotKey({ district: s.district, spot: 1 }))
-        );
-        if (upper) {
-          const lower = { district: upper.district, spot: 1 };
-          held.set(item.job.id, upper);
-          heldBelow.set(item.job.id, lower);
-          taken.add(spotKey(upper));
-          taken.add(spotKey(lower));
-          continue;
-        }
+      if (held.has(item.job.id)) continue;
+      let slot = slotsFor(item.job).find((n) => !taken.has(n));
+      if (slot === undefined) {
+        const oldest = items
+          .filter((i) => i.state === 'done' && held.has(i.job.id))
+          .sort((p, q) => (p.doneAt ?? 0) - (q.doneAt ?? 0))[0];
+        if (!oldest) continue;
+        slot = held.get(oldest.job.id);
+        held.delete(oldest.job.id);
+        if (slot === undefined) continue;
       }
-      const ref = spotsNear(home).find((s) => !taken.has(spotKey(s)));
-      if (!ref) continue; // 16 spots for at most 14 posts: never happens
-      held.set(item.job.id, ref);
-      taken.add(spotKey(ref));
+      held.set(item.job.id, slot);
+      taken.add(slot);
     }
     current = items.map((item) => ({
       ...item,
       home: districtFor(item.job),
       at: held.get(item.job.id) ?? null,
-      tall: heldBelow.has(item.job.id),
     }));
   }
   return current;
@@ -342,7 +407,7 @@ export const placeItems = (history: readonly (readonly BoardItem[])[]): MapItem[
 
 /**
  * Everything on the map at `hour`. The shift is replayed from 9am with the
- * sends made by each hour, so a slip's spot depends only on the day and the
+ * sends made by each hour, so a post's roof depends only on the day and the
  * player's moves.
  */
 export const cityItems = (
@@ -359,9 +424,3 @@ export const cityItems = (
       )
     )
   );
-
-/** Finished posts on a district, newest first. */
-export const finishedAt = (items: readonly MapItem[], d: District): MapItem[] =>
-  items
-    .filter((i) => i.state === 'done' && i.home.id === d.id)
-    .sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));

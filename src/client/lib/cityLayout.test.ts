@@ -3,34 +3,41 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Assignment, Puzzle, ShiftJob, Tag } from '../../shared/types.ts';
 import {
+  BIG_LOT,
   type Box,
   DISTRICTS,
   MAP_REF_H,
   MAP_REF_W,
   SLIP_H,
   SLIP_W,
-  SPOTS_PER_DISTRICT,
-  blockOf,
-  buildingBox,
-  buildingPoint,
+  SLOTS,
+  buildingsOn,
   cityGeometry,
   cityItems,
+  columnOf,
   districtFor,
   districtForTag,
-  finishedAt,
+  inView,
+  lotKind,
+  lotPoint,
   project,
   routePoints,
+  rowOf,
   slipBox,
+  slotOn,
+  slotsFor,
   towerBox,
   unproject,
+  visibleLots,
 } from './cityLayout.ts';
-import { NINE_AM, testPuzzle } from './testShift.ts';
+import { testPuzzle } from './testShift.ts';
 
 const TAGS: Tag[] = ['startup', 'legacy', 'meetings', 'office', 'remote', 'ai', 'oncall', 'clients'];
 
-/** The map's box on the phones and the desktop window the game is checked at. */
+/** The map's box on the two phones (360 x 640 and 390 x 760) and on a desktop window. */
 const SIZES: [number, number][] = [
   [MAP_REF_W, MAP_REF_H],
+  [360, 380],
   [390, 500],
   [640, 540],
 ];
@@ -56,180 +63,179 @@ const post = (id: string, tag: Tag, arrives: number, patience: number, duration:
 
 const withJobs = (jobs: ShiftJob[]): Puzzle => ({ ...testPuzzle(), jobs });
 
-const spotOf = (puzzle: Puzzle, hour: number, id: string, moves: Assignment[] = []): string | null => {
-  const at = cityItems(puzzle, hour, moves).find((i) => i.job.id === id)?.at;
-  return at ? `${at.district}:${at.spot}` : null;
-};
+const slotOf = (puzzle: Puzzle, hour: number, id: string, moves: Assignment[] = []): number | null =>
+  cityItems(puzzle, hour, moves).find((i) => i.job.id === id)?.at ?? null;
 
-void test('one district per tag, on its own city block', () => {
+void test('every tag has its own landmark, on its own lot, with a one-line joke name', () => {
   assert.equal(DISTRICTS.length, 8);
+  assert.equal(new Set(DISTRICTS.map((d) => d.tag)).size, 8);
+  assert.equal(new Set(DISTRICTS.map((d) => `${d.lot.i},${d.lot.j}`)).size, 8);
   for (const tag of TAGS) assert.equal(districtForTag(tag).tag, tag);
-  const blocks = DISTRICTS.map((d) => `${blockOf(d).x},${blockOf(d).y}`);
-  assert.equal(new Set(blocks).size, 8);
-  assert.ok(!blocks.includes('0,0'), 'a district stands on the agency block');
   for (const d of DISTRICTS) {
-    const b = blockOf(d);
-    assert.ok(Number.isInteger(b.x) && Number.isInteger(b.y), `${d.id} is off the grid`);
+    assert.ok(d.label.length > 0 && d.label.length <= 15, d.id);
+    assert.ok(Number.isInteger(d.lot.i) && Number.isInteger(d.lot.j), d.id);
   }
+  // Four either side of the agency, never in its column.
+  assert.equal(DISTRICTS.filter((d) => columnOf(d.lot) < 0).length, 4);
+  assert.equal(DISTRICTS.filter((d) => columnOf(d.lot) > 0).length, 4);
 });
 
-void test('project and unproject agree', () => {
-  const g = cityGeometry(390, 500);
-  const p = unproject(g, project(g, { x: 1.5, y: -0.5 }));
-  assert.ok(Math.abs(p.x - 1.5) < 1e-9 && Math.abs(p.y + 0.5) < 1e-9);
+void test('a post belongs to the landmark of its first tag', () => {
+  assert.equal(districtFor({ ...post('a', 'startup', 0, 2), tags: ['startup', 'legacy'] }).id, 'garage');
+  assert.equal(districtFor({ ...post('a', 'legacy', 0, 2), tags: ['legacy', 'startup'] }).id, 'servers');
+  const none = { ...post('zz', 'ai', 0, 2), tags: [] };
+  assert.equal(districtFor(none).id, districtFor(none).id);
 });
 
-void test('slips are tap targets on a phone and nothing overlaps at any size', () => {
+void test('sixteen roofs carry posts: 8 landmarks, 7 office blocks, the golden tower; none is the agency or a park', () => {
+  assert.equal(SLOTS.length, 16);
+  assert.equal(SLOTS.filter((s) => s.district !== null).length, 8);
+  assert.equal(SLOTS.filter((s) => s.big).length, 1);
+  assert.equal(new Set(SLOTS.map((s) => `${s.lot.i},${s.lot.j}`)).size, 16);
+  for (const [n, s] of SLOTS.entries()) {
+    assert.equal(slotOn(s.lot), n);
+    assert.ok(columnOf(s.lot) !== 0, 'a roof in the agency column would hide behind the tower');
+    const k = lotKind(s.lot).kind;
+    assert.equal(k, s.big ? 'bigtech' : s.district ? 'landmark' : 'office');
+  }
+  assert.equal(lotKind({ i: 0, j: 0 }).kind, 'tower');
+  assert.equal(lotKind(BIG_LOT).kind, 'bigtech');
+});
+
+void test('a dense downtown: at least 30 buildings in view on a phone, of varied shape and height', () => {
   for (const [w, h] of SIZES) {
     const g = cityGeometry(w, h);
-    assert.ok(g.slip >= 1, `slips shrink at ${w}x${h}`);
-    assert.ok(SLIP_W * g.slip >= 44 && SLIP_H * g.slip >= 44);
-    const boxes: { box: Box; what: string }[] = [
-      { box: towerBox(g), what: 'tower' },
-      ...DISTRICTS.flatMap((d, district) => [
-        { box: buildingBox(g, d), what: `${d.id} building` },
-        ...Array.from({ length: SPOTS_PER_DISTRICT }, (_, spot) => ({
-          box: slipBox(g, { district, spot }),
-          what: `${d.id} spot ${spot}`,
-        })),
-      ]),
-    ];
-    for (const { box, what } of boxes) {
-      assert.ok(box.x0 >= 0 && box.y0 >= 0, `${what} starts off the map at ${w}x${h}`);
-      assert.ok(box.x1 <= w && box.y1 <= h, `${what} runs off the map at ${w}x${h}`);
-    }
-    for (let i = 0; i < boxes.length; i++) {
-      for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i];
-        const b = boxes[j];
-        if (a && b) assert.ok(!overlaps(a.box, b.box), `${a.what} overlaps ${b.what} at ${w}x${h}`);
-      }
-    }
+    const lots = visibleLots(g).filter((lot) => inView(g, lot));
+    const kinds = lots.map(lotKind);
+    const buildings = kinds.reduce((sum, k) => sum + buildingsOn(k), 0);
+    assert.ok(buildings >= 30, `${w}x${h}: ${buildings} buildings in view`);
+    const scenery = kinds.flatMap((k) => (k.kind === 'scenery' ? [k] : []));
+    assert.ok(new Set(scenery.map((k) => k.shape)).size >= 6, `${w}x${h}: scenery shapes`);
+    assert.ok(new Set(scenery.map((k) => Math.round(k.height))).size >= 6, `${w}x${h}: scenery heights`);
+    // Streets between them: every lot is one grid step from its neighbours, and drawn back to front.
+    const rows = visibleLots(g).map(rowOf);
+    assert.deepEqual(rows, [...rows].sort((p, q) => p - q));
+    assert.equal(lots.filter((lot) => lotKind(lot).kind === 'tower').length, 1);
   }
 });
 
-void test('a smaller box shrinks the slips instead of overlapping them', () => {
-  assert.ok(cityGeometry(300, 300).slip < 1);
-  assert.equal(cityGeometry(MAP_REF_W, MAP_REF_H).slip, 1);
-  assert.equal(cityGeometry(2000, 2000).slip, 1.25);
+void test('the city is the same every time', () => {
+  const g = cityGeometry(360, 380);
+  assert.deepEqual(visibleLots(g).map(lotKind), visibleLots(g).map(lotKind));
 });
 
-void test('a post is pinned beside the building of its first tag', () => {
-  const job = { ...post('a', 'ai', 0, 2), tags: ['ai', 'clients'] satisfies Tag[] };
-  const [item] = cityItems(withJobs([job]), 0, []);
-  assert.equal(item?.home.id, 'factory');
-  assert.equal(DISTRICTS[item?.at?.district ?? -1]?.id, 'factory');
-  assert.equal(districtFor(job).id, 'factory');
-});
-
-void test('spots are never shared, and a slip keeps its spot from marker to interview', () => {
-  // Five posts for the garage at once: two beside it, three borrow nearby.
-  const jobs = [
-    post('a', 'startup', 0, 2),
-    post('b', 'startup', 0, 2),
-    post('c', 'startup', 1, 2),
-    post('d', 'startup', 1, 2),
-    post('e', 'startup', 1, 1),
-  ];
-  const puzzle = withJobs(jobs);
-  const seen = new Map<string, string>();
-  for (let h = 0; h <= 2; h++) {
-    const items = cityItems(puzzle, h, []).filter((i) => i.at !== null);
-    const keys = items.map((i) => `${i.at?.district}:${i.at?.spot}`);
-    assert.equal(new Set(keys).size, keys.length, `shared spot at hour ${h}`);
-    for (const i of items) {
-      const key = `${i.at?.district}:${i.at?.spot}`;
-      const before = seen.get(i.job.id);
-      if (before !== undefined) assert.equal(key, before, `${i.job.id} moved`);
-      seen.set(i.job.id, key);
-    }
-  }
-  const garage = DISTRICTS.findIndex((d) => d.id === 'garage');
-  const atOne = cityItems(puzzle, 1, []);
-  assert.equal(atOne.filter((i) => i.at?.district === garage).length, 2);
-  assert.equal(atOne.filter((i) => i.at !== null).length, 5);
-  // Borrowed spots are on the garage's own side of the tower.
-  for (const i of atOne) {
-    assert.equal(DISTRICTS[i.at?.district ?? -1]?.side, DISTRICTS[garage]?.side);
-  }
-});
-
-void test('a slip keeps its spot when people are sent, whatever came before', () => {
-  const puzzle = testPuzzle();
-  const before = spotOf(puzzle, 0, 'p1');
-  assert.notEqual(before, null);
-  assert.equal(spotOf(puzzle, 0, 'p1', NINE_AM), before);
-  // p3 arrives at 10am: a marker at 9am, the same spot at 10am.
-  const marker = cityItems(puzzle, 0, []).find((i) => i.job.id === 'p3');
-  assert.equal(marker?.state, 'preview');
-  assert.equal(spotOf(puzzle, 1, 'p3', NINE_AM), spotOf(puzzle, 0, 'p3'));
-});
-
-void test('a finished post leaves its spot and is listed on its building', () => {
-  const puzzle = testPuzzle();
-  const items = cityItems(puzzle, 1, NINE_AM);
-  const p1 = items.find((i) => i.job.id === 'p1');
-  assert.equal(p1?.state, 'done');
-  assert.equal(p1?.at, null);
-  assert.deepEqual(
-    finishedAt(items, districtForTag('legacy')).map((i) => i.job.id),
-    ['p1']
-  );
-  // Its spot is free for the next post of that district.
-  const next = withJobs([post('a', 'legacy', 0, 1), post('b', 'legacy', 2, 1)]);
-  assert.equal(spotOf(next, 2, 'b'), spotOf(next, 0, 'a'));
-});
-
-void test('a route runs from the tower to the building along the streets', () => {
+void test('project and unproject are inverses; the agency stands in the middle', () => {
   for (const [w, h] of SIZES) {
     const g = cityGeometry(w, h);
-    for (const d of DISTRICTS) {
-      const points = routePoints(g, d);
-      const first = points[0];
-      const last = points[points.length - 1];
-      assert.deepEqual(first, { x: g.cx, y: g.cy });
-      assert.deepEqual(last, buildingPoint(g, d));
-      assert.ok(points.length >= 2 && points.length <= 5);
-      for (const p of points) {
-        assert.ok(p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h, `${d.id} route leaves the map at ${w}x${h}`);
-      }
-      // Every corner on the way is a street crossing: half-way between blocks.
-      for (const p of points.slice(1, -1)) {
-        const world = unproject(g, p);
-        const onStreet = (n: number) => Math.abs(Math.abs(n % 1) - 0.5) < 1e-6;
-        assert.ok(onStreet(world.x) || onStreet(world.y), `${d.id} route cuts through a block`);
+    const p = unproject(g, project(g, { x: 1.5, y: -0.5 }));
+    assert.ok(Math.abs(p.x - 1.5) < 1e-9 && Math.abs(p.y + 0.5) < 1e-9);
+    assert.equal(g.cx, w / 2);
+    assert.ok(Math.abs(g.cy - h / 2) <= h * 0.08, `${w}x${h}: the tower's lot is at ${g.cy}`);
+    assert.deepEqual(lotPoint(g, { i: 0, j: 0 }), { x: g.cx, y: g.cy });
+  }
+});
+
+void test('every card fits the box, is a 44px tap target, and no two cards ever overlap', () => {
+  for (const [w, h] of SIZES) {
+    const g = cityGeometry(w, h);
+    const boxes = SLOTS.map((_, n) => slipBox(g, n));
+    for (const [n, box] of boxes.entries()) {
+      assert.ok(box.x1 - box.x0 >= SLIP_W - 1e-9 && box.y1 - box.y0 >= SLIP_H - 1e-9, `${w}x${h}: card ${n} is too small`);
+      assert.ok(box.x1 - box.x0 >= 44 && box.y1 - box.y0 >= 44, `${w}x${h}: card ${n} is no tap target`);
+      assert.ok(box.x0 >= 0 && box.x1 <= w && box.y0 >= 0 && box.y1 <= h, `${w}x${h}: card ${n} leaves the box`);
+    }
+    for (let p = 0; p < boxes.length; p++) {
+      for (let q = p + 1; q < boxes.length; q++) {
+        const a = boxes[p];
+        const b = boxes[q];
+        assert.ok(a && b && !overlaps(a, b), `${w}x${h}: cards ${p} and ${q} overlap`);
       }
     }
   }
 });
 
-void test('the Big Tech post is a tall tower: both spots of one district, shared with nobody', () => {
-  const big = (id: string, tag: Tag, arrives: number): ShiftJob => ({ ...post(id, tag, arrives, 2), tier: 'big' });
-  const garage = DISTRICTS.findIndex((d) => d.id === 'garage');
-  // Its own district is free: the tower stands there, on the upper spot, and holds the lower one too.
-  const alone = withJobs([big('g', 'startup', 0), post('a', 'startup', 0, 2), post('b', 'startup', 1, 2)]);
-  for (let h = 0; h <= 1; h++) {
-    const items = cityItems(alone, h, []);
-    const tower = items.find((i) => i.job.id === 'g');
-    assert.equal(tower?.tall, true);
-    assert.deepEqual(tower?.at, { district: garage, spot: 0 });
-    const others = items.filter((i) => i.job.id !== 'g' && i.at !== null);
-    assert.ok(others.length > 0 && others.every((i) => !i.tall && i.at?.district !== garage), `a slip under the tower at hour ${h}`);
+void test('a card stands on its own roof: centred on its lot, just above the building, clear of the tower shaft', () => {
+  for (const [w, h] of SIZES) {
+    const g = cityGeometry(w, h);
+    const tower = towerBox(g);
+    for (const [n, s] of SLOTS.entries()) {
+      const box = slipBox(g, n);
+      const at = lotPoint(g, s.lot);
+      assert.ok(Math.abs((box.x0 + box.x1) / 2 - at.x) < 1e-9, `${w}x${h}: card ${n} is off centre`);
+      const roof = at.y - s.roof * g.unit;
+      assert.ok(box.y1 <= roof && roof - box.y1 <= 8 * g.slip, `${w}x${h}: card ${n} floats away from its roof`);
+      const mid = (box.x0 + box.x1) / 2;
+      assert.ok(mid < tower.x0 || mid > tower.x1, `${w}x${h}: card ${n} is on the tower`);
+    }
   }
-  // One spot of its district is taken first: the tower borrows the nearest district with both free.
-  const late = withJobs([post('a', 'startup', 0, 2), big('g', 'startup', 1)]);
-  const moved = cityItems(late, 1, []).find((i) => i.job.id === 'g');
-  assert.equal(moved?.tall, true);
-  assert.equal(moved?.at?.spot, 0);
-  assert.notEqual(moved?.at?.district, garage);
-  assert.equal(DISTRICTS[moved?.at?.district ?? -1]?.side, DISTRICTS[garage]?.side);
-  // No district has both spots free: a tower one slip high, on a spot of its own.
-  const full = withJobs([...TAGS.map((tag, i) => post(`n${i}`, tag, 0, 2)), big('g', 'startup', 1)]);
-  const items = cityItems(full, 1, []).filter((i) => i.at !== null);
-  const short = items.find((i) => i.job.id === 'g');
-  assert.equal(short?.tall, false);
-  const keys = items.map((i) => `${i.at?.district}:${i.at?.spot}`);
-  assert.equal(new Set(keys).size, keys.length);
-  // A normal post is never tall.
-  assert.ok(cityItems(testPuzzle(), 0, []).every((i) => !i.tall));
+});
+
+void test('a route runs along the streets from the agency to the building', () => {
+  const g = cityGeometry(360, 380);
+  for (const s of SLOTS) {
+    const points = routePoints(g, s.lot);
+    assert.ok(points.length >= 3);
+    assert.deepEqual(points[0], lotPoint(g, { i: 0, j: 0 }));
+    assert.deepEqual(points[points.length - 1], lotPoint(g, s.lot));
+    // Every leg runs along one of the two street directions.
+    for (let n = 1; n < points.length; n++) {
+      const a = unproject(g, points[n - 1] ?? { x: 0, y: 0 });
+      const b = unproject(g, points[n] ?? { x: 0, y: 0 });
+      assert.ok(Math.abs(a.x - b.x) < 1e-9 || Math.abs(a.y - b.y) < 1e-9);
+    }
+  }
+});
+
+void test('a post takes the roof of its own landmark, and keeps it all day', () => {
+  const puzzle = withJobs([post('a', 'startup', 0, 2, 1)]);
+  const garage = DISTRICTS.findIndex((d) => d.id === 'garage');
+  assert.equal(slotOf(puzzle, 0, 'a'), garage);
+  const moves: Assignment[] = [{ jobId: 'a', workerIds: [puzzle.workers[0]?.id ?? ''], hour: 0 }];
+  for (let hour = 0; hour <= 7; hour++) assert.equal(slotOf(puzzle, hour, 'a', moves), garage);
+});
+
+void test('two posts never share a roof: the second takes the nearest office block', () => {
+  const puzzle = withJobs([post('a', 'startup', 0, 3), post('b', 'startup', 0, 3), post('c', 'startup', 1, 3)]);
+  const items = cityItems(puzzle, 1, []);
+  const at = items.map((i) => i.at);
+  assert.equal(new Set(at).size, 3);
+  const second = SLOTS[at[1] ?? -1];
+  assert.ok(second && second.district === null && !second.big, 'borrowed roofs are office blocks first');
+  const garage = districtForTag('startup');
+  assert.equal(columnOf(second.lot), columnOf(garage.lot), 'the nearest office block is in the same column');
+});
+
+void test('the Big Tech post goes on the golden tower, and nothing else does', () => {
+  const golden = SLOTS.findIndex((s) => s.big);
+  const big: ShiftJob = { ...post('big', 'ai', 0, 3), tier: 'big' };
+  const jobs = [big, ...TAGS.flatMap((tag, n) => [post(`p${n}`, tag, 0, 3), post(`q${n}`, tag, 0, 3)]).slice(0, 13)];
+  const items = cityItems(withJobs(jobs), 0, []);
+  assert.equal(items.find((i) => i.job.id === 'big')?.at, golden);
+  assert.equal(items.filter((i) => i.at === golden).length, 1);
+  assert.equal(slotsFor(big)[0], golden);
+  assert.equal(slotsFor(post('x', 'ai', 0, 2)).at(-1), golden);
+});
+
+void test('a full day of 14 posts: every post has a roof of its own from marker to stamp', () => {
+  const jobs = TAGS.flatMap((tag, n) => [post(`p${n}`, tag, n % 4, 2), post(`q${n}`, tag, (n % 4) + 2, 2)]).slice(0, 13);
+  const puzzle = withJobs([...jobs, { ...post('big', 'clients', 3, 2), tier: 'big' }]);
+  for (let hour = 0; hour <= 7; hour++) {
+    const items = cityItems(puzzle, hour, []);
+    const at = items.map((i) => i.at);
+    assert.ok(at.every((n) => n !== null), `hour ${hour}: a post without a roof`);
+    assert.equal(new Set(at).size, at.length, `hour ${hour}: two posts on one roof`);
+  }
+  const first = new Map(cityItems(puzzle, 0, []).map((i) => [i.job.id, i.at]));
+  for (const item of cityItems(puzzle, 7, [])) {
+    if (first.has(item.job.id)) assert.equal(item.at, first.get(item.job.id), `${item.job.id} moved`);
+  }
+});
+
+void test('more posts than roofs: a new post takes over the roof of the post that finished longest ago', () => {
+  const jobs = Array.from({ length: 18 }, (_, n) => post(`p${n}`, TAGS[n % 8] ?? 'ai', n < 15 ? 0 : 3, 1));
+  const items = cityItems(withJobs(jobs), 3, []);
+  const live = items.filter((i) => i.state !== 'done');
+  assert.ok(live.every((i) => i.at !== null), 'an open post without a roof');
+  const at = items.flatMap((i) => (i.at === null ? [] : [i.at]));
+  assert.equal(new Set(at).size, at.length);
 });
