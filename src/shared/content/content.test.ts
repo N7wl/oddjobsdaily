@@ -376,7 +376,7 @@ void test('no stray placeholders in titles, blurbs, clients, names, roles or tra
 // Chemistry
 // ---------------------------------------------------------------------------
 
-void test('chemistry: at most 6 rules, unique ids, two different real traits, {a} and {b}, bonus sane', () => {
+void test('chemistry: at most 6 rules, unique ids, two different real traits, bonus 20 / 10 / -10, line with {a} and {b} within 110 chars', () => {
   assert.ok(CHEMISTRY.length <= 6, `${CHEMISTRY.length} chemistry rules`);
   assert.equal(new Set(CHEMISTRY.map((c) => c.id)).size, CHEMISTRY.length, 'a chemistry id repeats');
   const traitIds = new Set(TRAITS.map((t) => t.id));
@@ -389,7 +389,7 @@ void test('chemistry: at most 6 rules, unique ids, two different real traits, {a
     const pair = [c.a, c.b].sort().join('+');
     assert.ok(!pairs.has(pair), `${c.id}: trait pair used twice`);
     pairs.add(pair);
-    assert.ok(Number.isInteger(c.bonus) && c.bonus !== 0 && Math.abs(c.bonus) <= 40, `${c.id}: bonus ${c.bonus}`);
+    assert.ok([20, 10, -10].includes(c.bonus), `${c.id}: bonus ${c.bonus} (must be 20, 10 or -10)`);
     assert.ok(c.line.length > 0 && c.line.length <= LIMITS.chemistryLine, `${c.id}: line length`);
     const used = placeholders(c.line);
     assert.ok(used.includes('a') && used.includes('b'), `${c.id}: line must use {a} and {b}`);

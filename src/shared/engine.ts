@@ -62,7 +62,7 @@ export const MAX_POSTS_PER_SHIFT = 14;
 export const TEAM_SIZE = 3;
 /** Arrivals per hour are capped; hour 0 always gets 2 or 3 posts. */
 export const MAX_ARRIVALS_PER_HOUR = 3;
-export const MAX_GENERATION_TRIES = 24;
+export const MAX_GENERATION_TRIES = 12;
 /** R2: generated applicants' skills are 1-5 and sum to this. */
 export const GENERATED_SKILL_SUM = 9;
 
@@ -620,9 +620,10 @@ export const applicantStates = (
 /**
  * One send worth making. `mask` = everyone sent, `hired` = those who get
  * hired (they leave and pull walk-ins; the rest come back), `gain` = the
- * post's earned for it (chemistry included, never below 0).
+ * post's earned for it (chemistry included, never below 0), `base` = the
+ * hired applicants' pay before chemistry.
  */
-type Option = { mask: number; hired: number; gain: number; hires: number };
+type Option = { mask: number; hired: number; gain: number; hires: number; base: number };
 
 const bitCount = (mask: number): number => {
   let count = 0;
@@ -706,7 +707,7 @@ const payTables = (
             const gain = Math.max(0, base + bonusOf(a, b) + bonusOf(a, c) + bonusOf(b, c));
             if (base <= 0 && gain <= 0) continue;
             const mask = (1 << a) | (1 << b) | (1 << c);
-            out.push({ mask, hired: base > 0 ? mask : 0, gain, hires: base > 0 ? TEAM_SIZE : 0 });
+            out.push({ mask, hired: base > 0 ? mask : 0, gain, hires: base > 0 ? TEAM_SIZE : 0, base });
             bestBase = Math.max(bestBase, base);
           }
         }
@@ -716,7 +717,7 @@ const payTables = (
       const row = applicants.map((a) => earnedFor(job.pay, ratingFor(shortfallFor(combinedSkills([a], job), job))));
       for (let x = 0; x < n; x++) {
         const gx = row[x] ?? 0;
-        if (gx > 0) out.push({ mask: 1 << x, hired: 1 << x, gain: gx, hires: 1 });
+        if (gx > 0) out.push({ mask: 1 << x, hired: 1 << x, gain: gx, hires: 1, base: gx });
         if (job.slots < 2) continue;
         for (let y = x + 1; y < n; y++) {
           const gy = row[y] ?? 0;
@@ -725,7 +726,7 @@ const payTables = (
           const hires = (gx > 0 ? 1 : 0) + (gy > 0 ? 1 : 0);
           // A rejected partner must add pay; two rejected must pay at all.
           if (hires < 2 && gain <= gx + gy) continue;
-          out.push({ mask: (1 << x) | (1 << y), hired, gain, hires });
+          out.push({ mask: (1 << x) | (1 << y), hired, gain, hires, base: gx + gy });
         }
       }
       slotValues.push(
@@ -947,12 +948,72 @@ export const solvePlan = (
     const sends = list.filter((o) => o.hires === 0);
     if (sends.length > 0) idleSends.push({ j, sends });
   });
+  // Head bound tables: per post, who can be hired there and for how much,
+  // best first. A normal post: single applicants. The team post: triples,
+  // each worth three thirds of its pay.
+  const hireable: { mask: number; value: number }[][] = jobs.map((job, j) => {
+    const list: { mask: number; value: number }[] = [];
+    for (const o of options[j] ?? []) {
+      if (job.team && o.hires > 0) list.push({ mask: o.mask, value: o.base / TEAM_SIZE });
+      if (!job.team && o.hires === 1 && o.mask === o.hired) list.push({ mask: o.mask, value: o.base });
+    }
+    return list.sort((x, y) => y.value - x.value);
+  });
+  const slotCount = jobs.map((job) => job.slots);
+  const isTeam = jobs.map((job) => job.team);
+  const picked: number[] = [];
+  const teamBest = new Map<number, number>();
   /**
    * Upper bound on the hired pay still to come (no chemistry), by head count.
-   * `remaining`: posts still reachable. `capacity`: applicants who could
-   * still be hired. Every hire uses a different applicant, so at most the
-   * best `capacity` slot values of the remaining posts.
+   * `remaining`: posts still reachable from hour `h` on. `capacity`:
+   * applicants who could still be hired. Every hire uses a different
+   * applicant, so at most the best `capacity` slot values of the remaining
+   * posts, where a post's slot values are the best pays of the applicants
+   * who can still be sent to it: `now` (free at hour h) for a post closing
+   * after this hour, `soon` (in the lobby by hour h + 1 at the latest) for
+   * one closing after the next, `later` (anyone still around) otherwise.
    */
+  const headBoundAmong = (remaining: number, capacity: number, h: number, now: number, soon: number, later: number): number => {
+    picked.length = 0;
+    for (let rest = remaining; rest !== 0; rest &= rest - 1) {
+      const j = lowestBitIndex(rest);
+      const last = lastHour[j] ?? 0;
+      const who = last <= h ? now : last === h + 1 ? soon : later;
+      const list = hireable[j] ?? [];
+      if (isTeam[j] === true) {
+        // The best triple among `who` (remembered: the list of triples is long).
+        const key = j * 2 ** applicants.length + who;
+        let value = teamBest.get(key);
+        if (value === undefined) {
+          value = 0;
+          for (let i = 0; i < list.length; i++) {
+            const entry = list[i];
+            if (entry === undefined || (entry.mask & ~who) !== 0) continue;
+            value = entry.value;
+            break;
+          }
+          teamBest.set(key, value);
+        }
+        if (value > 0) picked.push(value, value, value);
+        continue;
+      }
+      let left = slotCount[j] ?? 1;
+      for (let i = 0; i < list.length; i++) {
+        const entry = list[i];
+        if (entry === undefined || (entry.mask & who) === 0) continue;
+        picked.push(entry.value);
+        if (--left <= 0) break;
+      }
+    }
+    if (picked.length > capacity) {
+      picked.sort((x, y) => y - x);
+      picked.length = Math.max(0, capacity);
+    }
+    let total = 0;
+    for (const value of picked) total += value;
+    return total;
+  };
+  /** The same bound with every applicant counted as able to take every post (cheaper, looser). */
   const headBound = (remaining: number, capacity: number): number => {
     let total = 0;
     let left = capacity;
@@ -1194,18 +1255,24 @@ export const solvePlan = (
     };
   };
 
-  /** Applicants still in the queue after `queued` have come (applicant bits). */
-  const queueMask = (queued: number): number =>
-    queued >= queue ? 0 : (2 ** (queue - queued) - 1) * 2 ** (lobby + queued);
+  /** The next `count` applicants in the queue after `queued` have come (applicant bits). */
+  const queueMask = (queued: number, count: number = queue): number => {
+    const n = Math.min(count, queue - queued);
+    return n <= 0 ? 0 : ((1 << n) - 1) << (lobby + queued);
+  };
 
   /** Upper bound on the pay from state `s` on (see headBound, seatBound, chemistryBound). */
   const stateBound = (s: State): number => {
     const here = s.present | s.b1 | s.b2;
     const hereCount = bitCount(here);
     const queueLeft = queue - s.queued;
-    const byHead = headBound(s.reachable, hereCount + queueLeft);
+    const around = here | queueMask(s.queued);
+    // In the lobby by the next hour at the latest: here now, back then, or pulled
+    // by a hire ending then (pending, or made this hour by someone free now).
+    const soon = s.present | s.b1 | queueMask(s.queued, s.p1 + bitCount(s.present));
+    const byHead = headBoundAmong(s.reachable, hereCount + queueLeft, s.hour, s.present, soon, around);
     const bySeat = seatBound(s.hour, s.reachable & (openAt[s.hour] ?? 0), hereCount, s.p1, s.p2, 0, queueLeft);
-    return Math.min(byHead, bySeat) + chemistryBound(s.reachable, here | queueMask(s.queued));
+    return Math.min(byHead, bySeat) + chemistryBound(s.reachable, around);
   };
 
   /** A state the search has reached, with the best way found to get there. */
@@ -1297,9 +1364,10 @@ export const solvePlan = (
       const here = node.free | node.r1 | node.r2 | node.r3;
       const hereCount = bitCount(here);
       const remaining = s.reachable & ~node.placed;
+      const around = here | waiting;
       const byHead = headBound(remaining, hereCount + waitingCount);
       const bySeat = seatBound(hour, remaining & openNow, hereCount + backCount, s.p1 + node.e1, s.p2 + node.e2, node.e3, queueLeft);
-      return paidBefore + node.gain + Math.min(byHead, bySeat) + chemistryBound(remaining, here | waiting);
+      return paidBefore + node.gain + Math.min(byHead, bySeat) + chemistryBound(remaining, around);
     };
     /**
      * Drops from a node what can no longer change anything, so that sets of

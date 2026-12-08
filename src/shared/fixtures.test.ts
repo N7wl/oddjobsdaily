@@ -252,3 +252,209 @@ export const randomPlay = (puzzle: Puzzle, seed: number): Assignment[] => {
   }
   return plays;
 };
+
+// ---------------------------------------------------------------------------
+// Chemistry: random cases and a second, exhaustive reference solver
+// ---------------------------------------------------------------------------
+
+/** Trait ids the random chemistry puzzles draw from (few, so pairs often meet). */
+const TRAIT_POOL = ['t0', 't1', 't2', 't3', 't4'] as const;
+
+/** 1 to `max` random rules over distinct trait pairs, bonus drawn from `bonuses`. */
+const randomRules = (rng: Rng, traits: readonly string[], max: number, bonuses: readonly number[]): ChemistryRule[] => {
+  const pairs: [string, string][] = [];
+  for (let i = 0; i < traits.length; i++) {
+    for (let k = i + 1; k < traits.length; k++) pairs.push([must(traits[i]), must(traits[k])]);
+  }
+  const count = Math.min(pairs.length, inRange(rng, 1, max));
+  const out: ChemistryRule[] = [];
+  for (let n = 0; n < count; n++) {
+    const [x, y] = must(pairs.splice(randomInt(rng, pairs.length), 1)[0]);
+    const flip = rng() < 0.5;
+    out.push(rule(`r${n}`, flip ? y : x, flip ? x : y, must(bonuses[randomInt(rng, bonuses.length)])));
+  }
+  return out;
+};
+
+/**
+ * A tiny random puzzle with chemistry: 2-3 in the lobby, 1-2 walk-ins, 3-4
+ * posts (mostly 2 slots, sometimes a team post), traits from a pool of 4 and
+ * 1-4 rules with bonuses from +40 down to -60, so positive pairs, negative
+ * pairs and the 0 floor all come up.
+ */
+export const randomChemistryPuzzle = (seed: number): Puzzle => {
+  const rng = mulberry32(seed * 7919 + 13);
+  const tags = TAG_LIST.slice(0, 3);
+  const traits = TRAIT_POOL.slice(0, 4);
+  const person = (id: string): ShiftWorker =>
+    withTrait(
+      applicant(
+        id,
+        [inRange(rng, 1, 5), inRange(rng, 1, 5), inRange(rng, 1, 5)],
+        must(tags[randomInt(rng, tags.length)]),
+        rng() < 0.5 ? 2 : -2
+      ),
+      must(traits[randomInt(rng, traits.length)])
+    );
+  const lobby = Array.from({ length: inRange(rng, 2, 3) }, (_, i) => person(`l${i}`));
+  const walkIns = Array.from({ length: inRange(rng, 1, 2) }, (_, i) => person(`w${i}`));
+  const count = inRange(rng, 3, 4);
+  const withTeam = lobby.length === 3 && rng() < 0.35;
+  const jobs: ShiftJob[] = [];
+  for (let j = 0; j < count; j++) {
+    const team = withTeam && j === 0;
+    const opts: PostOptions = {
+      tags: [must(tags[randomInt(rng, tags.length)])],
+      team,
+      slots: team ? 3 : rng() < 0.7 ? 2 : 1,
+      duration: must(([1, 2, 3] as const)[weightedIndex(rng, [4, 3, 1])]),
+      pay: team ? 10 * inRange(rng, 8, 12) : 10 * inRange(rng, 2, 6),
+      arrives: inRange(rng, 0, 4),
+      patience: inRange(rng, 1, 2),
+    };
+    jobs.push(post(`p${j}`, team ? randomNeeds(rng, 6, 10, rng() < 0.4) : randomNeeds(rng, 2, 6, rng() < 0.4), opts));
+  }
+  jobs.sort((a, b) => a.arrives - b.arrives);
+  const rules = randomRules(rng, traits, 4, [40, 20, 20, 10, 10, -10, -10, -30, -60]);
+  return puzzleOf(lobby, walkIns, jobs, '2026-12-07', rules);
+};
+
+/**
+ * A mid-size random puzzle with chemistry, shaped like a real day but
+ * smaller: 4 in the lobby, 3-5 walk-ins, 6-8 posts over hours 0-6 (often a
+ * team post, about 40% two slots), skills summing to 9, 2-4 rules. Too big
+ * for bruteForceBest; exhaustiveBest solves it.
+ */
+export const randomMidPuzzle = (seed: number): Puzzle => {
+  const rng = mulberry32(seed * 104729 + 7);
+  const tags = TAG_LIST.slice(0, 4);
+  const builds: [number, number, number][] = [];
+  for (let m = 1; m <= 5; m++) {
+    for (let b = 1; b <= 5; b++) {
+      const c = 9 - m - b;
+      if (c >= 1 && c <= 5) builds.push([m, b, c]);
+    }
+  }
+  const person = (id: string): ShiftWorker =>
+    withTrait(
+      applicant(id, must(builds[randomInt(rng, builds.length)]), must(tags[randomInt(rng, tags.length)]), rng() < 0.5 ? 2 : -2),
+      must(TRAIT_POOL[randomInt(rng, TRAIT_POOL.length)])
+    );
+  const lobby = Array.from({ length: 4 }, (_, i) => person(`l${i}`));
+  const walkIns = Array.from({ length: inRange(rng, 3, 5) }, (_, i) => person(`w${i}`));
+  const count = inRange(rng, 6, 8);
+  const withTeam = rng() < 0.6;
+  const jobs: ShiftJob[] = [];
+  for (let j = 0; j < count; j++) {
+    const team = withTeam && j === 0;
+    const opts: PostOptions = {
+      tags: [must(tags[randomInt(rng, tags.length)])],
+      team,
+      slots: team ? 3 : rng() < 0.4 ? 2 : 1,
+      duration: team ? must(([2, 3] as const)[randomInt(rng, 2)]) : must(([1, 2] as const)[randomInt(rng, 2)]),
+      pay: team ? 10 * inRange(rng, 8, 12) : 10 * inRange(rng, 2, 6),
+      arrives: team ? inRange(rng, 1, 5) : inRange(rng, 0, 6),
+      patience: inRange(rng, 1, 2),
+    };
+    const needs = team ? randomNeeds(rng, 8, 11, rng() < 0.3) : rng() < 0.5 ? randomNeeds(rng, 3, 5, false) : randomNeeds(rng, 2, 4, true);
+    jobs.push(post(`p${j}`, needs, opts));
+  }
+  jobs.sort((a, b) => a.arrives - b.arrives);
+  const rules = randomRules(rng, TRAIT_POOL, 4, [20, 20, 10, 10, 10, -10, -10, -10, 30, -30]);
+  return puzzleOf(lobby, walkIns, jobs, '2026-12-07', rules);
+};
+
+/**
+ * A second reference solver for puzzles too big for bruteForceBest. It tries
+ * EVERY legal set of sends each hour (rejected applicants included, no send
+ * ruled out, no bound) and remembers the best from each full situation.
+ * It shares nothing with the engine's solver: one send's pay and who gets
+ * hired come from scoreShift on a one-post puzzle; walk-ins, returns and
+ * windows are replayed here from the spec (R1, R5, R6, W1-W3).
+ */
+export const exhaustiveBest = (puzzle: Puzzle): number => {
+  const people = [...puzzle.workers, ...puzzle.walkIns];
+  const jobs = puzzle.jobs;
+  const QUEUED = -1;
+  const GONE = 9;
+
+  type Pay = { earned: number; hired: boolean[] };
+  const pays = new Map<string, Pay>();
+  const payOf = (j: number, group: readonly number[]): Pay => {
+    const key = `${j}:${group.join(',')}`;
+    const cached = pays.get(key);
+    if (cached !== undefined) return cached;
+    const job = must(jobs[j]);
+    const single: Puzzle = {
+      ...puzzle,
+      workers: people,
+      walkIns: [],
+      jobs: [{ ...job, arrives: 0, patience: 8 }],
+      perfectScore: 0,
+    };
+    const result = must(scoreShift(single, [{ jobId: job.id, workerIds: group.map((i) => must(people[i]).id), hour: 0 }]).jobs[0]);
+    const pay: Pay = { earned: result.earned, hired: result.outcomes.map((o) => o.rating !== 'rejected') };
+    pays.set(key, pay);
+    return pay;
+  };
+
+  const memo = new Map<string, number>();
+  // where[i]: QUEUED, 0 free in the lobby, 1-3 back in that many hours, GONE hired.
+  // ends[k]: hires whose interviews end in k hours (k = 1..3).
+  const rec = (hour: number, where: readonly number[], sent: number, ends: readonly number[]): number => {
+    if (hour >= 8) return 0;
+    const key = `${hour}|${where.join(',')}|${sent}|${ends.join(',')}`;
+    const cached = memo.get(key);
+    if (cached !== undefined) return cached;
+    const open: number[] = [];
+    jobs.forEach((job, j) => {
+      if (hour >= job.arrives && hour < job.arrives + job.patience && (sent & (1 << j)) === 0) open.push(j);
+    });
+    let best = 0;
+    const place = (k: number, now: number[], sentNow: number, endsNow: number[], gain: number): void => {
+      const j = open[k];
+      if (j === undefined) {
+        // Next hour: returns come back, hires ending then pull walk-ins in queue order.
+        const next = now.map((x) => (x > 0 && x < GONE ? x - 1 : x));
+        let pulls = must(endsNow[1]);
+        for (let i = 0; i < next.length && pulls > 0; i++) {
+          if (next[i] !== QUEUED) continue;
+          next[i] = 0;
+          pulls--;
+        }
+        best = Math.max(best, gain + rec(hour + 1, next, sentNow, [0, must(endsNow[2]), must(endsNow[3]), 0]));
+        return;
+      }
+      place(k + 1, now, sentNow, endsNow, gain);
+      const job = must(jobs[j]);
+      const free: number[] = [];
+      now.forEach((x, i) => {
+        if (x === 0) free.push(i);
+      });
+      const groups = job.team ? subsets(free, 3, 3) : subsets(free, 1, job.slots);
+      for (const group of groups) {
+        const pay = payOf(j, group);
+        const after = [...now];
+        const endsAfter = [...endsNow];
+        group.forEach((i, at) => {
+          if (must(pay.hired[at])) {
+            after[i] = GONE;
+            if (hour + job.duration < 8) endsAfter[job.duration] = must(endsAfter[job.duration]) + 1;
+          } else {
+            after[i] = job.duration;
+          }
+        });
+        place(k + 1, after, sentNow | (1 << j), endsAfter, gain + pay.earned);
+      }
+    };
+    place(0, [...where], sent, [...ends], 0);
+    memo.set(key, best);
+    return best;
+  };
+  return rec(
+    0,
+    people.map((_, i) => (i < puzzle.workers.length ? 0 : QUEUED)),
+    0,
+    [0, 0, 0, 0]
+  );
+};
