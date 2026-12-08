@@ -329,7 +329,9 @@
     font: inherit;
     text-align: left;
     background-color: var(--color-card);
-    box-shadow: inset 0 0 0 1px var(--color-hairline);
+    box-shadow:
+      inset 0 0 0 1px var(--color-hairline),
+      0 1px 0 rgb(16 24 40 / 0.14);
   }
 
   .post-top {
@@ -1670,9 +1672,10 @@
 
   /* ---------- splash: the sign on the roof ---------- */
 
-  /* the splash puts the city in the lower third, bigger than elsewhere */
+  /* the splash puts the city in the lower third, bigger than elsewhere
+     (and smaller again in a short feed frame) */
   .office.splash {
-    background-size: 660px 220px;
+    background-size: auto clamp(110px, 29vh, 220px);
   }
 
   /* a navy sign standing on two legs on the panel below it (the roof) */
@@ -1737,7 +1740,7 @@
     margin: 0 auto;
     font-family: var(--font-display);
     font-weight: 900;
-    font-size: clamp(30px, min(10vw, 13.5vh), 72px);
+    font-size: clamp(30px, min(11vw, 13.5vh), 72px);
     line-height: 0.94;
     letter-spacing: 0.01em;
   }
