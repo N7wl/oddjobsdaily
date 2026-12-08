@@ -55,6 +55,12 @@ export type WorkerStatus = 'normal' | 'burntOut' | 'firedUp';
 export type Age = 'young' | 'mid' | 'older';
 
 /**
+ * A portrait hint that keeps the face in line with a first name: hair
+ * styles and facial hair are picked from the set that suits it.
+ */
+export type Look = 'feminine' | 'masculine';
+
+/**
  * A hidden trait. Never shown during play until the applicant has been
  * rejected and is back in the lobby (then `text` and the feedback line show).
  * `mod` applies to every needed skill on posts carrying `tag`.
@@ -72,6 +78,10 @@ export type TraitDef = {
  * One applicant for the day. Generated applicants are characters from the
  * cast (each with its own skills, trait and CV lines); regulars are fixed
  * and come every day.
+ * `name` is a first name ("Sana"); `type` is the kind of job hunter they are
+ * ("Networker"), printed as a small tag on their card; `look` steers the
+ * portrait so the face suits the name. Both are absent on days stored
+ * before characters had first names.
  * `role` is what they call themselves (flavour only, e.g. "Incoming CEO, ex-intern").
  * `stage` is where they are in life ("Fresh CS grad", 24 characters at
  * most) and `age` the band their portrait is drawn in; both are absent on
@@ -85,6 +95,8 @@ export type TraitDef = {
 export type WorkerDef = {
   id: string;
   name: string;
+  type?: string;
+  look?: Look;
   role: string;
   stage?: string;
   age?: Age;
@@ -103,6 +115,8 @@ export type WorkerDef = {
  */
 export type CharacterDef = {
   name: string;
+  type: string;
+  look: Look;
   stage: string;
   age: Age;
   role: string;
@@ -113,7 +127,9 @@ export type CharacterDef = {
 };
 
 /** A regular: fixed person, fixed trait, a few CV lines to rotate through. */
-export type RegularDef = Omit<WorkerDef, 'stage' | 'age' | 'about' | 'bio' | 'quirk' | 'regular'> & {
+export type RegularDef = Omit<WorkerDef, 'type' | 'look' | 'stage' | 'age' | 'about' | 'bio' | 'quirk' | 'regular'> & {
+  type: string;
+  look: Look;
   stage: string;
   age: Age;
   about: string;

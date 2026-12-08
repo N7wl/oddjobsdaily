@@ -40,7 +40,7 @@ export const EmailHead = ({ from, subject, at, count, who }: EmailHeadProps) => 
         <span className="flex shrink-0 -space-x-[5px]" aria-hidden="true">
           {who.map((w) => (
             <span key={w.id} className="mini-portrait">
-              <WorkerPortrait name={w.name} age={w.age} size={24} />
+              <WorkerPortrait name={w.name} age={w.age} look={w.look} size={24} />
             </span>
           ))}
         </span>

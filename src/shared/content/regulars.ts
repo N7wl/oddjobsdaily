@@ -1,7 +1,8 @@
 // The three regulars. They sit in the 9am lobby every day, so players learn
-// them: fixed skills, a fixed hidden trait, a `stage` (where they are in
-// life) with its `age` band, an `about` line, and a CV line
-// that rotates by day and hints at the trait. Their names are not in
+// them: a first name, a `type` (the kind of job hunter, shown as a tag),
+// a `look` for the portrait, fixed skills, a fixed hidden trait, a `stage`
+// (where they are in life) with its `age` band, an `about` line, and a CV
+// line that rotates by day and hints at the trait. Their names are not in
 // CHARACTERS.
 import type { RegularDef } from '../types.ts';
 
@@ -11,7 +12,9 @@ export const REGULARS: RegularDef[] = [
   // them: all Code, no People.
   {
     id: 'opentowork',
-    name: 'OpenToWork',
+    name: 'Eddie',
+    type: 'OpenToWork',
+    look: 'masculine',
     stage: 'Fresh CS grad',
     age: 'young',
     role: 'Applied to 500 jobs. 499 said no.',
@@ -31,7 +34,9 @@ export const REGULARS: RegularDef[] = [
   // fine, the code is the bot's.
   {
     id: 'vibecoder',
-    name: 'Vibecoder',
+    name: 'Zed',
+    type: 'Vibecoder',
+    look: 'masculine',
     stage: '2nd year CS student',
     age: 'young',
     role: 'Ships fast, reads none of it',
@@ -50,11 +55,13 @@ export const REGULARS: RegularDef[] = [
   // The job-site thought leader. Great with people, lives for a call.
   {
     id: 'larper',
-    name: 'Larper',
+    name: 'Marisol',
+    type: 'Larper',
+    look: 'feminine',
     stage: 'Final year, ex-intern',
     age: 'young',
     role: 'Incoming CEO, ex-intern',
-    about: 'Building in stealth since 2022. Nobody has seen the product, Larper included. Never misses a lanyard or a group photo.',
+    about: 'Building in stealth since 2022. Nobody has seen the product, Marisol included. Never misses a lanyard or a group photo.',
     skills: { muscle: 1, brains: 3, charm: 5 },
     traitId: 'meetings-enjoyer',
     bios: [

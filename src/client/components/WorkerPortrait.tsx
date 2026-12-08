@@ -1,4 +1,4 @@
-import type { Age } from '../../shared/types';
+import type { Age, Look } from '../../shared/types';
 import { hashId } from '../lib/format';
 
 /**
@@ -6,8 +6,11 @@ import { hashId } from '../lib/format';
  * (from the character's stage in life) limits it: students and fresh
  * graduates never go bald, grey or moustached, and only a long career may
  * have grey hair. Absent on days stored before characters had one: mid.
+ * `look` keeps hair and facial hair in line with the first name: a
+ * feminine look never goes bald or grows a moustache, a masculine one
+ * never wears a bun, a bob or earrings. Absent on older days: any.
  */
-type WorkerPortraitProps = { name: string; age: Age | undefined; size: number };
+type WorkerPortraitProps = { name: string; age: Age | undefined; look?: Look | undefined; size: number };
 
 const SKIN = ['#f6d7bd', '#eebf9a', '#d9a273', '#b97c50', '#8f5a36', '#6b4226'];
 const HAIR = ['#1f1713', '#4a2f1d', '#8a4b22', '#c99a3e'];
@@ -23,9 +26,17 @@ const SHIRT = [
 ];
 const BACKDROP = ['#dbe5ff', '#e3ecf5', '#e6e3f1', '#d9ecef'];
 const HAIR_STYLES = ['crop', 'bob', 'bun', 'curls', 'bald', 'swoop'];
-const HAIR_STYLES_YOUNG = ['crop', 'bob', 'bun', 'curls', 'swoop'];
 const EXTRAS = ['none', 'glasses', 'cap', 'moustache', 'earrings'];
-const EXTRAS_YOUNG = ['none', 'glasses', 'cap', 'earrings', 'none'];
+/** Hair styles and extras that suit a look; `bald` and `moustache` only past the young band. */
+const LOOK_HAIR: Record<Look, string[]> = {
+  feminine: ['bob', 'bun', 'curls', 'swoop', 'bob'],
+  masculine: ['crop', 'curls', 'swoop', 'bald', 'crop'],
+};
+const LOOK_EXTRAS: Record<Look, string[]> = {
+  feminine: ['none', 'glasses', 'cap', 'earrings', 'earrings'],
+  masculine: ['none', 'glasses', 'cap', 'moustache', 'none'],
+};
+const notYoung = (option: string): boolean => option !== 'bald' && option !== 'moustache';
 const HEAD_RX = [9, 9.8, 10.5];
 
 const INK = '#1c1410';
@@ -49,13 +60,15 @@ const makePicker = (seed: number): Picker => {
   };
 };
 
-export const WorkerPortrait = ({ name, age, size }: WorkerPortraitProps) => {
+export const WorkerPortrait = ({ name, age, look, size }: WorkerPortraitProps) => {
   const pick = makePicker(hashId(name));
   const young = age === 'young';
+  const styles = look !== undefined ? LOOK_HAIR[look] : HAIR_STYLES;
+  const extras = look !== undefined ? LOOK_EXTRAS[look] : EXTRAS;
   const skin = pick(SKIN, '#d9a273');
-  const hairStyle = pick(young ? HAIR_STYLES_YOUNG : HAIR_STYLES, 'crop');
+  const hairStyle = pick(young ? styles.filter(notYoung) : styles, 'crop');
   const hair = pick(age === 'older' ? HAIR_OLDER : HAIR, '#4a2f1d');
-  const extra = pick(young ? EXTRAS_YOUNG : EXTRAS, 'none');
+  const extra = pick(young ? extras.filter(notYoung) : extras, 'none');
   const shirt = pick(SHIRT, '#0e6661');
   const backdrop = pick(BACKDROP, '#e3ecf5');
   const rx = pick(HEAD_RX, 9.8);

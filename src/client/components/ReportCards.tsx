@@ -307,7 +307,7 @@ const ReportLayer = ({
               <span className="flex shrink-0 -space-x-[5px]" aria-hidden="true">
                 {walkIns.map((w) => (
                   <span key={w.id} className="mini-portrait">
-                    <WorkerPortrait name={w.name} age={w.age} size={20} />
+                    <WorkerPortrait name={w.name} age={w.age} look={w.look} size={20} />
                   </span>
                 ))}
               </span>

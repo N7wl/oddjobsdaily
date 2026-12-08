@@ -87,7 +87,7 @@ export const MapSlip = ({ item, x, y, scale, hour, sent, selected, onTap }: MapS
             <span className="map-slip-faces" aria-hidden="true">
               {faces.map((w) => (
                 <span key={w.id} className="mini-portrait">
-                  <WorkerPortrait name={w.name} age={w.age} size={17} />
+                  <WorkerPortrait name={w.name} age={w.age} look={w.look} size={17} />
                 </span>
               ))}
               {sent.length > 3 && <span className="map-slip-more">+{sent.length - 2}</span>}

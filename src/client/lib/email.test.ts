@@ -45,28 +45,28 @@ void test('wording: at least 6 openers and 6 cliffhangers, all different, none g
 void test('wording: no opener and no cliffhanger repeats within a run of cards as long as its list, on any day', () => {
   for (const day of DAYS) {
     for (let from = 0; from < 30; from++) {
-      const openers = Array.from({ length: EMAIL_OPENERS.length }, (_, i) => emailWording(day, from + i, 'Mogger', 'Acme').opener);
+      const openers = Array.from({ length: EMAIL_OPENERS.length }, (_, i) => emailWording(day, from + i, 'Tariq', 'Acme').opener);
       assert.equal(new Set(openers).size, EMAIL_OPENERS.length, `${day}: an opener repeats from card ${from}`);
-      const cliffs = Array.from({ length: EMAIL_CLIFFHANGERS.length }, (_, i) => emailWording(day, from + i, 'Mogger', 'Acme').cliffhanger);
+      const cliffs = Array.from({ length: EMAIL_CLIFFHANGERS.length }, (_, i) => emailWording(day, from + i, 'Tariq', 'Acme').cliffhanger);
       assert.equal(new Set(cliffs).size, EMAIL_CLIFFHANGERS.length, `${day}: a cliffhanger repeats from card ${from}`);
     }
   }
   // Two cards in a row never share either part.
-  const a = emailWording('2026-12-09', 3, 'Mogger', 'Acme');
-  const b = emailWording('2026-12-09', 4, 'Mogger', 'Acme');
+  const a = emailWording('2026-12-09', 3, 'Tariq', 'Acme');
+  const b = emailWording('2026-12-09', 4, 'Tariq', 'Acme');
   assert.notEqual(a.opener, b.opener);
   assert.notEqual(a.cliffhanger, b.cliffhanger);
 });
 
 void test('wording: the same card always reads the same, placeholders are filled, days start in different places', () => {
-  assert.deepEqual(emailWording('2026-12-09', 2, 'Mogger', 'Acme'), emailWording('2026-12-09', 2, 'Mogger', 'Acme'));
+  assert.deepEqual(emailWording('2026-12-09', 2, 'Tariq', 'Acme'), emailWording('2026-12-09', 2, 'Tariq', 'Acme'));
   for (let order = 0; order < 20; order++) {
     const w = emailWording('2026-12-09', order, 'Ada, Bo and Cy', 'Hearth & Hustle');
     assert.equal(/\{[a-z]+\}/.exec(w.opener + w.cliffhanger), null, `card ${order} has a placeholder left`);
   }
   const firsts = new Set(Array.from({ length: 40 }, (_, d) => emailWording(`2027-03-${d + 1}`, 0, 'A', 'B').opener));
   assert.ok(firsts.size >= 4, 'every day starts on the same opener');
-  assert.equal(emailSubject('Senior Button Mover', 'Mogger'), 'Re: Mogger for Senior Button Mover');
+  assert.equal(emailSubject('Senior Button Mover', 'Tariq'), 'Re: Tariq for Senior Button Mover');
   assert.equal(emailSubject('Senior Button Mover', null), 'Position closed: Senior Button Mover');
   assert.equal(emailSender('Acme', 'job-1'), emailSender('Acme', 'job-1'));
   assert.ok(emailSender('Acme', 'job-1').startsWith('Acme '));
@@ -143,7 +143,7 @@ void test('stamp: every face shows long enough to read, the hover is short, and 
 });
 
 void test('timeline: types the opener, waits, types the cliffhanger, waits, hovers, then is done', () => {
-  const wording = emailWording('2026-12-09', 0, 'Mogger', 'Acme');
+  const wording = emailWording('2026-12-09', 0, 'Tariq', 'Acme');
   const schedule = stampSchedule(40, 'k');
   const all = bodyLength(wording);
   const first = wording.opener.length + 1;

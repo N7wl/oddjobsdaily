@@ -79,7 +79,7 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
           <span className="flex shrink-0 -space-x-[6px]">
             {sent.map((w) => (
               <span key={w.id} className="mini-portrait">
-                <WorkerPortrait name={w.name} age={w.age} size={22} />
+                <WorkerPortrait name={w.name} age={w.age} look={w.look} size={22} />
               </span>
             ))}
           </span>

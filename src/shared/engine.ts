@@ -1820,6 +1820,8 @@ const buildRegulars = (day: string, mods: DayModifiers, content: ContentPack): S
     return {
       id: reg.id,
       name: reg.name,
+      type: reg.type,
+      look: reg.look,
       role: reg.role,
       stage: reg.stage,
       age: reg.age,
@@ -1879,10 +1881,13 @@ const buildGenerated = (
     if (trait === undefined) {
       throw new Error(`Character "${character.name}" has unknown trait "${character.traitId}"`);
     }
-    const lines = mulberry32(hashString(`${day}:character:${character.name}`));
+    // keyed by type, which never changes, so renaming someone keeps their lines
+    const lines = mulberry32(hashString(`${day}:character:${character.type}`));
     return {
       id: generatedId(i),
       name: character.name,
+      type: character.type,
+      look: character.look,
       role: character.role,
       stage: character.stage,
       age: character.age,

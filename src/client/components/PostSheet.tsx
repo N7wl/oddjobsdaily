@@ -191,7 +191,7 @@ export const PostSheet = ({
               <span className="flex shrink-0 -space-x-[6px]" aria-hidden="true">
                 {sent.map((w) => (
                   <span key={w.id} className="mini-portrait">
-                    <WorkerPortrait name={w.name} age={w.age} size={30} />
+                    <WorkerPortrait name={w.name} age={w.age} look={w.look} size={30} />
                   </span>
                 ))}
               </span>

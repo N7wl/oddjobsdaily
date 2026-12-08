@@ -258,6 +258,24 @@
     white-space: nowrap;
   }
 
+  /* the type, a small lanyard tag beside the name: NETWORKER */
+  .cvcard-type {
+    overflow: hidden;
+    max-width: 100%;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--color-lanyard);
+    color: var(--color-ink);
+    font-family: var(--font-label);
+    font-size: 10px;
+    line-height: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
   .cvcard-regular {
     color: var(--color-lanyard);
     font-family: var(--font-label);
@@ -475,6 +493,14 @@
     gap: 3px;
     font-size: 13px;
     line-height: 18px;
+  }
+
+  /* the tag drops under the name when the two do not fit side by side */
+  .cvcard[data-size='mini'] .cvcard-type {
+    padding: 0 3px;
+    font-size: 8.5px;
+    line-height: 12px;
+    letter-spacing: 0.03em;
   }
 
   .cvcard[data-size='mini'] .cvcard-stage {
