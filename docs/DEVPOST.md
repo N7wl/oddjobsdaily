@@ -39,8 +39,9 @@ at it. "Camera off since 2021. Mic off since 2022." is not someone to send to a 
 Hiring is a roll you can watch. How much of a post's needs an applicant covers is the fit %,
 and the fit % is the chance of a hire. When the interview comes back, the report card shows
 the real needs next to the applicant's real numbers and the fit % in large type. Under it is
-a field whose green part is exactly that share of its area. A ball bounces around, slows
-down and comes to rest in green (hired) or outside it (rejected). The luck is the same for
+an email from the client that types itself out and stops on the cliffhanger. A rubber stamp
+hovers over it, flipping between HIRED and REJECTED, leaning towards the likely side, and
+comes down on the real result. The luck is the same for
 everyone: the roll comes from the day, the post and the people sent, so the same send gives
 every player the same result.
 

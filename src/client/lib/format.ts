@@ -20,8 +20,8 @@ export const RATING_LABEL: Record<Rating, string> = {
 /** What the rating meant for the fee, in a few plain words. */
 export const RATING_NOTE: Record<Rating, string> = {
   great: 'A 100% fit: no luck needed. Full fee.',
-  ok: 'The roll landed in green. Full fee.',
-  rejected: 'The roll landed outside green. No fee.',
+  ok: 'The roll came in under the fit. Full fee.',
+  rejected: 'The roll came in over the fit. No fee.',
   missed: 'Nobody was sent. No fee.',
 };
 

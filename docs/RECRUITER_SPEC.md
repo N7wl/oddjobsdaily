@@ -79,11 +79,21 @@ S1. score = sum of post earned. perfectScore = exact best with full knowledge, w
     least 50%, the Big Tech post first) averages about 2 stars over 60 days (2.02 with
     chemistry on and 2.12 off before Big Tech posts; 1.77 and 1.93 with them).
 S1a. The reveal (client). A report card about a send shows the exact needs next to what the
-    applicant really had and the fit % in large type, then a field whose green part is the
-    left fit % of its width (so exactly fit % of its area). A ball bounces for 2.5 s, slowing
-    down, and rests at x = (roll + 0.5)% of the width: in green exactly when roll < fit. Then
-    the stamp, the fee and the line appear. A tap shows the ball at rest at once; reduced
-    motion starts there. The result screen lists each post's fit % and whether the roll hit.
+    applicant really had and the fit % in large type, as an email from the client: From,
+    a subject with the job title, a body that types itself out (an opener and a cliffhanger,
+    stepped through their lists so none repeats within a shift, never giving the result
+    away). Then a rubber stamp hovers, flipping between HIRED and REJECTED with its time on
+    HIRED close to the fit %, and comes down on the engine's result (hired exactly when
+    roll < fit; the animation decides nothing). Then the fee, the outcome line and the roll
+    in words ("Rolled 94. Under 43 hires.") appear. A tap shows the stamped email at once;
+    reduced motion starts there. The result screen lists each post's fit %, the roll and
+    whether it hired.
+S1b. The map (client, v10). A dense downtown of lots with a street between every two, the
+    agency tower in the middle. 16 roofs carry posts: 8 landmarks (one per tag), 7 office
+    blocks, the golden Big Tech tower. A post is a card on a roof (role word, pay, time left
+    or LAST CALL; 56 x 44 px or more): its first tag's landmark if free, else the nearest
+    office block; the Big Tech post always on the golden tower. A post keeps its roof all
+    day (coming-soon marker, card, result stamp), so cards never overlap.
 S2. One counted attempt per player per day; first submission is final.
 
 ## Daily generation (deterministic from the UTC day)

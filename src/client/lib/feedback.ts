@@ -208,6 +208,14 @@ export const cardsFor = (
   return withWalkIns;
 };
 
+/**
+ * How many report cards came up before `hour` this shift: the place in the
+ * day of the first card of `hour`, so each card's wording can differ from
+ * the ones before it.
+ */
+export const cardsBefore = (reports: readonly Report[], hour: number): number =>
+  reports.filter((r) => r.at < hour).reduce((sum, r) => sum + cardsOfReport(r).length, 0);
+
 /** Money earned against the most every finished post could pay. */
 export type Pace = { earned: number; possible: number };
 

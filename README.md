@@ -125,11 +125,28 @@ Hiring is a roll against the fit.
 Your score is the total of the fees earned.
 
 When an interview comes back, its report card shows the post's exact needs next to what the
-applicant really had, and the fit % in large type. Below that is a field whose green part is
-exactly the fit % of its area. A ball bounces around, slows down and comes to rest on the
-spot the roll picked: in green is a hire, outside is a rejection. Then the stamp and the
-line appear. A tap skips the animation. With reduced motion the ball is shown at rest at
-once.
+applicant really had, and the fit % in large type. The card is an email from the client
+about the application: From, a subject with the job title, and a body that types itself out
+in the voice of a real hiring email ("Thank you for your interest in...", "After careful
+consideration, we have decided to...") and stops on the cliffhanger. A rubber stamp then
+hovers over the email, flipping between HIRED and REJECTED. It leans towards the likely
+side, so a 90% fit feels safe and a 40% fit feels tense. It comes down on the real result,
+and the rest of the email follows: the outcome line, the fee, and one line with the roll
+("Rolled 94. Under 43 hires."). The stamp never decides anything: the roll was made before
+the email opened. A tap skips to the stamped email. With reduced motion the finished email
+is shown at once.
+
+### The city map
+
+The board is a dense downtown with the agency tower in the middle: more than 40 lots of
+buildings with streets between them. Sixteen roofs can carry a post: eight landmarks, one
+per tag (RTO Plaza, COBOL Crypt, Garage Unicorn, Couch HQ, Sync Tank, Prompt Factory, 3am
+Station, Hold Music Hall), seven office blocks, and the golden Big Tech tower. An open
+post is a card standing on a roof (its tag's landmark when that roof is free): the role
+word, the pay, and the time left or LAST CALL. Tap the card to open the post. A post
+keeps its roof all day: a dimmed marker the hour before it opens, the card, then its
+result stamp. A dashed route runs from the agency to every building someone is
+interviewing at.
 
 - Certain pairs of traits have chemistry when they are sent to the same post, which adds a bonus or a penalty to that post's fee and a line on the result screen (switch: `CHEMISTRY_ENABLED` in `src/shared/config.ts`). TODO: KEEP THIS BULLET ONLY IF CHEMISTRY IS IN THE SUBMITTED BUILD.
 
