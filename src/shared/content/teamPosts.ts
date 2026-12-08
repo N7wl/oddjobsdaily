@@ -13,6 +13,10 @@ export const TEAM_POSTS: JobDef[] = [
     client: 'Napkin Sketch Ventures',
     blurb:
       'Three people, one app, 48 hours until the investors arrive. The app is a drawing on a napkin. The pay is equity in the napkin.',
+    wants: [
+      'Strong builders, between the three of you',
+      'Some investor connections are a plus',
+    ],
     role: 'frontend',
     tags: ['startup'],
     needs: { muscle: 10, charm: 9 },
@@ -34,6 +38,10 @@ export const TEAM_POSTS: JobDef[] = [
     client: 'Old Guard Mutual',
     blurb:
       'Move 20 years of records to the new system in one weekend, phones on all night. The old system knows. It is not happy.',
+    wants: [
+      'Solid hands-on coding across the team',
+      'Strong data skills. 20 years of it is watching',
+    ],
     role: 'backend',
     tags: ['legacy', 'oncall'],
     needs: { muscle: 10, brains: 10 },
@@ -56,6 +64,10 @@ export const TEAM_POSTS: JobDef[] = [
     client: 'Panic Button Ltd',
     blurb:
       'Everything is down. The CEO is typing in all caps. Three of you, one shared screen, no blame. Not yet.',
+    wants: [
+      'Three rockstars who ship a fix under shouting',
+      'As a team, you must deploy first and explain later',
+    ],
     role: 'backend',
     tags: ['oncall'],
     needs: { muscle: 12 },
@@ -78,6 +90,10 @@ export const TEAM_POSTS: JobDef[] = [
     client: 'Board Said So Group',
     blurb:
       'The board got AI-pilled and said "do AI". Nobody knows what that means. Three of you will find out, in meetings, with slides.',
+    wants: [
+      'World-class analysis, on slides',
+      'Together you must debug what the board meant',
+    ],
     role: 'data',
     tags: ['ai', 'meetings'],
     needs: { brains: 12 },
@@ -99,7 +115,11 @@ export const TEAM_POSTS: JobDef[] = [
     title: 'Big Client Pitch Team',
     client: 'Firm Grip Partners',
     blurb:
-      'A huge client wants a demo on Thursday. Nothing is built. Three of you sell it while it gets built. Delulu? A bit.',
+      'A huge client wants a demo on Thursday. Nothing exists yet. Three of you sell it anyway. Delulu? A bit.',
+    wants: [
+      'Strong relationships with the client, between you',
+      'A proven network. Somebody has to get you in the room',
+    ],
     role: 'frontend',
     tags: ['clients'],
     needs: { charm: 11 },
@@ -122,6 +142,10 @@ export const TEAM_POSTS: JobDef[] = [
     client: 'Fourth Floor Holdings',
     blurb:
       'We are moving floors. 200 desks, 400 screens, one lift. It must all work on Monday. Everyone will ask you why it does not.',
+    wants: [
+      'Some logic between you: 200 desks, one lift',
+      'A friend in facilities is a plus',
+    ],
     role: 'qa',
     tags: ['office'],
     needs: { brains: 9, charm: 9 },
@@ -144,6 +168,10 @@ export const TEAM_POSTS: JobDef[] = [
     client: 'Hoodie Prize Events',
     blurb:
       'A team of three for a 24 hour online hackathon. You will never meet. First prize is one hoodie and "exposure".',
+    wants: [
+      'Strong builders who ship without ever meeting',
+      'Comfortable coding for 24 hours, as a team',
+    ],
     role: 'backend',
     tags: ['remote', 'startup'],
     needs: { muscle: 11 },
@@ -166,6 +194,10 @@ export const TEAM_POSTS: JobDef[] = [
     client: 'Countdown Apps',
     blurb:
       'We launch on Monday. We found 212 bugs on Friday. Three testers, one weekend. Are we cooked? Depends on you.',
+    wants: [
+      'Solid debugging, 212 times over',
+      'A strong eye for detail, shared between three',
+    ],
     role: 'qa',
     tags: ['startup'],
     needs: { brains: 10 },

@@ -11,7 +11,6 @@ import {
   leftLabel,
   lengthLabel,
   money,
-  needList,
   payLabel,
   slotsLabel,
   traitEffect,
@@ -20,7 +19,6 @@ import { type BoardItem, CLOSING_HOUR, backAt, hoursLeft, sendHint } from '../li
 import { ApplicantPick } from './ApplicantPick';
 import { BottomSheet } from './BottomSheet';
 import { CoachMark } from './CoachMarks';
-import { PostNeeds } from './NeedBars';
 import { RatingStamp } from './RatingStamp';
 import { WorkerPortrait } from './WorkerPortrait';
 
@@ -49,10 +47,13 @@ const people = (applicants: ShiftWorker[], ids: readonly string[]): ShiftWorker[
   ids.flatMap((id) => applicants.filter((w) => w.id === id));
 
 /**
- * One job post in full: the blurb, role, tags, needs with numbers, openings,
- * interview length, pay and time left. An open post lists the lobby to pick
- * from and a Send button that says what is missing. A post with people on
- * it shows who went and when they are back. A closed post shows its report.
+ * One job post in full, laid out like a real listing: "The job" (the joke
+ * blurb) and "What they want" (two or three lines of corporate speak to
+ * decode: the only clue to what the post needs, which is never shown before
+ * the interview), then the tags, openings, interview length, pay and time
+ * left. An open post lists the lobby to pick from and a Send button that
+ * says what is missing. A post with people on it shows who went and when
+ * they are back. A closed post shows its report.
  */
 export const PostSheet = ({
   item,
@@ -77,7 +78,7 @@ export const PostSheet = ({
     job,
     draft.map((w) => w.name)
   );
-  const needed = needList(job.needs).map((n) => n.skill);
+  const wants = job.wants ?? [];
 
   const big = isBigTech(job);
   const company = companyOf(job);
@@ -143,17 +144,26 @@ export const PostSheet = ({
             </p>
           </div>
         )}
-        <p className="m-0 text-[14px] leading-[19px]">{job.blurb}</p>
+        <h3 className="post-part">The job</h3>
+        <p className="post-job">{job.blurb}</p>
+        {wants.length > 0 && (
+          <>
+            <h3 className="post-part mt-2">
+              What they want{job.team ? ', from the three together' : job.slots > 1 ? ', from each person' : ''}
+            </h3>
+            <ul className="post-wants">
+              {wants.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </>
+        )}
         <div className="mt-2 flex flex-wrap gap-[5px]" aria-label="Tags">
           {job.tags.map((tag) => (
             <span key={tag} className="tag-chip flat-chip">
               {TAG_LABELS[tag]}
             </span>
           ))}
-        </div>
-        <div className="post-needs-box mt-2">
-          <p className="label m-0 text-steel">{job.team ? 'Needs, from the team together' : 'Needs, from each person'}</p>
-          <PostNeeds needs={job.needs} team={job.team} />
         </div>
         <ul className="ticket-facts" aria-label="Post details">
           <li>{slotsLabel(job)}</li>
@@ -178,7 +188,6 @@ export const PostSheet = ({
                     worker={w}
                     state={s}
                     picked={draftWorkerIds.includes(w.id)}
-                    needed={needed}
                     onTap={() => onToggleWorker(w.id)}
                   />
                 );

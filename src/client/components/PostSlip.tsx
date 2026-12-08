@@ -1,10 +1,9 @@
 import { ROLE_LABELS, TAG_LABELS } from '../../shared/config';
 import { teamLabel } from '../../shared/engine';
 import type { ShiftWorker } from '../../shared/types';
-import { backLabel, leftLabel, money, needClue, needList, payLabel, payShort, slotsLabel } from '../lib/format';
+import { backLabel, leftLabel, money, payLabel, payShort, slotsLabel } from '../lib/format';
 import { BIG_TECH_TAG, isBigTech } from '../lib/bigTech';
 import { type BoardItem, CLOSING_HOUR, backAt, hoursLeft } from '../lib/shiftState';
-import { PostNeeds } from './NeedBars';
 import { RatingStamp } from './RatingStamp';
 import { WorkerPortrait } from './WorkerPortrait';
 
@@ -18,8 +17,9 @@ type PostSlipProps = {
 };
 
 /**
- * A job listing on the board. Open: everything a recruiter reads before
- * sending someone. Sent or out: who went and when they are back, nothing
+ * A job listing on the board. Open: the title, tags, pay and time left
+ * (what the post wants is in its sheet, in the post's own words; what it
+ * needs is never shown before the interview). Sent or out: who went and when they are back, nothing
  * about how it is going. Done: the stamps and the fee.
  */
 export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) => {
@@ -98,13 +98,10 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
 
   const left = hoursLeft(job, hour);
   const lastCall = left <= 1;
-  const needsSpoken = needList(job.needs)
-    .map((n) => needClue(n.skill, n.need, job.team))
-    .join(', ');
   const big = isBigTech(job);
   const label = `${big ? `${BIG_TECH_TAG} post. ` : ''}${job.title}, for ${job.client}. ${ROLE_LABELS[job.role]}. ${job.tags
     .map((t) => TAG_LABELS[t])
-    .join(', ')}. Needs ${needsSpoken}${job.team ? ', for the team together' : ''}. ${slotsLabel(job)}, ${
+    .join(', ')}. ${slotsLabel(job)}, ${
     job.duration
   } hour interview, ${payLabel(job)}, ${leftLabel(left)}.`;
 
@@ -152,7 +149,7 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
         ))}
       </span>
       <span className="post-foot" aria-hidden="true">
-        <PostNeeds needs={job.needs} team={job.team} compact />
+        <span className="post-client">Tap to read the post</span>
         <span className="post-left" data-last={lastCall}>
           {leftLabel(left)}
         </span>

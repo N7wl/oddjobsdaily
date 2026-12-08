@@ -121,9 +121,13 @@ export type RegularDef = Omit<WorkerDef, 'stage' | 'age' | 'about' | 'bio' | 'qu
 };
 
 /**
- * A job post. `tags` are VISIBLE during play; `needs` show only as a clue
- * per skill (some, solid, heavy: client needLevel) until the interview is
- * over, then as exact numbers in the report.
+ * A job post. `tags` are VISIBLE during play; `needs` are never shown before
+ * the interview is over (then as exact numbers in the report). What the
+ * player reads instead is `blurb` ("The job", the joke) and `wants` ("What
+ * they want": 2 or 3 short lines of corporate speak, each a clue to one
+ * needed skill and how demanding the post is about it, in the vocabulary of
+ * content/jargon.ts). A post without `wants` was built by hand or stored
+ * before v10.
  * `slots`: how many people the post takes. Normal posts (team false) take
  * 1 or 2, and each applicant sent is judged ALONE against `needs`, earning
  * `pay` each when hired. The team post (team true) takes exactly 3, judged on
@@ -138,6 +142,7 @@ export type JobDef = {
   title: string;
   client: string;
   blurb: string;
+  wants?: string[];
   role: Role;
   tags: Tag[];
   needs: Partial<Record<Skill, number>>;

@@ -12,6 +12,7 @@ import { CHARACTERS } from './characters.ts';
 import { CHEMISTRY } from './chemistry.ts';
 import { CV_LINES } from './cvLines.ts';
 import { CONTENT } from './index.ts';
+import { type Strength, needStrength, readWant } from './jargon.ts';
 import { POSTS } from './posts.ts';
 import { REGULARS } from './regulars.ts';
 import { TEAM_POSTS } from './teamPosts.ts';
@@ -28,6 +29,8 @@ const GENERATED_ID = /^a\d\d$/;
 const LIMITS = {
   title: 34,
   blurb: 140,
+  /** One "What they want" line: two lines of a post's sheet on a 360px phone. */
+  want: 64,
   client: 26,
   cvLine: 80,
   traitText: 40,
@@ -100,6 +103,7 @@ const playerText = (): [string, string][] => {
       [`post ${p.id} missed`, p.lines.missed]
     );
   }
+  for (const p of ALL_POSTS) (p.wants ?? []).forEach((w, i) => out.push([`post ${p.id} want ${i}`, w]));
   CHEMISTRY.forEach((c) => out.push([`chemistry ${c.id}`, c.line]));
   for (const b of BIG_TECH) {
     out.push([`big tech ${b.id} name`, b.name], [`big tech ${b.id} team`, b.team], [`big tech ${b.id} personality`, b.personality]);
@@ -436,6 +440,75 @@ void test('every normal post can be done great by some possible applicant (skill
     const base = needs.reduce((sum, [, level]) => sum + Math.max(1, level - plus), 0);
     const ok = needs.every(([, level]) => level - plus <= 5) && base <= 9 - (3 - needs.length);
     assert.ok(ok, `${p.id}: no applicant could ever do it great`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// "What they want": the only clue to a post's needs before the interview
+// ---------------------------------------------------------------------------
+
+void test('every post has 2 or 3 "What they want" lines, short, distinct, without placeholders or digits of its needs', () => {
+  const all = ALL_POSTS.flatMap((p) => p.wants ?? []);
+  assert.equal(new Set(all).size, all.length, 'a "What they want" line repeats across posts');
+  for (const p of ALL_POSTS) {
+    const wants = p.wants ?? [];
+    assert.ok(wants.length === 2 || wants.length === 3, `${p.id}: ${wants.length} lines`);
+    for (const line of wants) {
+      assert.ok(line.length >= 12 && line.length <= LIMITS.want, `${p.id}: line length ${line.length}: "${line}"`);
+      assert.deepEqual(placeholders(line), [], `${p.id}: placeholder in "${line}"`);
+      assert.ok(!/[.!]$/.test(line), `${p.id}: a bullet does not end in a full stop: "${line}"`);
+      // The screen names of the skills would give the game away.
+      for (const skill of SKILLS) {
+        assert.ok(!new RegExp(`\b${SKILL_LABELS[skill]}\b`).test(line), `${p.id}: "${line}" names ${SKILL_LABELS[skill]}`);
+      }
+    }
+  }
+});
+
+void test('each "What they want" line hints at exactly one skill the post needs, at the strength it needs it', () => {
+  for (const p of ALL_POSTS) {
+    const needs = needsOf(p);
+    const hinted = new Set<Skill>();
+    for (const line of p.wants ?? []) {
+      const { skills, strengths } = readWant(line);
+      assert.equal(skills.length, 1, `${p.id}: "${line}" hints at ${skills.length === 0 ? 'no skill' : skills.join(' and ')}`);
+      assert.equal(strengths.length, 1, `${p.id}: "${line}" reads as ${strengths.length === 0 ? 'no strength' : strengths.join(' and ')}`);
+      const skill = skills[0];
+      const need = needs.find(([s]) => s === skill);
+      assert.ok(skill !== undefined && need !== undefined, `${p.id}: "${line}" hints at ${skill}, which the post does not need`);
+      const want: Strength = needStrength(need[1], p.team);
+      assert.equal(strengths[0], want, `${p.id}: "${line}" reads ${strengths[0]} but ${skill} ${need[1]} is ${want}`);
+      hinted.add(skill);
+    }
+    // Never silent about a skill the post needs.
+    for (const [skill] of needs) assert.ok(hinted.has(skill), `${p.id}: no line hints at ${skill}`);
+  }
+});
+
+void test('the strength bands: light up to 3, solid 4, heavy 5 and up; a team of three 9, 10-11, 12 and up', () => {
+  assert.deepEqual([2, 3, 4, 5, 6, 9].map((n) => needStrength(n, false)), ['light', 'light', 'solid', 'heavy', 'heavy', 'heavy']);
+  assert.deepEqual([9, 10, 11, 12, 13].map((n) => needStrength(n, true)), ['light', 'solid', 'solid', 'heavy', 'heavy']);
+  // The three examples the tips and the docs teach.
+  assert.deepEqual(readWant('Rockstar who ships on day one'), { skills: ['muscle'], strengths: ['heavy'] });
+  assert.deepEqual(readWant('Data-driven self-starter. Top 1% only'), { skills: ['brains'], strengths: ['heavy'] });
+  assert.deepEqual(readWant('Strong internal relationships'), { skills: ['charm'], strengths: ['solid'] });
+  assert.deepEqual(readWant('Only if the CEO knows your dad'), { skills: ['charm'], strengths: ['heavy'] });
+  assert.deepEqual(readWant('A referral is a plus'), { skills: ['charm'], strengths: ['light'] });
+});
+
+void test('every strength of every skill is taught by several posts', () => {
+  const seen = new Map<string, number>();
+  for (const p of ALL_POSTS) {
+    for (const line of p.wants ?? []) {
+      const { skills, strengths } = readWant(line);
+      const key = `${skills[0] ?? ''} ${strengths[0] ?? ''}`;
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+    }
+  }
+  for (const skill of SKILLS) {
+    for (const strength of ['light', 'solid', 'heavy'] as const) {
+      assert.ok((seen.get(`${skill} ${strength}`) ?? 0) >= 4, `only ${seen.get(`${skill} ${strength}`) ?? 0} lines are ${strength} ${skill}`);
+    }
   }
 });
 

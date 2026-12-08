@@ -41,9 +41,11 @@ Most scenes also have a 1024x768 version in the same folder.
 - The lobby has 5 seats. At 9am it holds 3 regulars, who come every day (Larper, OpenToWork
   and Vibecoder), and 2 new applicants. Another 10 walk-ins wait in a queue. Walk-ins are
   other job-hunt characters of the same kind.
-- Each day has 12 to 14 job posts. A post shows its title, client, role, tags, pay, interview
-  length, how long it stays open, and a clue for each skill it needs (Code, Logic, Nepo):
-  "some", "solid" or "heavy". The exact number is never shown before the interview.
+- Each day has 12 to 14 job posts. A post reads like a real job listing: its title, client,
+  role, tags, pay, interview length, how long it stays open, and two short parts. "The job"
+  is the joke. "What they want" is two or three lines of corporate speak. The game never
+  says which skills a post needs or how much of them: you read the post and decode it. The
+  exact numbers show only after the interview.
 - Each applicant shows a character name, their stage in life (for example "Fresh CS grad"),
   a short description, a CV line and a score from 1 to 5 in each skill. A character has the
   same skills and the same face every day.
@@ -69,12 +71,36 @@ Most scenes also have a 1024x768 version in the same folder.
   and judged together with one roll, so all three are hired or all three are rejected. It
   pays its fee once.
 - A post that closes before you send anyone is missed.
-- A "?" button in the header shows the four how-to-play tips again.
+- A "?" button in the header shows the four how-to-play tips again. They teach reading the
+  post.
+
+### Reading a post
+
+The skill of the game is reading the job description and sending the most likely
+candidates. Every line of "What they want" is a clue to one skill the post needs, and its
+wording says how demanding the post is about it. No line ever hints at a skill the post
+does not need. The vocabulary stays the same every day, so you learn it over a few shifts.
+
+| Skill | The line talks about           | Light                              | Solid                                 | Heavy                                   |
+| ----- | ------------------------------ | ---------------------------------- | ------------------------------------- | --------------------------------------- |
+| Code  | building, shipping, fixing     | "Some hands-on coding is a plus"   | "Proven track record of shipping"     | "Rockstar who ships on day one"         |
+| Logic | numbers, puzzles, debugging    | "Basic attention to detail"        | "Strong analytical skills"            | "Data-driven self-starter. Top 1% only" |
+| Nepo  | who you know                   | "A referral is a plus"             | "Strong internal relationships"       | "Only if the CEO knows your dad"        |
+
+- **Light** ("some", "basic", "a plus", "helps", "nice to have"): an average applicant
+  covers it (a need of 2 or 3).
+- **Solid** ("strong", "proven", "solid", "comfortable", "experienced"): send someone good
+  at it (a need of 4).
+- **Heavy** ("rockstar", "ninja", "10x", "world-class", "must", "only"): your best person,
+  or a trait that helps (a need of 5 or more). Every Big Tech line is heavy.
+- On the team post the lines are about the three people together.
+
+The full word lists are in `src/shared/content/jargon.ts`, and a test holds every post to
+them.
 
 ### Fit, the roll and pay
 
-Before you send, a post shows only word clues for what it needs. Hiring is then a roll
-against the fit.
+Hiring is a roll against the fit.
 
 - **Fit %.** A person's skill on a post is their base skill, plus or minus 2 if their trait
   matches one of the post's tags, plus or minus 1 if they are fired up or burnt out today.

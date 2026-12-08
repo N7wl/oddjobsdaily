@@ -14,10 +14,19 @@ perfect score. Same applicants and posts for everyone each day. The existing com
 (players, average score, "x% sent the same people") stay.
 
 ## What is visible
-- Post: title, client (fictional company), blurb, role, tags (chips), slots, interview length,
-  pay, time left, and a CLUE per needed skill, never the number: "some" (need up to 3),
-  "solid" (4), "heavy" (5 or more). On the team post the bands are for three people
-  together: up to 9, 10-11, 12 or more. Screen reader labels use the same words.
+- Post: title, client (fictional company), role, tags (chips), slots, interview length, pay,
+  time left, and the listing in two short parts: "The job" (`blurb`, the joke) and "What
+  they want" (`wants`, 2 or 3 lines of corporate speak).
+- Nothing tells the player what a post needs before the result: no needs box, no meters, no
+  level words, no highlighting of the needed skills on the applicants, and nothing in the
+  screen reader labels. The player reads the post and decodes it (v10).
+- "What they want" (content/jargon.ts, held by content.test.ts): every line hints at exactly
+  one skill the post needs, and every needed skill has a line. Which skill: Code = building,
+  shipping, fixing; Logic = numbers, puzzles, debugging, analysis; Nepo = who you know. How
+  demanding, by the line's wording: light ("some", "basic", "a plus": need up to 3), solid
+  ("strong", "proven", "comfortable": need 4), heavy ("rockstar", "10x", "must", "only": need
+  5 or more). On the team post the bands are for three people together: up to 9, 10-11, 12 or
+  more. A line never hints at a skill the post does not need and never names a skill.
 - After the interview: the report card and the result screen show the exact need next to what
   the applicant really had (trait and status included).
 - Applicant: name, stage in life, role text, CV line, three skills as numbers (Code, Logic,
@@ -34,8 +43,8 @@ R3. Fit and the roll. fit % = round(100 * sum over needed skills of min(effectiv
     sum of needs). The fit is the chance of a hire: a send rolls a whole number 0-99 and is
     hired when roll < fit, so 100 always hires and 0 never does. Ratings: great = hired at
     100% fit, ok = hired on a roll below 100%, rejected = roll >= fit. Hired pays the full
-    fee, rejected pays 0. Before sending the player sees only the word clues for the needs
-    (some, solid, heavy); the numbers, the fit % and the roll show on the report card.
+    fee, rejected pays 0. Before sending the player sees only the post's own words ("What
+    they want"); the numbers, the fit % and the roll show on the report card.
 R3a. Normal post (team false, slots 1 or 2): send 1..slots applicants; EACH is judged alone,
     with a fit and a roll of their own. Earned per applicant = pay if hired, else 0.
 R3b. Same luck for everyone. Every post of a day has `roll`, a seed hashed from the day and
@@ -115,7 +124,8 @@ teamPosts.ts (>= 6), chemistry.ts (<= 6 rules), index.ts.
   qa = Logic + Nepo; intern = low, anything.
 - Every trait has 2+ feedback lines using {worker}. Traits split roughly half +2, half -2, and
   cover all 8 tags.
-- Text limits: post title <= 34 chars, blurb <= 140, client <= 26, CV line <= 80, trait text
+- Text limits: post title <= 34 chars, blurb <= 140, each "What they want" line <= 64 (2 or 3
+  lines a post), client <= 26, CV line <= 80, trait text
   <= 40, feedback <= 110, chemistry line <= 110, hire/missed lines <= 110.
 - Humour: follow docs/humour-notes.md and the approved samples in docs/humour-samples.md.
   Reddit-safe: no slurs, no sexual content, no real companies, products or people.

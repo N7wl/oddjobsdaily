@@ -30,7 +30,7 @@ day (Larper, OpenToWork and Vibecoder), 2 new applicants join them at 9am, and 1
 wait in a queue. Every applicant is a job-hunt character with a short, funny description. 12 to 14 job
 posts arrive during the shift and expire after 1 or 2 hours.
 
-A post shows its role, its tags and a clue for each skill it needs (Code, Logic, Nepo): "some", "solid" or "heavy", never the number. The exact need shows in the report after the interview.
+A post reads like a real job listing: "The job" (the joke) and "What they want" (two or three lines of corporate speak). The game never says which skills a post needs (Code, Logic, Nepo) or how much: you decode it. "Rockstar who ships on day one" is heavy Code, "strong internal relationships" is solid Nepo. The exact need shows in the report after the interview.
 An applicant shows a description, a CV line and a score in each skill. Every applicant also has a hidden
 trait tied to one tag. On a post with that tag it adds 2 or takes away 2. The CV line hints
 at it. "Camera off since 2021. Mic off since 2022." is not someone to send to a post tagged
@@ -62,7 +62,8 @@ A player who always sends the best visible fit averages about 2 stars.
 
 - The whole loop is three actions: tap a post, tap people, press "Send". Then press "Next
   hour".
-- A post gives clues, not numbers: each needed skill reads "some", "solid" or "heavy". Tags,
+- A post gives clues, not numbers: its "What they want" lines hint at each needed skill and
+  how demanding it is, in a vocabulary a player learns over a few shifts. Tags,
   pay, interview length and time left are on every post, and every report shows the exact
   need against what the applicant had, the fit % and the roll, so each interview teaches the
   next one. The other
