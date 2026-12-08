@@ -30,6 +30,7 @@ import {
   puzzleOf,
   randomChemistryPuzzle,
   randomMidPuzzle,
+  rolled,
   randomPlay,
   rule,
   withTrait,
@@ -54,7 +55,8 @@ void test('C1: a rule whose two traits meet in one send adds its bonus to the po
   const p = withRules(
     [person('a', [4, 1, 1], 'ta'), person('b', [3, 1, 1], 'tb'), person('c', [4, 1, 1], 'tc')],
     [],
-    [post('p', { muscle: 4 }, { slots: 2, pay: 40 })],
+    // b (75% fit) rolls a hire.
+    [rolled(post('p', { muscle: 4 }, { slots: 2, pay: 40 }), [[['b'], (roll) => roll < 75]])],
     [rule('duo', 'ta', 'tb', 20)]
   );
   // Sent b first: the hit still lists [trait a, trait b] and names them in that order.
@@ -64,12 +66,12 @@ void test('C1: a rule whose two traits meet in one send adds its bonus to the po
   assert.deepEqual(
     job.outcomes.map((o) => [o.workerId, o.rating, o.earned]),
     [
-      ['b', 'ok', 24],
+      ['b', 'ok', 40],
       ['a', 'great', 40],
     ]
   );
-  assert.equal(job.earned, 84);
-  assert.equal(r.score, 84);
+  assert.equal(job.earned, 100);
+  assert.equal(r.score, 100);
   // The rule is written (ta, tb); a rule written the other way round names them the other way round.
   const flipped = withRules(p.workers, [], p.jobs, [rule('duo', 'tb', 'ta', 20)]);
   assert.deepEqual(must(scoreShift(flipped, [send('p', ['b', 'a'], 0)]).jobs[0]).chemistry, [
@@ -90,23 +92,27 @@ void test('C1: {a} and {b} are replaced everywhere in the line', () => {
 
 void test('C1: a negative bonus lowers the post, and a post never earns less than 0', () => {
   const workers = [person('a', [4, 1, 1], 'ta'), person('b', [3, 1, 1], 'tb'), person('c', [1, 1, 1], 'tb')];
-  const jobs = [post('p', { muscle: 4 }, { slots: 2, pay: 20 }), post('q', { muscle: 4 }, { slots: 2, pay: 20 })];
+  // b (75% fit) rolls a hire on both posts.
+  const jobs = [
+    rolled(post('p', { muscle: 4 }, { slots: 2, pay: 20 }), [[['b'], (roll) => roll < 75]]),
+    rolled(post('q', { muscle: 4 }, { slots: 2, pay: 20 }), [[['b'], (roll) => roll < 75]]),
+  ];
   const p = withRules(workers, [], jobs, [rule('clash', 'ta', 'tb', -10)]);
-  // a great 20 + b ok 12 - 10 = 22.
+  // a great 20 + b hired 20 - 10 = 30.
   const r = scoreShift(p, [send('p', ['a', 'b'], 0)]);
-  assert.equal(must(r.jobs[0]).earned, 22);
+  assert.equal(must(r.jobs[0]).earned, 30);
   assert.deepEqual(must(r.jobs[0]).chemistry.map((h) => h.bonus), [-10]);
-  // A bigger penalty than the pay: 20 + 12 - 60 floors at 0, the hit is still listed.
+  // A bigger penalty than the pay: 20 + 20 - 60 floors at 0, the hit is still listed.
   const harsh = withRules(workers, [], jobs, [rule('clash', 'ta', 'tb', -60)]);
   const floored = scoreShift(harsh, [send('p', ['a', 'b'], 0)]);
   assert.equal(must(floored.jobs[0]).earned, 0);
   assert.equal(floored.score, 0);
   assert.deepEqual(must(floored.jobs[0]).chemistry.map((h) => [h.ruleId, h.bonus]), [['clash', -60]]);
-  assert.deepEqual(must(floored.jobs[0]).outcomes.map((o) => o.earned), [20, 12]);
+  assert.deepEqual(must(floored.jobs[0]).outcomes.map((o) => o.earned), [20, 20]);
   // The floor is per post: another post's pay is not eaten.
   const both = scoreShift(harsh, [send('p', ['a', 'c'], 0), send('q', ['b'], 0)]);
-  assert.deepEqual(both.jobs.map((j) => j.earned), [0, 12]);
-  assert.equal(both.score, 12);
+  assert.deepEqual(both.jobs.map((j) => j.earned), [0, 20]);
+  assert.equal(both.score, 20);
 });
 
 void test('C1: the bonus counts whatever the ratings; two rejected applicants earn just the bonus and come back', () => {

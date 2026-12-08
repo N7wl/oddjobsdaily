@@ -105,7 +105,9 @@ const isOutcome = (v: unknown): v is Outcome =>
   isRating(v.rating) &&
   v.rating !== 'missed' &&
   isNum(v.earned) &&
-  isStr(v.line);
+  isStr(v.line) &&
+  isNum(v.fit) &&
+  isNum(v.roll);
 
 const isChemistryHit = (v: unknown): v is ChemistryHit =>
   isRec(v) &&

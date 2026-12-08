@@ -1,7 +1,7 @@
 // Shared test fixtures for the v4 engine tests. It has no tests of its own;
 // it is named *.test.ts so it is type-checked with the test config (Node
 // types) and never shipped.
-import { applicantStates, canAssign, dayString, scoreShift, solvePerfect } from './engine.ts';
+import { applicantStates, canAssign, dayString, rollFor, scoreShift, solvePerfect } from './engine.ts';
 import { mulberry32, randomInt, weightedIndex } from './rng.ts';
 import type { Rng } from './rng.ts';
 import type {
@@ -92,6 +92,19 @@ export const post = (id: string, needs: Partial<Record<Skill, number>>, o: PostO
     },
   };
   return { ...def, arrives: o.arrives ?? 0, patience: o.patience ?? 2 };
+};
+
+/**
+ * `job` with a roll seed under which every listed send rolls as wanted, for
+ * tests that need a hire or a rejection at a fit below 100%. Each entry is
+ * the applicant ids judged together and a check on their roll (0-99).
+ */
+export const rolled = (job: ShiftJob, wants: [string[], (roll: number) => boolean][]): ShiftJob => {
+  for (let seed = 1; seed < 100_000; seed++) {
+    const candidate: ShiftJob = { ...job, roll: seed };
+    if (wants.every(([ids, ok]) => ok(rollFor(candidate, ids)))) return candidate;
+  }
+  throw new Error(`rolled: no seed fits post ${job.id}`);
 };
 
 /** A puzzle with perfectScore filled in by the solver (chemistry rules included). */

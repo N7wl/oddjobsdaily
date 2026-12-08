@@ -159,29 +159,85 @@ export const shortfallFor = (skills: Record<Skill, number>, job: JobDef): number
   return total;
 };
 
-/** R3: 0 great, 1 ok, 2+ rejected. */
-export const ratingFor = (shortfall: number): WorkedRating => {
-  if (shortfall <= 0) return 'great';
-  if (shortfall <= 1) return 'ok';
-  return 'rejected';
+/**
+ * R3 fit: how much of what the post needs these skills cover, as a whole
+ * percentage: round(100 * sum of min(skill, need) / sum of needs) over the
+ * needed skills. Skill above a need does not make up for a gap elsewhere.
+ * 100 when the post needs nothing.
+ */
+export const fitFor = (skills: Record<Skill, number>, job: JobDef): number => {
+  let needed = 0;
+  let met = 0;
+  for (const skill of SKILLS) {
+    const need = job.needs[skill];
+    if (need === undefined) continue;
+    needed += need;
+    met += Math.min(Math.max(0, skills[skill]), need);
+  }
+  return needed > 0 ? Math.round((100 * met) / needed) : 100;
+};
+
+/**
+ * The seed of a post's rolls for a day. It comes from the day and the post id
+ * alone (its own hash, not the day's generation stream), so adding it changes
+ * nothing else about the day.
+ */
+export const rollSeedFor = (day: string, jobId: string): number => hashString(`roll:${day}:${jobId}`);
+
+/**
+ * R3 roll: a whole number 0-99 for these applicants on this post, from the
+ * post's seed and the sorted applicant ids. The same send rolls the same
+ * number for every player, every time. A post without a seed (hand-built in
+ * tests and previews) falls back to one from its id.
+ */
+export const rollFor = (job: ShiftJob, workerIds: readonly string[]): number => {
+  const seed = job.roll ?? hashString(`roll:${job.id}`);
+  return Math.floor(mulberry32(hashString(`${seed}:${teamKey(workerIds)}`))() * 100);
+};
+
+/** What became of one judged send: its fit, its roll and the rating. */
+export type SendOutcome = { fit: number; roll: number; rating: WorkedRating };
+
+/**
+ * R3: the one place a send is decided. `members` are judged together (one
+ * applicant on a normal post, all three on the team post). The fit % is the
+ * chance of a hire: hired when the roll is below the fit, so 100 always
+ * hires and 0 never does. 'great' = hired at 100% fit, 'ok' = hired on a
+ * roll below 100%, 'rejected' otherwise. Scoring and the solver's pay tables
+ * all come through here, so the perfect score is the best shift under the
+ * day's luck.
+ */
+export const outcomeFor = (members: readonly ShiftWorker[], job: ShiftJob): SendOutcome => {
+  const fit = fitFor(combinedSkills(members, job), job);
+  const roll = rollFor(
+    job,
+    members.map((m) => m.id)
+  );
+  const rating: WorkedRating = roll >= fit ? 'rejected' : fit >= 100 ? 'great' : 'ok';
+  return { fit, roll, rating };
 };
 
 export const isHired = (rating: Rating): boolean => rating === 'great' || rating === 'ok';
 
-/** R3: great 100%, ok 60%, rejected and missed 0, rounded. */
-export const earnedFor = (pay: number, rating: Rating): number => {
-  if (rating === 'great') return pay;
-  if (rating === 'ok') return Math.round(pay * 0.6);
-  return 0;
-};
+/** R3: a hire ('great' or 'ok') pays the full fee; rejected and missed pay 0. */
+export const earnedFor = (pay: number, rating: Rating): number => (isHired(rating) ? pay : 0);
 
-/** S1 stars for a score against the perfect score: 85% / 60% / 35%. 0 when perfect is 0. */
+/**
+ * S1: 3 stars from this share of perfect, in percent; then 2, then 1. Perfect
+ * is the best shift with the day's luck known, so nobody is expected to reach
+ * it: the shares are set so that a sensible player who cannot see the luck
+ * (sensible.ts) averages about 2 stars over 60 days (2.02 with chemistry on,
+ * 2.12 with it off; see the balance report).
+ */
+export const STAR_SHARES = [90, 75, 50] as const;
+
+/** S1 stars for a score against the perfect score (see STAR_SHARES). 0 when perfect is 0. */
 export const starsFor = (score: number, perfectScore: number): 0 | 1 | 2 | 3 => {
   if (perfectScore <= 0) return 0;
-  // Whole-number comparison of score / perfectScore against 85%, 60%, 35%.
-  if (score * 20 >= perfectScore * 17) return 3;
-  if (score * 5 >= perfectScore * 3) return 2;
-  if (score * 20 >= perfectScore * 7) return 1;
+  // Whole-number comparison of score / perfectScore against the shares.
+  if (score * 100 >= perfectScore * STAR_SHARES[0]) return 3;
+  if (score * 100 >= perfectScore * STAR_SHARES[1]) return 2;
+  if (score * 100 >= perfectScore * STAR_SHARES[2]) return 1;
   return 0;
 };
 
@@ -305,7 +361,7 @@ export const chemistryHits = (
 // R1, R5, R6, W1-W3: the shift simulation
 // ---------------------------------------------------------------------------
 
-/** One accepted send and its (already decided) ratings, one per member. */
+/** One accepted send and its (already decided) outcomes, one per member. */
 type Send = {
   assignment: Assignment;
   job: ShiftJob;
@@ -313,6 +369,8 @@ type Send = {
   members: ShiftWorker[];
   end: number;
   ratings: WorkedRating[];
+  /** Fit and roll behind each rating (the team post: the same for all three). */
+  judged: SendOutcome[];
 };
 
 type Seat = {
@@ -328,13 +386,17 @@ type Seat = {
 
 type Simulation = { sends: Send[]; seats: Map<string, Seat>; problem: string | null };
 
-/** R3/R4: each member's rating for a send. */
-const ratingsFor = (members: readonly ShiftWorker[], job: ShiftJob): WorkedRating[] => {
+/**
+ * R3/R4: each member's outcome for a send. The team post is judged once, all
+ * three together; on a normal post each applicant is judged alone, so who
+ * else was sent never changes an applicant's roll.
+ */
+const outcomesFor = (members: readonly ShiftWorker[], job: ShiftJob): SendOutcome[] => {
   if (job.team) {
-    const rating = ratingFor(shortfallFor(combinedSkills(members, job), job));
-    return members.map(() => rating);
+    const outcome = outcomeFor(members, job);
+    return members.map(() => outcome);
   }
-  return members.map((m) => ratingFor(shortfallFor(combinedSkills([m], job), job)));
+  return members.map((m) => outcomeFor([m], job));
 };
 
 const isWholeHour = (hour: unknown): hour is number =>
@@ -458,13 +520,15 @@ const simulate = (
         if (seat !== undefined) seat.busyUntil = end;
       }
       sentJobs.add(job.id);
+      const judged = outcomesFor(members, job);
       sends.push({
         assignment: next,
         job,
         jobIndex: jobIndex.get(job.id) ?? 0,
         members,
         end,
-        ratings: ratingsFor(members, job),
+        ratings: judged.map((o) => o.rating),
+        judged,
       });
     }
   }
@@ -508,7 +572,8 @@ const sendResult = (send: Send, rules: readonly ChemistryRule[]): JobResult => {
     const line = isHired(rating)
       ? fillLine(rating === 'great' ? job.lines.great : job.lines.ok, job.team ? lead : member.name, team)
       : fillLine(member.quirk.feedback, member.name, team);
-    return { workerId: member.id, rating, earned, line };
+    const judged = send.judged[i];
+    return { workerId: member.id, rating, earned, line, fit: judged?.fit ?? 0, roll: judged?.roll ?? 0 };
   });
   const chemistry = chemistryHits(rules, members);
   let earned = 0;
@@ -703,7 +768,7 @@ const payTables = (
         for (let b = a + 1; b < n; b++) {
           for (let c = b + 1; c < n; c++) {
             const members = [applicants[a], applicants[b], applicants[c]].filter((m) => m !== undefined);
-            const base = earnedFor(job.pay, ratingFor(shortfallFor(combinedSkills(members, job), job)));
+            const base = earnedFor(job.pay, outcomeFor(members, job).rating);
             const gain = Math.max(0, base + bonusOf(a, b) + bonusOf(a, c) + bonusOf(b, c));
             if (base <= 0 && gain <= 0) continue;
             const mask = (1 << a) | (1 << b) | (1 << c);
@@ -714,7 +779,7 @@ const payTables = (
       }
       slotValues.push(bestBase > 0 ? [bestBase / TEAM_SIZE, bestBase / TEAM_SIZE, bestBase / TEAM_SIZE] : []);
     } else {
-      const row = applicants.map((a) => earnedFor(job.pay, ratingFor(shortfallFor(combinedSkills([a], job), job))));
+      const row = applicants.map((a) => earnedFor(job.pay, outcomeFor([a], job).rating));
       for (let x = 0; x < n; x++) {
         const gx = row[x] ?? 0;
         if (gx > 0) out.push({ mask: 1 << x, hired: 1 << x, gain: gx, hires: 1, base: gx });
@@ -1546,9 +1611,14 @@ export const solvePerfect = (
 
 /** perfectScore must be at least this share of the posts' total pay. */
 export const MIN_PERFECT_SHARE = 0.6;
-/** The greedy player must land in this share of perfect. */
+/**
+ * The greedy player must land in this share of perfect. The greedy player
+ * knows the day's luck (it reads the same pay tables as the solver), so under
+ * the roll rule it lands at 76-90% of perfect: the upper limit went from 0.82
+ * to 0.9 with that rule, which still leaves a tenth of the day to planning.
+ */
 export const MIN_GREEDY_SHARE = 0.45;
-export const MAX_GREEDY_SHARE = 0.82;
+export const MAX_GREEDY_SHARE = 0.9;
 
 export type GateStats = {
   /** Sum of maxPayOf over the posts (chemistry bonuses not counted). */
@@ -1894,7 +1964,7 @@ export const generateCandidate = (
   const generated = buildGenerated(rng, regulars, content);
   const workers = [...regulars, ...generated.slice(0, LOBBY_SIZE - REGULARS_PER_SHIFT)];
   const walkIns = generated.slice(LOBBY_SIZE - REGULARS_PER_SHIFT);
-  const jobs = pickPosts(rng, hand);
+  const jobs = pickPosts(rng, hand).map((job): ShiftJob => ({ ...job, roll: rollSeedFor(day, job.id) }));
   const chemistry = dayChemistry(options.chemistry ?? CHEMISTRY_ENABLED, content, [...workers, ...walkIns]);
   return {
     day,
