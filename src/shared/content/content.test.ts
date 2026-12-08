@@ -7,13 +7,12 @@ import { test } from 'node:test';
 
 import { SKILL_LABELS, TAG_LABELS } from '../config.ts';
 import type { JobDef, Role, Skill, Tag } from '../types.ts';
+import { CHARACTERS } from './characters.ts';
 import { CHEMISTRY } from './chemistry.ts';
 import { CV_LINES } from './cvLines.ts';
 import { CONTENT } from './index.ts';
-import { NAMES } from './names.ts';
 import { POSTS } from './posts.ts';
 import { REGULARS } from './regulars.ts';
-import { ROLES } from './roles.ts';
 import { TEAM_POSTS } from './teamPosts.ts';
 import { TRAITS } from './traits.ts';
 
@@ -35,6 +34,7 @@ const LIMITS = {
   hireLine: 110,
   name: 14,
   roleText: 34,
+  about: 120,
 };
 
 /** Real companies, products and job sites. Word boundary, any case. */
@@ -55,6 +55,8 @@ const PLACEHOLDER_RE = /\{([a-z]+)\}/g;
 const placeholders = (text: string): string[] => [...text.matchAll(PLACEHOLDER_RE)].map((m) => m[1] ?? '');
 
 const ALL_POSTS: JobDef[] = [...POSTS, ...TEAM_POSTS];
+/** Every character a generated applicant can be. */
+const CAST = SKILLS.flatMap((s) => CHARACTERS[s]);
 
 const needsOf = (job: JobDef): [Skill, number][] => {
   const out: [Skill, number][] = [];
@@ -71,15 +73,16 @@ const needsOf = (job: JobDef): [Skill, number][] => {
 /** Every player-facing string, labelled for error messages. */
 const playerText = (): [string, string][] => {
   const out: [string, string][] = [];
-  NAMES.forEach((n) => out.push([`name ${n}`, n]));
+  for (const c of CAST) {
+    out.push([`character ${c.name} name`, c.name], [`character ${c.name} role`, c.role], [`character ${c.name} about`, c.about]);
+  }
   for (const t of TRAITS) {
     out.push([`trait ${t.id} text`, t.text]);
     t.feedback.forEach((f, i) => out.push([`trait ${t.id} feedback ${i}`, f]));
   }
   CV_LINES.forEach((c) => out.push([`cv ${c.id}`, c.text]));
-  for (const skill of SKILLS) ROLES[skill].forEach((r, i) => out.push([`role ${skill} ${i}`, r]));
   for (const r of REGULARS) {
-    out.push([`regular ${r.id} name`, r.name], [`regular ${r.id} role`, r.role]);
+    out.push([`regular ${r.id} name`, r.name], [`regular ${r.id} role`, r.role], [`regular ${r.id} about`, r.about]);
     r.bios.forEach((b, i) => out.push([`regular ${r.id} bio ${i}`, b]));
   }
   for (const p of ALL_POSTS) {
@@ -100,11 +103,10 @@ const playerText = (): [string, string][] => {
 // Pack
 // ---------------------------------------------------------------------------
 
-void test('CONTENT bundles the eight exports', () => {
-  assert.equal(CONTENT.names, NAMES);
+void test('CONTENT bundles the seven exports', () => {
+  assert.equal(CONTENT.characters, CHARACTERS);
   assert.equal(CONTENT.traits, TRAITS);
   assert.equal(CONTENT.cvLines, CV_LINES);
-  assert.equal(CONTENT.roles, ROLES);
   assert.equal(CONTENT.regulars, REGULARS);
   assert.equal(CONTENT.posts, POSTS);
   assert.equal(CONTENT.teamPosts, TEAM_POSTS);
@@ -112,26 +114,25 @@ void test('CONTENT bundles the eight exports', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Names, roles
+// Characters
 // ---------------------------------------------------------------------------
 
-void test('names: at least 40, unique, short, letters only, not a regular', () => {
-  assert.ok(NAMES.length >= 40, `${NAMES.length} names`);
-  assert.equal(new Set(NAMES).size, NAMES.length, 'a name repeats');
-  const regularNames = new Set(REGULARS.map((r) => r.name));
-  for (const name of NAMES) {
-    assert.ok(name.length >= 2 && name.length <= LIMITS.name, `name "${name}" length`);
-    assert.ok(/^[A-Z][A-Za-z'-]*$/.test(name), `name "${name}" should be one capitalised word`);
-    assert.ok(!regularNames.has(name), `name "${name}" belongs to a regular`);
-  }
-});
-
-void test('roles: at least 4 role texts per top skill, unique, within limits', () => {
+void test('characters: at least 12 per top skill, unique one-word names, role and about within limits', () => {
   for (const skill of SKILLS) {
-    const list = ROLES[skill];
-    assert.ok(list.length >= 4, `${skill}: ${list.length} role texts`);
-    assert.equal(new Set(list).size, list.length, `${skill}: a role text repeats`);
-    for (const r of list) assert.ok(r.length > 0 && r.length <= LIMITS.roleText, `role "${r}" length`);
+    // 12 generated applicants could all share a top skill: no name may repeat in a day.
+    assert.ok(CHARACTERS[skill].length >= 12, `${skill}: ${CHARACTERS[skill].length} characters`);
+  }
+  assert.equal(new Set(CAST.map((c) => c.name)).size, CAST.length, 'a character name repeats');
+  assert.equal(new Set(CAST.map((c) => c.role)).size, CAST.length, 'a character role repeats');
+  assert.equal(new Set(CAST.map((c) => c.about)).size, CAST.length, 'a character about line repeats');
+  const regularNames = new Set(REGULARS.map((r) => r.name));
+  for (const c of CAST) {
+    assert.ok(c.name.length >= 2 && c.name.length <= LIMITS.name, `name "${c.name}" length`);
+    assert.ok(/^[A-Z][A-Za-z]*$/.test(c.name), `name "${c.name}" should be one capitalised word`);
+    assert.ok(!regularNames.has(c.name), `name "${c.name}" belongs to a regular`);
+    assert.ok(c.role.length > 0 && c.role.length <= LIMITS.roleText, `${c.name}: role length ${c.role.length}`);
+    assert.ok(c.about.length > 0 && c.about.length <= LIMITS.about, `${c.name}: about length ${c.about.length}`);
+    assert.deepEqual(placeholders(c.role + c.about), [], `${c.name}: placeholder`);
   }
 });
 
@@ -206,6 +207,7 @@ void test('regulars: exactly 3, unique ids and names, skills 1-5 summing to 9, r
     assert.ok(KEBAB.test(r.id) && !GENERATED_ID.test(r.id), `regular id "${r.id}"`);
     assert.ok(r.name.length > 0 && r.name.length <= LIMITS.name, `${r.id}: name length`);
     assert.ok(r.role.length > 0 && r.role.length <= LIMITS.roleText, `${r.id}: role length`);
+    assert.ok(r.about.length > 0 && r.about.length <= LIMITS.about, `${r.id}: about length ${r.about.length}`);
     let sum = 0;
     for (const skill of SKILLS) {
       const v = r.skills[skill];

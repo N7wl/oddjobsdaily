@@ -485,7 +485,10 @@ void test('generated applicants: skills 1-5 summing to 9, names and traits uniqu
       const s = w.skills;
       assert.equal(s.muscle + s.brains + s.charm, GENERATED_SKILL_SUM);
       for (const v of [s.muscle, s.brains, s.charm]) assert.ok(v >= 1 && v <= 5);
-      assert.ok(CONTENT.names.includes(w.name));
+      const cast = (['muscle', 'brains', 'charm'] as const).flatMap((k) => CONTENT.characters[k]);
+      const character = must(cast.find((c) => c.name === w.name));
+      assert.equal(w.role, character.role);
+      assert.equal(w.about, character.about);
       assert.ok(traitIds.has(w.quirk.id));
       const trait = must(CONTENT.traits.find((t) => t.id === w.quirk.id));
       assert.ok(trait.feedback.includes(w.quirk.feedback));
@@ -493,7 +496,7 @@ void test('generated applicants: skills 1-5 summing to 9, names and traits uniqu
       assert.ok(line.traitId === null || line.traitId === w.quirk.id, `${w.id}: CV line hints at another trait`);
       const top = Math.max(s.muscle, s.brains, s.charm);
       const tops = (['muscle', 'brains', 'charm'] as const).filter((k) => s[k] === top);
-      assert.ok(tops.some((k) => CONTENT.roles[k].includes(w.role)), `${w.id}: role not from a top skill`);
+      assert.ok(tops.some((k) => CONTENT.characters[k].includes(character)), `${w.id}: character not from a top skill`);
       assert.equal(w.status, 'normal');
     }
   }
@@ -530,7 +533,12 @@ void test('generation does not mutate the content pack; small packs throw', () =
   assert.throws(() => generatePuzzleFrom('2026-12-25', NO_MODS, cut({ regulars: CONTENT.regulars.slice(0, 2) })));
   assert.throws(() => generatePuzzleFrom('2026-12-25', NO_MODS, cut({ teamPosts: [] })));
   assert.throws(() => generatePuzzleFrom('2026-12-25', NO_MODS, cut({ posts: CONTENT.posts.slice(0, 10) })));
-  assert.throws(() => generatePuzzleFrom('2026-12-25', NO_MODS, cut({ names: CONTENT.names.slice(0, 11) })));
+  const fewCharacters = {
+    muscle: CONTENT.characters.muscle.slice(0, 4),
+    brains: CONTENT.characters.brains.slice(0, 4),
+    charm: CONTENT.characters.charm.slice(0, 3),
+  };
+  assert.throws(() => generatePuzzleFrom('2026-12-25', NO_MODS, cut({ characters: fewCharacters })));
 });
 
 void test('a pack with few traits and no neutral CV lines still generates', () => {

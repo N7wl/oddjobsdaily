@@ -54,7 +54,9 @@ export type CvLineDef = { id: string; text: string; traitId: string | null };
 /**
  * One applicant for the day. Generated applicants are built from parts
  * (name + skills + trait + CV line); regulars are fixed and come every day.
- * `role` is what they call themselves (flavour only, e.g. "Self-taught frontend dev").
+ * `role` is what they call themselves (flavour only, e.g. "Incoming CEO, ex-intern").
+ * `about` is the character's description, shown on their full card (absent on
+ * days stored before the cast existed).
  * `bio` is the CV line shown on their card.
  * `quirk` is the hidden trait, copied from TraitDef; `feedback` is the one
  * rejection line chosen for today.
@@ -63,14 +65,22 @@ export type WorkerDef = {
   id: string;
   name: string;
   role: string;
+  about?: string;
   bio: string;
   skills: Record<Skill, number>;
   quirk: { id: string; text: string; tag: Tag; mod: 2 | -2; feedback: string };
   regular: boolean;
 };
 
+/**
+ * A character a generated applicant can be: who they are, never how they
+ * feel about a post tag (the trait is dealt separately each day).
+ */
+export type CharacterDef = { name: string; role: string; about: string };
+
 /** A regular: fixed person, fixed trait, a few CV lines to rotate through. */
-export type RegularDef = Omit<WorkerDef, 'bio' | 'quirk' | 'regular'> & {
+export type RegularDef = Omit<WorkerDef, 'about' | 'bio' | 'quirk' | 'regular'> & {
+  about: string;
   traitId: string;
   bios: string[];
 };
