@@ -75,6 +75,7 @@ const isJob = (v: unknown): v is ShiftJob =>
   isStr(v.title) &&
   isStr(v.client) &&
   isStr(v.blurb) &&
+  (v.wants === undefined || isStrArray(v.wants)) &&
   isStr(v.role) &&
   isStrArray(v.tags) &&
   isRec(v.needs) &&

@@ -8,6 +8,7 @@ import {
   type ReportCard,
   cardMoney,
   cardMoneyText,
+  cardsBefore,
   cardsFor,
   minusPace,
   paceOf,
@@ -73,8 +74,8 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
   const { hour, assignments, selectedJobId, draftWorkerIds, armed } = state;
   const reduced = useReducedMotion();
   const [cards, setCards] = useState<Cards | null>(null);
-  // The card whose roll has come to rest (its key), so the header's money
-  // and the chip wait for the ball like the card itself does.
+  // The card whose stamp has come down (its key), so the header's money
+  // and the chip wait for the stamp like the card itself does.
   const [settledKey, setSettledKey] = useState<string | null>(null);
   const counterRef = useRef<HTMLSpanElement>(null);
 
@@ -102,7 +103,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
   // counter and the pace meter move with the cards.
   const card = cards?.list[cards.index] ?? null;
   const cardKey = cards && card ? `${cards.hour}-${card.key}` : null;
-  // A post nobody was sent to has no roll; reduced motion shows the ball at rest.
+  // A post nobody was sent to has no roll; reduced motion shows the stamp already down.
   const settled = card !== null && (reduced || card.kind === 'missed' || settledKey === cardKey);
   const pace = minusPace(
     paceOf(reports),
@@ -339,12 +340,13 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
           </button>
         </footer>
 
-        {/* Over the board, the lobby and Next hour: the roll needs the room,
+        {/* Over the board, the lobby and Next hour: the email needs the room,
             and all three already show how it ends. */}
         {cards && sheet === null && (
           <ReportCards
             cards={cards.list}
             index={cards.index}
+            shownBefore={cardsBefore(reports, cards.hour)}
             puzzle={puzzle}
             applicants={applicants}
             timed={timedCards ?? !reduced}

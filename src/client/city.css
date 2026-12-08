@@ -44,6 +44,10 @@
     --tree-l: #58b57c;
     --trunk: #6b4a2f;
     --water: #9ccaf6;
+    --gold-t: #ffe9a6;
+    --gold-l: var(--color-lanyard);
+    --gold-r: #d9981a;
+    --gold-d: #a86b00;
   }
 
   /* the tower's name plate and the districts' signs */
@@ -73,19 +77,17 @@
   }
 
   .city-sign {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
     color: var(--color-ink);
   }
 
   .city-sign span {
-    padding: 0 0.3em;
+    padding: 0.1em 0.4em;
     border-radius: 2px;
-    background: rgb(255 255 255 / 0.82);
+    background: rgb(255 255 255 / 0.9);
+    box-shadow: 0 0 0 1px rgb(11 19 40 / 0.18);
   }
 
-  /* a post pinned beside its building: 56 x 44, a tap target */
+  /* a post on the roof of its building: a card of 56 x 44, a tap target */
   .map-pin {
     position: absolute;
     z-index: 3;
@@ -100,12 +102,11 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 2px;
+    justify-content: flex-start;
     width: 56px;
     height: 44px;
-    padding: 0 1px;
-    border-radius: 7px;
+    padding: 0;
+    border-radius: 6px;
     font: inherit;
   }
 
@@ -119,35 +120,52 @@
       0 2px 0 rgb(11 19 40 / 0.35);
   }
 
-  /* the pin, on the side of the building it belongs to */
-  .map-slip::before {
+  /* the legs the card stands on: it belongs to the roof right under it */
+  .map-slip::before,
+  .map-slip::after,
+  .city-soon::before,
+  .city-soon::after,
+  .city-done::before {
     content: '';
     position: absolute;
-    top: 50%;
-    width: 9px;
-    height: 9px;
-    margin-top: -5px;
-    border: 1.5px solid var(--color-tower);
-    border-radius: 50%;
-    background: var(--color-lanyard);
+    top: 100%;
+    width: 2px;
+    height: 7px;
+    background: var(--color-tower);
   }
 
-  .map-slip[data-side='left']::before {
-    left: -6px;
+  .map-slip::before,
+  .city-soon::before {
+    left: 13px;
   }
 
-  .map-slip[data-side='right']::before {
-    right: -6px;
+  .map-slip::after,
+  .city-soon::after {
+    right: 13px;
   }
 
-  .map-slip[data-borrowed='true']::before {
-    display: none;
+  /* the role: a navy header across the top of the card */
+  .map-slip-role {
+    align-self: stretch;
+    height: 13px;
+    border-radius: 6px 6px 0 0;
+    background: var(--color-tower);
+    color: var(--color-card);
+    font-family: var(--font-label);
+    font-size: 9.5px;
+    line-height: 13px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: center;
+    white-space: nowrap;
   }
 
   .map-slip-pay {
     display: flex;
     align-items: baseline;
     gap: 2px;
+    margin-top: 1px;
     font-family: var(--font-display);
     font-size: 14px;
     line-height: 15px;
@@ -155,34 +173,22 @@
     white-space: nowrap;
   }
 
-  .map-slip-pay[data-long='true'] {
-    gap: 1px;
-    font-size: 12.5px;
-  }
-
-  .map-slip-pay[data-long='true'] small {
-    font-size: 9px;
-    letter-spacing: 0;
-  }
-
   .map-slip-pay small {
     font-family: var(--font-label);
-    font-size: 10px;
+    font-size: 9px;
     font-weight: 700;
-    letter-spacing: 0.02em;
+    letter-spacing: 0;
     text-transform: uppercase;
     color: var(--color-steel);
   }
 
   .map-slip-left {
-    display: flex;
-    align-items: center;
-    gap: 3px;
     font-family: var(--font-label);
-    font-size: 12px;
-    line-height: 14px;
+    font-size: 11px;
+    line-height: 13px;
     font-weight: 700;
     white-space: nowrap;
+    color: var(--color-tower);
   }
 
   .map-slip-last {
@@ -191,10 +197,10 @@
     background: var(--color-rejected);
     color: #fff;
     font-family: var(--font-label);
-    font-size: 10.5px;
-    line-height: 14px;
+    font-size: 9.5px;
+    line-height: 12px;
     font-weight: 700;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     white-space: nowrap;
   }
@@ -205,11 +211,16 @@
       0 2px 0 rgb(11 19 40 / 0.35);
   }
 
-  .map-slip[data-team='true'] {
-    background: linear-gradient(var(--color-lanyard) 0 4px, var(--color-card) 4px);
+  .map-slip[data-last='true'] .map-slip-role {
+    background: var(--color-rejected);
   }
 
-  /* people sent: the slip turns cobalt, and stays dashed while they can
+  .map-slip[data-team='true'] .map-slip-role {
+    background: var(--color-lanyard);
+    color: var(--color-ink);
+  }
+
+  /* people sent: the card turns cobalt, and stays dashed while they can
      still be called back */
   .map-slip[data-state='sent'],
   .map-slip[data-state='out'] {
@@ -217,6 +228,12 @@
     box-shadow:
       inset 0 0 0 1.5px var(--color-cobalt),
       0 2px 0 rgb(11 19 40 / 0.35);
+  }
+
+  .map-slip[data-state='sent'] .map-slip-role,
+  .map-slip[data-state='out'] .map-slip-role {
+    background: var(--color-cobalt);
+    color: #fff;
   }
 
   .map-slip[data-state='sent'] {
@@ -240,6 +257,7 @@
   .map-slip-faces {
     display: flex;
     align-items: center;
+    margin-top: 1px;
   }
 
   .map-slip-faces .mini-portrait + .mini-portrait {
@@ -253,115 +271,23 @@
     font-weight: 700;
   }
 
-  /* the Big Tech post: a golden tower, two slips tall when its district has
-     the room. The art is an svg behind the text; the button keeps its
-     footprint as the tap target. */
-  .map-pin[data-tier='big'] {
-    z-index: 4;
-  }
-
+  /* the Big Tech post: a gold card on the golden tower */
   .map-slip[data-tier='big'] {
-    height: 100%;
-    gap: 1px;
-    border-radius: 3px;
-    background: none;
-    box-shadow: none;
-    filter: drop-shadow(0 2px 0 rgb(11 19 40 / 0.4));
+    background: linear-gradient(#fff3c4, var(--color-lanyard));
+    box-shadow:
+      inset 0 0 0 1.5px #a86b00,
+      0 0 0 2px rgb(255 200 61 / 0.5),
+      0 2px 0 2px rgb(11 19 40 / 0.35);
   }
 
-  .map-slip[data-tier='big'][data-tall='true'] {
-    justify-content: flex-start;
-    padding-top: 17px;
-    gap: 3px;
+  .map-slip[data-tier='big'] .map-slip-role {
+    background: #7a4c00;
+    color: #ffe9a6;
   }
 
-  .map-slip[data-tier='big'] > :not(.map-tower-art) {
-    position: relative;
-  }
-
-  .map-slip[data-tier='big']::before {
-    display: none;
-  }
-
-  .map-tower-art {
-    position: absolute;
-    inset: 0;
-    overflow: visible;
-  }
-
-  .map-tower-body {
-    fill: var(--color-lanyard);
-    stroke: var(--color-tower);
-    stroke-width: 1.5;
-    stroke-linejoin: round;
-  }
-
-  .map-tower-mast {
-    stroke: var(--color-tower);
-    stroke-width: 1.5;
-    stroke-linecap: round;
-  }
-
-  .map-tower-windows {
-    stroke: #fff3c4;
-    stroke-width: 2.5;
-    stroke-dasharray: 4 3;
-    opacity: 0.9;
-  }
-
-  .map-tower-tag {
-    padding: 0 4px;
-    border-radius: 3px;
-    background: var(--color-tower);
-    color: var(--color-lanyard);
-    font-family: var(--font-label);
-    font-size: 9px;
-    line-height: 12px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .map-tower-name {
-    max-width: 52px;
-    overflow: hidden;
-    font-family: var(--font-display);
-    font-size: 10.5px;
-    line-height: 12px;
-    font-weight: 800;
-    letter-spacing: -0.01em;
-    white-space: nowrap;
-  }
-
-  .map-slip[data-tier='big'] .map-slip-pay,
-  .map-slip[data-tier='big'] .map-slip-left {
-    padding: 0 3px;
-    border-radius: 3px;
-    background: rgb(255 255 255 / 0.86);
-  }
-
-  .map-slip[data-tier='big'][data-last='true'] .map-tower-body {
-    stroke: var(--color-rejected);
-    stroke-width: 2.5;
-  }
-
-  .map-slip[data-tier='big'][data-state='sent'] .map-tower-body,
-  .map-slip[data-tier='big'][data-state='out'] .map-tower-body {
-    stroke: var(--color-cobalt);
-    stroke-width: 2.5;
-  }
-
-  .map-slip[data-tier='big'][data-state='sent'],
-  .map-slip[data-tier='big'][data-state='out'] {
-    background: none;
-    box-shadow: none;
-  }
-
-  .map-slip[data-tier='big'][data-selected='true'] {
-    box-shadow: none;
-    outline: 3px solid var(--color-cobalt);
-    outline-offset: 2px;
+  .map-slip[data-tier='big']::before,
+  .map-slip[data-tier='big']::after {
+    background: #7a4c00;
   }
 
   .city-soon[data-tier='big'] {
@@ -376,13 +302,17 @@
     z-index: 2;
     gap: 0;
     border: 1.5px dashed var(--color-tower);
-    background: rgb(255 255 255 / 0.5);
+    background: rgb(255 255 255 / 0.72);
     color: var(--color-tower);
     font-family: var(--font-label);
     line-height: 13px;
     text-transform: uppercase;
     opacity: 0.78;
     pointer-events: none;
+  }
+
+  .city-soon {
+    justify-content: center;
   }
 
   .city-soon span {
@@ -397,8 +327,7 @@
     text-transform: none;
   }
 
-  /* finished posts: their stamps on the building. The whole building is
-     the button. */
+  /* a finished post: its stamp stands where its card stood, and opens the report */
   .city-done {
     position: absolute;
     z-index: 2;
@@ -406,16 +335,22 @@
     flex-direction: column;
     align-items: center;
     justify-content: flex-end;
-    padding: 0 0 0.3em;
+    gap: 0.25em;
+    padding: 0 0 0.2em;
     border: 0;
-    border-radius: 8px;
+    border-radius: 6px;
     background: transparent;
     font: inherit;
   }
 
+  .city-done::before {
+    left: 50%;
+    margin-left: -1px;
+  }
+
   .city-done[data-selected='true'] {
     box-shadow: inset 0 0 0 2.5px var(--color-cobalt);
-    background: rgb(219 229 255 / 0.4);
+    background: rgb(219 229 255 / 0.5);
   }
 
   .city-stamp {
@@ -433,24 +368,16 @@
     rotate: -7deg;
   }
 
-  .city-stamp + .city-stamp {
-    margin-top: -0.25em;
-  }
-
-  .city-stamp[data-depth='1'] {
-    rotate: 4deg;
-    opacity: 0.92;
-  }
-
-  .city-more {
-    margin-top: 1px;
+  .city-earned {
     padding: 0 0.4em;
     border-radius: 3px;
     background: var(--color-tower);
     color: var(--color-card);
     font-family: var(--font-label);
+    font-size: 0.95em;
     font-weight: 700;
-    line-height: 1.3;
+    line-height: 1.35;
+    white-space: nowrap;
   }
 
   /* the way to a running interview */

@@ -22,7 +22,7 @@ import {
 } from '../lib/format';
 import { NeedBars } from './NeedBars';
 import { RatingStamp } from './RatingStamp';
-import { RollStrip } from './RollArena';
+import { RollResult } from './ReportEmail';
 import { STAR_GAP_MS, Stars } from './Stars';
 import { WorkerPortrait } from './WorkerPortrait';
 
@@ -105,7 +105,7 @@ const OutcomeBlock = ({ puzzle, job, outcome, worker }: OutcomeBlockProps) => {
         </span>
       </div>
       <p className="m-0 mt-1 text-[14px] leading-[19px]">{outcome.line}</p>
-      <RollStrip fit={outcome.fit} roll={outcome.roll} />
+      <RollResult fit={outcome.fit} roll={outcome.roll} />
       {had !== null && (
         <div className="mt-[6px]">
           <NeedBars needs={job.needs} have={had} who={name} />
@@ -236,7 +236,7 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
                 </span>
               </div>
               <p className="m-0 mt-1 text-[14px] leading-[19px]">{jr.line}</p>
-              {teamOutcome !== undefined && <RollStrip fit={teamOutcome.fit} roll={teamOutcome.roll} />}
+              {teamOutcome !== undefined && <RollResult fit={teamOutcome.fit} roll={teamOutcome.roll} />}
               {teamHad !== null && (
                 <div className="mt-[6px]">
                   <p className="label m-0 mb-[3px] text-steel">Needed against the team&apos;s total</p>

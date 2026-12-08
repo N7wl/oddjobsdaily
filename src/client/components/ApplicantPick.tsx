@@ -1,6 +1,6 @@
 import { SKILL_LABELS, TAG_LABELS } from '../../shared/config';
 import { visibleSkills } from '../../shared/engine';
-import type { ApplicantState, ShiftWorker, Skill } from '../../shared/types';
+import type { ApplicantState, ShiftWorker } from '../../shared/types';
 import { SKILLS, STATUS_RIBBON, backLabel, signed } from '../lib/format';
 import { CLOSING_HOUR } from '../lib/shiftState';
 import { RegularMark } from './ApplicantBadge';
@@ -10,17 +10,16 @@ type ApplicantPickProps = {
   worker: ShiftWorker;
   state: ApplicantState;
   picked: boolean;
-  /** The skills the open post asks for: shown in bold, nothing more. */
-  needed: Skill[];
   onTap: () => void;
 };
 
 /**
  * An applicant in a post's sheet: name, CV line and skills, tapped in and
- * out of the send. It never says how well the applicant fits the post.
+ * out of the send. It never says how well the applicant fits the post, nor
+ * which of their skills the post is after: that is for the player to read.
  * Someone at an interview is listed greyed out and cannot be picked.
  */
-export const ApplicantPick = ({ worker, state, picked, needed, onTap }: ApplicantPickProps) => {
+export const ApplicantPick = ({ worker, state, picked, onTap }: ApplicantPickProps) => {
   const away = state.where !== 'lobby';
   const skills = visibleSkills(worker);
   const ribbon = STATUS_RIBBON[worker.status];
@@ -79,7 +78,7 @@ export const ApplicantPick = ({ worker, state, picked, needed, onTap }: Applican
           )}
           <span className="pick-skills">
             {SKILLS.map((s) => (
-              <span key={s} className="pick-skill" data-needed={needed.includes(s)}>
+              <span key={s} className="pick-skill">
                 {SKILL_LABELS[s]} <b>{skills[s]}</b>
               </span>
             ))}
