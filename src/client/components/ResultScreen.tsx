@@ -1,11 +1,30 @@
 import { navigateTo, showToast } from '@devvit/web/client';
 import { type CSSProperties, useEffect, useState } from 'react';
 import { beatPercent, gradeFor } from '../../shared/career';
-import { GAME_NAME, ROLE_LABELS, TAG_LABELS } from '../../shared/config';
-import { allApplicants, buildShareText, effectiveSkills, teamKey, teamLabel } from '../../shared/engine';
+import { ROLE_LABELS, TAG_LABELS } from '../../shared/config';
+import {
+  allApplicants,
+  buildShareText,
+  effectiveSkills,
+  teamKey,
+  teamLabel,
+} from '../../shared/engine';
 import { countdownLabel, msToNextShift } from '../../shared/countdown';
-import { type Highlight, funStat, highlightsOf, reviewLine } from '../../shared/payoff';
-import type { CommunityStats, JobResult, Outcome, Puzzle, ShiftJob, ShiftWorker, Skill } from '../../shared/types';
+import {
+  type Highlight,
+  funStat,
+  highlightsOf,
+  reviewLine,
+} from '../../shared/payoff';
+import type {
+  CommunityStats,
+  JobResult,
+  Outcome,
+  Puzzle,
+  ShiftJob,
+  ShiftWorker,
+  Skill,
+} from '../../shared/types';
 import { useCountUp, useReducedMotion } from '../hooks/useMotion';
 import type { Archive, ResultView } from '../hooks/useShift';
 import { postShare } from '../lib/api';
@@ -50,9 +69,14 @@ const FADE_MS = 300;
 
 /** When the rest of the screen starts fading in, for `stars` filled stars. */
 const restAt = (stars: number): number =>
-  SCORE_COUNT_MS + Math.max(0, stars - 1) * STAR_GAP_MS + (stars > 0 ? STAMP_MS : 0);
+  SCORE_COUNT_MS +
+  Math.max(0, stars - 1) * STAR_GAP_MS +
+  (stars > 0 ? STAMP_MS : 0);
 
-const pickLine = (community: CommunityStats | null, job: JobResult): string | null => {
+const pickLine = (
+  community: CommunityStats | null,
+  job: JobResult
+): string | null => {
   // Below a handful of players a percentage says more about chance than the crowd.
   if (!community || community.players < MIN_PLAYERS_FOR_PICKS) return null;
   const missed = job.workerIds.length === 0;
@@ -69,7 +93,11 @@ const timesCount = (n: number): string => (n === 1 ? 'once' : `${n} times`);
  * (engine effectiveSkills). null when the result names a post or applicant
  * this puzzle lacks.
  */
-const reallyHad = (puzzle: Puzzle, workerIds: string[], jobId: string): Record<Skill, number> | null => {
+const reallyHad = (
+  puzzle: Puzzle,
+  workerIds: string[],
+  jobId: string
+): Record<Skill, number> | null => {
   try {
     return effectiveSkills(puzzle, workerIds, jobId);
   } catch {
@@ -85,13 +113,19 @@ const TraitLine = ({ worker, job, named }: TraitLineProps) => {
   return (
     <p className="trait-line m-0 mt-[6px]" data-counted={counted}>
       {named ? `${worker.name}: ` : 'Trait: '}
-      <strong>{worker.quirk.text}</strong> ({traitEffect(worker.quirk.tag, worker.quirk.mod)}).{' '}
+      <strong>{worker.quirk.text}</strong> (
+      {traitEffect(worker.quirk.tag, worker.quirk.mod)}).{' '}
       {counted ? 'Counted here.' : 'Did not count here.'}
     </p>
   );
 };
 
-type OutcomeBlockProps = { puzzle: Puzzle; job: ShiftJob; outcome: Outcome; worker: ShiftWorker | undefined };
+type OutcomeBlockProps = {
+  puzzle: Puzzle;
+  job: ShiftJob;
+  outcome: Outcome;
+  worker: ShiftWorker | undefined;
+};
 
 /** One applicant on a normal post: stamp, fee, line, needs against what they really had, trait. */
 const OutcomeBlock = ({ puzzle, job, outcome, worker }: OutcomeBlockProps) => {
@@ -101,10 +135,21 @@ const OutcomeBlock = ({ puzzle, job, outcome, worker }: OutcomeBlockProps) => {
     <div className="post-outcome">
       <div className="flex items-center gap-2">
         <span className="mini-portrait shrink-0" aria-hidden="true">
-          <WorkerPortrait name={name} age={worker?.age} look={worker?.look} size={26} />
+          <WorkerPortrait
+            name={name}
+            age={worker?.age}
+            look={worker?.look}
+            size={26}
+          />
         </span>
-        <strong className="min-w-0 flex-1 text-[14px] leading-[18px]">{name}</strong>
-        <RatingStamp rating={outcome.rating} variant="chip" ghosted={outcome.ghosted} />
+        <strong className="min-w-0 flex-1 text-[14px] leading-[18px]">
+          {name}
+        </strong>
+        <RatingStamp
+          rating={outcome.rating}
+          variant="chip"
+          ghosted={outcome.ghosted}
+        />
         <span className="shrink-0 text-[14px] leading-[18px] font-bold">
           {cardMoneyText(cardMoney(outcome.earned, job.pay, outcome.rating))}
         </span>
@@ -116,7 +161,9 @@ const OutcomeBlock = ({ puzzle, job, outcome, worker }: OutcomeBlockProps) => {
           <NeedBars needs={job.needs} have={had} who={name} />
         </div>
       )}
-      {worker !== undefined && <TraitLine worker={worker} job={job} named={false} />}
+      {worker !== undefined && (
+        <TraitLine worker={worker} job={job} named={false} />
+      )}
     </div>
   );
 };
@@ -135,17 +182,28 @@ type ResultRowProps = {
  * really had (trait included), their traits and any chemistry. The first
  * row starts open.
  */
-const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) => {
+const ResultRow = ({
+  puzzle,
+  applicants,
+  jr,
+  first,
+  picked,
+}: ResultRowProps) => {
   const [open, setOpen] = useState(first);
   const job = puzzle.jobs.find((j) => j.id === jr.jobId);
-  const sent = jr.workerIds.flatMap((id) => applicants.filter((w) => w.id === id));
+  const sent = jr.workerIds.flatMap((id) =>
+    applicants.filter((w) => w.id === id)
+  );
   const who = sent.length > 0 ? teamLabel(sent.map((w) => w.name)) : null;
   const panelId = `reveal-${jr.jobId}`;
   const team = job?.team === true;
   const teamOutcome = team ? jr.outcomes[0] : undefined;
   const teamRating = teamOutcome?.rating ?? 'rejected';
   const stamps = team ? jr.outcomes.slice(0, 1) : jr.outcomes;
-  const teamHad = team && job !== undefined && sent.length > 0 ? reallyHad(puzzle, jr.workerIds, job.id) : null;
+  const teamHad =
+    team && job !== undefined && sent.length > 0
+      ? reallyHad(puzzle, jr.workerIds, job.id)
+      : null;
   const chemistry = jr.chemistry;
   return (
     <li className={first ? '' : 'sheet-row'}>
@@ -161,7 +219,12 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
             <RatingStamp rating="missed" variant="stamp" />
           ) : (
             stamps.map((o) => (
-              <RatingStamp key={o.workerId} rating={o.rating} variant="stamp" ghosted={o.ghosted} />
+              <RatingStamp
+                key={o.workerId}
+                rating={o.rating}
+                variant="stamp"
+                ghosted={o.ghosted}
+              />
             ))
           )}
         </span>
@@ -172,12 +235,19 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
               <span className="big-company">{job.client}</span>
             </span>
           )}
-          <span className="font-display text-[14px] leading-[18px] font-bold">{job?.title ?? 'Job post'}</span>
+          <span className="font-display text-[14px] leading-[18px] font-bold">
+            {job?.title ?? 'Job post'}
+          </span>
           {sent.length > 0 ? (
             <span className="flex -space-x-[5px]" aria-hidden="true">
               {sent.map((w) => (
                 <span key={w.id} className="mini-portrait">
-                  <WorkerPortrait name={w.name} age={w.age} look={w.look} size={20} />
+                  <WorkerPortrait
+                    name={w.name}
+                    age={w.age}
+                    look={w.look}
+                    size={20}
+                  />
                 </span>
               ))}
             </span>
@@ -187,7 +257,11 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
           {stamps.length > 0 && (
             <span className="result-rolls label">
               {stamps.map((o) => (
-                <span key={o.workerId} className="result-roll" data-hit={o.roll < o.fit}>
+                <span
+                  key={o.workerId}
+                  className="result-roll"
+                  data-hit={o.roll < o.fit}
+                >
                   {o.fit}% fit, roll {o.roll < o.fit ? 'hit' : 'missed'}
                 </span>
               ))}
@@ -195,7 +269,9 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
           )}
           <span className="sr-only">{who !== null ? `Sent ${who}.` : ''}</span>
         </span>
-        <span className="shrink-0 text-[15px] leading-[18px] font-bold">+{money(jr.earned)}</span>
+        <span className="shrink-0 text-[15px] leading-[18px] font-bold">
+          +{money(jr.earned)}
+        </span>
         <span className="result-caret" aria-hidden="true" data-open={open} />
       </button>
       {open && (
@@ -203,7 +279,8 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
           {job !== undefined && (
             <>
               <p className="label m-0 text-steel">
-                {job.client} · {ROLE_LABELS[job.role]} · {slotsLabel(job)} · {lengthLabel(job)} · {payLabel(job)}
+                {job.client} · {ROLE_LABELS[job.role]} · {slotsLabel(job)} ·{' '}
+                {lengthLabel(job)} · {payLabel(job)}
               </p>
               <div className="mt-[5px] flex flex-wrap items-center gap-1">
                 {job.tags.map((tag) => (
@@ -221,7 +298,9 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
             </p>
           )}
           {jr.outcomes.length === 0 && (
-            <p className="m-0 mt-2 text-[14px] leading-[20px]">{job !== undefined ? crowdLine(job) : jr.line}</p>
+            <p className="m-0 mt-2 text-[14px] leading-[20px]">
+              {job !== undefined ? crowdLine(job) : jr.line}
+            </p>
           )}
 
           {job !== undefined &&
@@ -239,16 +318,22 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
           {job !== undefined && team && jr.outcomes.length > 0 && (
             <div className="post-outcome">
               <div className="flex items-center gap-2">
-                <strong className="min-w-0 flex-1 text-[14px] leading-[18px]">Judged together</strong>
+                <strong className="min-w-0 flex-1 text-[14px] leading-[18px]">
+                  Judged together
+                </strong>
                 <span className="shrink-0 text-[14px] leading-[18px] font-bold">
                   {cardMoneyText(cardMoney(jr.earned, job.pay, teamRating))}
                 </span>
               </div>
               <p className="m-0 mt-1 text-[14px] leading-[19px]">{jr.line}</p>
-              {teamOutcome !== undefined && <RollResult fit={teamOutcome.fit} roll={teamOutcome.roll} />}
+              {teamOutcome !== undefined && (
+                <RollResult fit={teamOutcome.fit} roll={teamOutcome.roll} />
+              )}
               {teamHad !== null && (
                 <div className="mt-[6px]">
-                  <p className="label m-0 mb-[3px] text-steel">Needed against the team&apos;s total</p>
+                  <p className="label m-0 mb-[3px] text-steel">
+                    Needed against the team&apos;s total
+                  </p>
                   <NeedBars needs={job.needs} have={teamHad} who="the team" />
                 </div>
               )}
@@ -260,15 +345,25 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
 
           {jr.outcomes.length > 0 && jr.missedSlots > 0 && (
             <p className="m-0 mt-2 text-[13px] leading-[18px] text-steel">
-              {jr.missedSlots === 1 ? '1 opening was' : `${jr.missedSlots} openings were`} left empty.
+              {jr.missedSlots === 1
+                ? '1 opening was'
+                : `${jr.missedSlots} openings were`}{' '}
+              left empty.
             </p>
           )}
           {chemistry.length > 0 && (
             <div className="mt-2">
               <p className="label m-0 text-steel">Chemistry</p>
               {chemistry.map((hit) => (
-                <p key={hit.ruleId + hit.workerIds.join('+')} className="chem-line m-0 mt-1" data-good={hit.bonus >= 0}>
-                  {chemistryText(hit, (id) => applicants.find((w) => w.id === id)?.name)}
+                <p
+                  key={hit.ruleId + hit.workerIds.join('+')}
+                  className="chem-line m-0 mt-1"
+                  data-good={hit.bonus >= 0}
+                >
+                  {chemistryText(
+                    hit,
+                    (id) => applicants.find((w) => w.id === id)?.name
+                  )}
                 </p>
               ))}
             </div>
@@ -306,7 +401,12 @@ const HighlightCard = ({ item }: HighlightCardProps) => (
       ) : (
         item.workers.slice(0, 3).map((w) => (
           <span key={w.id} className="mini-portrait">
-            <WorkerPortrait name={w.name} age={w.age} look={w.look} size={item.workers.length > 1 ? 30 : 40} />
+            <WorkerPortrait
+              name={w.name}
+              age={w.age}
+              look={w.look}
+              size={item.workers.length > 1 ? 30 : 40}
+            />
           </span>
         ))
       )}
@@ -337,7 +437,12 @@ export const ResultScreen = ({
   const [allOpen, setAllOpen] = useState(false);
   const reduced = useReducedMotion();
   const [intro, setIntro] = useState(() => view.fresh && !reduced);
-  const shownScore = useCountUp(result.score, SCORE_COUNT_MS, intro, intro ? 0 : result.score);
+  const shownScore = useCountUp(
+    result.score,
+    SCORE_COUNT_MS,
+    intro,
+    intro ? 0 : result.score
+  );
   const fadeAt = restAt(result.stars);
   const now = useNow(!reduced && archive === null);
 
@@ -349,7 +454,9 @@ export const ResultScreen = ({
 
   // Everything but the score, grade and stars waits for them during the intro.
   const late = intro ? 'anim-fade' : '';
-  const lateStyle: CSSProperties | undefined = intro ? { animationDelay: `${fadeAt}ms` } : undefined;
+  const lateStyle: CSSProperties | undefined = intro
+    ? { animationDelay: `${fadeAt}ms` }
+    : undefined;
   const skipIntro = () => {
     if (intro) setIntro(false);
   };
@@ -385,226 +492,301 @@ export const ResultScreen = ({
   const grade = gradeFor(result.score, result.perfectScore);
   const review = reviewLine(grade.grade, puzzle.day);
   const highlights = highlightsOf(puzzle, result);
-  const beat = community !== null ? beatPercent(community.scoreCounts ?? {}, result.score) : null;
+  const beat =
+    community !== null
+      ? beatPercent(community.scoreCounts ?? {}, result.score)
+      : null;
   const fun = funStat(puzzle, community, MIN_PLAYERS_FOR_PICKS);
-  const hasCommunity = community !== null && community.players >= 1 && (beat !== null || fun !== null);
+  const hasCommunity =
+    community !== null &&
+    community.players >= 1 &&
+    (beat !== null || fun !== null);
   const burnt = community ? workerName(community.tomorrow.burntOutId) : null;
   const fired = community ? workerName(community.tomorrow.firedUpId) : null;
   const timesSent = (id: string | null): number =>
     id === null ? 0 : (community?.workerUse[id] ?? 0);
   const shareText = buildShareText(puzzle, result, player?.career.title);
-  const gradeDelay = intro ? { animationDelay: `${SCORE_COUNT_MS}ms` } : undefined;
+  const gradeDelay = intro
+    ? { animationDelay: `${SCORE_COUNT_MS}ms` }
+    : undefined;
 
   return (
-    <div className="screen office overflow-y-auto" onPointerDown={skipIntro} onKeyDown={skipIntro}>
-      <main className="result-col mx-auto flex w-full flex-col gap-4 px-3 py-4">
-        <section className="panel hero" aria-labelledby="hero-title">
-          <p className={`label m-0 text-steel ${late}`} style={lateStyle}>
-            {archive !== null
-              ? `Archive shift #${puzzle.shiftNumber} · ${shortDay(puzzle.day)} · Performance review`
-              : `${GAME_NAME} · Shift #${puzzle.shiftNumber} · Performance review`}
-          </p>
-          <div className="hero-top">
-            <div className="grade-stamp-wrap">
-              <span
-                className={`grade-stamp ${intro ? 'anim-slam' : ''}`}
-                style={gradeDelay}
-                data-grade={grade.grade}
-              >
-                <span className="sr-only">Grade </span>
-                {grade.grade}
-              </span>
-              <Stars count={result.stars} size={22} startMs={intro ? SCORE_COUNT_MS : null} />
-            </div>
-            <div className="hero-money">
-              <p className="label m-0 text-steel">Today&apos;s commission</p>
-              <h1 id="hero-title" className="hero-score m-0">
-                <span className="sr-only">
-                  {money(result.score)} of {money(result.perfectScore)} perfect
-                </span>
-                <span aria-hidden="true" className="tabular-nums">
-                  {money(shownScore)}
-                </span>
-              </h1>
-              <p className="hero-of m-0" aria-hidden="true">
-                of {money(result.perfectScore)} perfect
-              </p>
-            </div>
-          </div>
-          <blockquote className={`review-line ${late}`} style={lateStyle}>
-            {review}
-          </blockquote>
-          {!local && player !== null && (
-            <Commission
-              career={player.career}
-              day={puzzle.day}
-              archive={archive !== null}
-              animate={view.fresh && !reduced}
-              delayMs={view.fresh && !reduced ? fadeAt + FADE_MS : 0}
-              className={late}
-              style={lateStyle}
-              bare
-            />
-          )}
-          {local && (
-            <p className={`memo m-0 mt-3 px-3 py-2 text-left text-[13px] leading-[18px] ${late}`} style={lateStyle}>
-              Scored on this device only. Log in to save your shift, climb the ranks, keep a streak and see how
-              everyone else did.
+    <div
+      className="screen office overflow-y-auto"
+      onPointerDown={skipIntro}
+      onKeyDown={skipIntro}
+    >
+      <main className="result-col mx-auto w-full px-3 py-4">
+        <div className="result-side">
+          <section className="panel hero r-hero" aria-labelledby="hero-title">
+            <p className={`label m-0 text-steel ${late}`} style={lateStyle}>
+              {archive !== null
+                ? `Archive shift #${puzzle.shiftNumber} · ${shortDay(puzzle.day)} · Review`
+                : `Shift #${puzzle.shiftNumber} · Performance review`}
             </p>
-          )}
-        </section>
-
-        {highlights.length > 0 && (
-          <section className={`panel section-pad ${late}`} style={lateStyle} aria-labelledby="hl-title">
-            <h2 id="hl-title" className="section-title">
-              Shift highlights
-            </h2>
-            <ul className="hl-list">
-              {highlights.map((h) => (
-                <HighlightCard key={h.kind} item={h} />
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {!local && hasCommunity && community !== null && (
-          <section className={`panel section-pad ${late}`} style={lateStyle} aria-live="polite">
-            <h2 className="section-title">Today&apos;s recruiters</h2>
-            {beat !== null && (
-              <p className="beat-line m-0">
-                You beat <strong>{beat}%</strong> of today&apos;s recruiters
+            <div className="hero-top">
+              <div className="grade-stamp-wrap">
+                <span
+                  className={`grade-stamp ${intro ? 'anim-slam' : ''}`}
+                  style={gradeDelay}
+                  data-grade={grade.grade}
+                >
+                  <span className="sr-only">Grade </span>
+                  {grade.grade}
+                </span>
+                <Stars
+                  count={result.stars}
+                  size={22}
+                  startMs={intro ? SCORE_COUNT_MS : null}
+                />
+              </div>
+              <div className="hero-money">
+                <p className="label m-0 text-steel">
+                  {archive === null ? "Today's commission" : 'Commission'}
+                </p>
+                <h1 id="hero-title" className="hero-score m-0">
+                  <span className="sr-only">
+                    {money(result.score)} of {money(result.perfectScore)}{' '}
+                    perfect
+                  </span>
+                  <span aria-hidden="true" className="tabular-nums">
+                    {money(shownScore)}
+                  </span>
+                </h1>
+                <p className="hero-of m-0" aria-hidden="true">
+                  of {money(result.perfectScore)} perfect
+                </p>
+              </div>
+            </div>
+            <blockquote className={`review-line ${late}`} style={lateStyle}>
+              {review}
+            </blockquote>
+            {!local && player !== null && (
+              <Commission
+                career={player.career}
+                day={puzzle.day}
+                archive={archive !== null}
+                animate={view.fresh && !reduced}
+                delayMs={view.fresh && !reduced ? fadeAt + FADE_MS : 0}
+                className={late}
+                style={lateStyle}
+                bare
+              />
+            )}
+            {local && (
+              <p
+                className={`memo m-0 mt-3 px-3 py-2 text-left text-[13px] leading-[18px] ${late}`}
+                style={lateStyle}
+              >
+                Scored on this device only. Log in to save your shift, climb the
+                ranks, keep a streak and see how everyone else did.
               </p>
             )}
-            {fun !== null && <p className="fun-line m-0">{fun}</p>}
-            <p className="m-0 mt-2 text-[13px] leading-[18px] text-steel">
-              {community.players} {community.players === 1 ? 'recruiter has' : 'recruiters have'} clocked out ·
-              average {money(Math.round(community.avgScore))}
-            </p>
           </section>
-        )}
 
-        {(!local || archive !== null) && (
-          <section className={`panel section-pad ${late}`} style={lateStyle} aria-labelledby="back-title">
-            <h2 id="back-title" className="section-title">
-              {archive === null ? 'Come back tomorrow' : 'This was an archive shift'}
-            </h2>
-            <div className="comeback">
-              {archive === null && player !== null && (
-                <p className="streak-box m-0">
-                  <span className="streak-num">{player.streak}</span>
-                  <span className="flex flex-col">
-                    <strong>{player.streak === 1 ? 'day streak' : 'day streak'}</strong>
-                    <span className="label text-steel">Best {player.bestStreak}</span>
-                  </span>
-                </p>
-              )}
-              {archive === null && (
-                <p className="next-shift m-0">
-                  <span className="label text-steel">Next shift in</span>
-                  <span className="next-clock tabular-nums">{countdownLabel(msToNextShift(now))}</span>
-                </p>
-              )}
-              {archive !== null && archive.todayPostUrl !== null && (
-                <button
-                  type="button"
-                  className="btn-quiet flex-auto"
-                  onClick={() => {
-                    if (archive.todayPostUrl !== null) navigateTo(archive.todayPostUrl);
-                  }}
-                >
-                  Today&apos;s shift
-                </button>
-              )}
-              {archive !== null && archive.todayPostUrl === null && (
-                <p className="m-0 text-[13px] leading-[18px] text-steel">
-                  Today&apos;s shift is posted just after midnight UTC.
-                </p>
-              )}
-            </div>
-          </section>
-        )}
-
-        {!local && (
-          <section className={`panel section-pad share-panel ${late}`} style={lateStyle} aria-labelledby="share-title">
-            <h2 id="share-title" className="section-title">
-              Tell the thread
-            </h2>
-            <button
-              type="button"
-              className="btn-primary w-full"
-              disabled={share !== 'idle'}
-              onClick={() => void shareResult()}
+          {(!local || archive !== null) && (
+            <section
+              className={`panel section-pad r-back ${late}`}
+              style={lateStyle}
+              aria-labelledby="back-title"
             >
-              {share === 'pending' ? 'Posting...' : share === 'done' ? 'Shared to comments' : 'Share to comments'}
-            </button>
-            <p className="label m-0 mt-3 text-steel">What gets posted (no spoilers)</p>
-            <pre className="share-preview">{shareText}</pre>
-          </section>
-        )}
-
-        <section className={`panel section-pad ${late}`} style={lateStyle} aria-labelledby="reveal-title">
-          <button
-            type="button"
-            className="all-toggle"
-            aria-expanded={allOpen}
-            aria-controls="reveal-list"
-            onClick={() => setAllOpen((v) => !v)}
-          >
-            <span id="reveal-title" className="section-title m-0">
-              See every interview
-            </span>
-            <span className="label text-steel">{result.jobs.length} posts</span>
-            <span className="result-caret" aria-hidden="true" data-open={allOpen} />
-          </button>
-          {allOpen && (
-            <ul id="reveal-list" className="m-0 mt-1 list-none p-0">
-              {result.jobs.map((jr, i) => (
-                <ResultRow
-                  key={jr.jobId}
-                  puzzle={puzzle}
-                  applicants={applicants}
-                  jr={jr}
-                  first={i === 0}
-                  picked={pickLine(community, jr)}
-                />
-              ))}
-            </ul>
+              <h2 id="back-title" className="section-title">
+                {archive === null
+                  ? 'Come back tomorrow'
+                  : 'This was an archive shift'}
+              </h2>
+              <div className="comeback">
+                {archive === null && player !== null && (
+                  <p className="streak-box m-0">
+                    <span className="streak-num">{player.streak}</span>
+                    <span className="flex flex-col">
+                      <strong>
+                        {player.streak === 1 ? 'day streak' : 'day streak'}
+                      </strong>
+                      <span className="label text-steel">
+                        Best {player.bestStreak}
+                      </span>
+                    </span>
+                  </p>
+                )}
+                {archive === null && (
+                  <p className="next-shift m-0">
+                    <span className="label text-steel">Next shift in</span>
+                    <span className="next-clock tabular-nums">
+                      {countdownLabel(msToNextShift(now))}
+                    </span>
+                  </p>
+                )}
+                {archive !== null && archive.todayPostUrl !== null && (
+                  <button
+                    type="button"
+                    className="btn-quiet flex-auto"
+                    onClick={() => {
+                      if (archive.todayPostUrl !== null)
+                        navigateTo(archive.todayPostUrl);
+                    }}
+                  >
+                    Today&apos;s shift
+                  </button>
+                )}
+                {archive !== null && archive.todayPostUrl === null && (
+                  <p className="m-0 text-[13px] leading-[18px] text-steel">
+                    Today&apos;s shift is posted just after midnight UTC.
+                  </p>
+                )}
+              </div>
+            </section>
           )}
-        </section>
 
-        {!local && (
-          <section className={`panel section-pad ${late}`} style={lateStyle} aria-live="polite">
-            <h2 className="section-title">Tomorrow at the agency</h2>
-            <div className="memo mt-2 px-3 py-2 text-[13px] leading-[19px]">
-              {burnt === null && fired === null ? (
-                <p className="m-0">Too close to call. More shifts needed.</p>
-              ) : (
-                <>
-                  {burnt !== null && community && (
-                    <p className="m-0">
-                      <strong>{burnt}</strong> is heading for burnout (sent{' '}
-                      {timesCount(timesSent(community.tomorrow.burntOutId))} today).
-                    </p>
-                  )}
-                  {fired !== null && community && (
-                    <p className="m-0">
-                      <strong>{fired}</strong> will be fired up (sent{' '}
-                      {timesCount(timesSent(community.tomorrow.firedUpId))} today).
-                    </p>
-                  )}
-                </>
+          {!local && (
+            <section
+              className={`panel section-pad share-panel r-share ${late}`}
+              style={lateStyle}
+              aria-labelledby="share-title"
+            >
+              <h2 id="share-title" className="section-title">
+                Tell the thread
+              </h2>
+              <button
+                type="button"
+                className="btn-primary w-full"
+                disabled={share !== 'idle'}
+                onClick={() => void shareResult()}
+              >
+                {share === 'pending'
+                  ? 'Posting...'
+                  : share === 'done'
+                    ? 'Shared to comments'
+                    : 'Share to comments'}
+              </button>
+              <p className="label m-0 mt-3 text-steel">
+                What gets posted (no spoilers)
+              </p>
+              <pre className="share-preview">{shareText}</pre>
+            </section>
+          )}
+        </div>
+        <div className="result-side">
+          {highlights.length > 0 && (
+            <section
+              className={`panel section-pad r-hl ${late}`}
+              style={lateStyle}
+              aria-labelledby="hl-title"
+            >
+              <h2 id="hl-title" className="section-title">
+                Shift highlights
+              </h2>
+              <ul className="hl-list">
+                {highlights.map((h) => (
+                  <HighlightCard key={h.kind} item={h} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {!local && hasCommunity && community !== null && (
+            <section
+              className={`panel section-pad r-crowd ${late}`}
+              style={lateStyle}
+              aria-live="polite"
+            >
+              <h2 className="section-title">
+                {archive === null
+                  ? "Today's recruiters"
+                  : "That day's recruiters"}
+              </h2>
+              {beat !== null && (
+                <p className="beat-line m-0">
+                  You beat <strong>{beat}%</strong> of{' '}
+                  {archive === null ? "today's" : "that day's"} recruiters
+                </p>
               )}
-            </div>
+              {fun !== null && <p className="fun-line m-0">{fun}</p>}
+              <p className="m-0 mt-2 text-[13px] leading-[18px] text-steel">
+                {community.players}{' '}
+                {community.players === 1 ? 'recruiter has' : 'recruiters have'}{' '}
+                clocked out · average {money(Math.round(community.avgScore))}
+              </p>
+            </section>
+          )}
+          <section
+            className={`panel section-pad r-all ${late}`}
+            style={lateStyle}
+            aria-labelledby="reveal-title"
+          >
             <button
               type="button"
-              className="btn-quiet mt-3 w-full"
-              disabled={refreshing}
-              onClick={() => void refresh()}
+              className="all-toggle"
+              aria-expanded={allOpen}
+              aria-controls="reveal-list"
+              onClick={() => setAllOpen((v) => !v)}
             >
-              {refreshing ? 'Refreshing...' : 'Refresh community'}
+              <span id="reveal-title" className="section-title m-0">
+                See every interview
+              </span>
+              <span className="label text-steel">
+                {result.jobs.length} posts
+              </span>
+              <span
+                className="result-caret"
+                aria-hidden="true"
+                data-open={allOpen}
+              />
             </button>
+            {allOpen && (
+              <ul id="reveal-list" className="m-0 mt-1 list-none p-0">
+                {result.jobs.map((jr, i) => (
+                  <ResultRow
+                    key={jr.jobId}
+                    puzzle={puzzle}
+                    applicants={applicants}
+                    jr={jr}
+                    first={i === 0}
+                    picked={pickLine(community, jr)}
+                  />
+                ))}
+              </ul>
+            )}
           </section>
-        )}
+          {!local && (
+            <section
+              className={`panel section-pad r-tomorrow ${late}`}
+              style={lateStyle}
+              aria-live="polite"
+            >
+              <h2 className="section-title">Tomorrow at the agency</h2>
+              <div className="memo mt-2 px-3 py-2 text-[13px] leading-[19px]">
+                {burnt === null && fired === null ? (
+                  <p className="m-0">Too close to call. More shifts needed.</p>
+                ) : (
+                  <>
+                    {burnt !== null && community && (
+                      <p className="m-0">
+                        <strong>{burnt}</strong> is heading for burnout (sent{' '}
+                        {timesCount(timesSent(community.tomorrow.burntOutId))}{' '}
+                        today).
+                      </p>
+                    )}
+                    {fired !== null && community && (
+                      <p className="m-0">
+                        <strong>{fired}</strong> will be fired up (sent{' '}
+                        {timesCount(timesSent(community.tomorrow.firedUpId))}{' '}
+                        today).
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+              <button
+                type="button"
+                className="btn-quiet mt-3 w-full"
+                disabled={refreshing}
+                onClick={() => void refresh()}
+              >
+                {refreshing ? 'Refreshing...' : 'Refresh community'}
+              </button>
+            </section>
+          )}
+        </div>
       </main>
     </div>
   );

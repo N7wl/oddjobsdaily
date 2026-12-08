@@ -53,7 +53,10 @@ export const Splash = ({ preview }: SplashProps) => {
         setInfo({
           shiftNumber: d.shiftNumber,
           result: d.result,
-          archive: d.day === d.today ? null : { day: d.day, todayPostUrl: d.todayPostUrl },
+          archive:
+            d.day === d.today
+              ? null
+              : { day: d.day, todayPostUrl: d.todayPostUrl },
           career: d.career,
           headline: d.headline,
           clockedIn: d.clockedIn,
@@ -74,7 +77,8 @@ export const Splash = ({ preview }: SplashProps) => {
   const now = useNow(played && archive === null);
   const shiftLabel = (): string => {
     if (!info) return "Today's shift";
-    if (archive) return `Archive #${info.shiftNumber} · ${shortDay(archive.day)}`;
+    if (archive)
+      return `Archive #${info.shiftNumber} · ${shortDay(archive.day)}`;
     return `Shift #${info.shiftNumber}`;
   };
   const crowd =
@@ -99,13 +103,18 @@ export const Splash = ({ preview }: SplashProps) => {
             <p className="m-0 mt-1 flex items-center justify-center gap-3">
               <Stars count={result.stars} size={22} startMs={null} />
               <span className="font-display text-[20px] leading-[24px] font-bold">
-                ${result.score} <span className="text-[13px] font-normal">of ${result.perfectScore}</span>
+                ${result.score}{' '}
+                <span className="text-[13px] font-normal">
+                  of ${result.perfectScore}
+                </span>
               </span>
             </p>
           </>
         ) : info !== null ? (
           <>
-            <p className="label m-0 text-steel">{archive ? 'An earlier shift' : "Today's headline"}</p>
+            <p className="label m-0 text-steel">
+              {archive ? 'An earlier shift' : "Today's headline"}
+            </p>
             {info.headline.company !== null && (
               <p className="splash-company m-0 mt-1">
                 <span className="big-tag">Big Tech</span>
@@ -116,13 +125,20 @@ export const Splash = ({ preview }: SplashProps) => {
           </>
         ) : (
           <>
-            <p className="label m-0 text-steel">9am to 5pm · same shift for everyone</p>
-            <p className="splash-teaser m-0 mt-1">Read the CVs. Send the right people to the right interviews.</p>
+            <p className="label m-0 text-steel">
+              9am to 5pm · same shift for everyone
+            </p>
+            <p className="splash-teaser m-0 mt-1">
+              Read the CVs. Send the right people to the right interviews.
+            </p>
           </>
         )}
         {played && archive === null && (
           <p className="splash-next m-0 mt-2">
-            Next shift in <strong className="tabular-nums">{countdownLabel(msToNextShift(now))}</strong>
+            Next shift in{' '}
+            <strong className="tabular-nums">
+              {countdownLabel(msToNextShift(now))}
+            </strong>
           </p>
         )}
       </div>
@@ -133,7 +149,9 @@ export const Splash = ({ preview }: SplashProps) => {
           {career !== null && (
             <span className="splash-chip splash-rank">
               {career.title}
-              {info?.streak !== null && info?.streak !== undefined && info.streak > 0
+              {info?.streak !== null &&
+              info?.streak !== undefined &&
+              info.streak > 0
                 ? ` · ${info.streak}-day streak`
                 : ''}
             </span>
@@ -146,7 +164,11 @@ export const Splash = ({ preview }: SplashProps) => {
         className="btn-primary min-w-[200px]"
         onClick={(e) => requestExpandedMode(e.nativeEvent, 'game')}
       >
-        {played ? 'See your report' : archive ? 'Play this shift' : 'Start shift'}
+        {played
+          ? 'See your report'
+          : archive
+            ? 'Play this shift'
+            : 'Start shift'}
       </button>
       {archive?.todayPostUrl && (
         <button

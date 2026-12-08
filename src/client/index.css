@@ -637,8 +637,56 @@
 
   /* ---------- result: the payoff ---------- */
 
+  /* one column on a phone, in the order of the payoff; two side by side on a
+     wide window (review, come back and share left; the shift and the crowd right) */
   .result-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
     max-width: 560px;
+  }
+
+  .result-side {
+    display: contents;
+  }
+
+  .r-hero {
+    order: 1;
+  }
+  .r-hl {
+    order: 2;
+  }
+  .r-crowd {
+    order: 3;
+  }
+  .r-back {
+    order: 4;
+  }
+  .r-share {
+    order: 5;
+  }
+  .r-all {
+    order: 6;
+  }
+  .r-tomorrow {
+    order: 7;
+  }
+
+  @media (min-width: 900px) {
+    .result-col {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+      gap: 20px;
+      max-width: 1040px;
+      padding-top: 24px;
+    }
+
+    .result-side {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
   }
 
   .section-pad {
@@ -827,13 +875,15 @@
     padding: 0 5px;
   }
 
+  /* name and post in one run of text: two lines at most on a phone */
   .hl-line {
+    display: -webkit-box;
     margin-top: 2px;
     overflow: hidden;
     font-size: 14px;
     line-height: 19px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   .hl-figure {
@@ -860,7 +910,7 @@
   /* the crowd */
   .beat-line {
     font-family: var(--font-display);
-    font-size: 20px;
+    font-size: clamp(17px, 5vw, 20px);
     line-height: 26px;
     font-weight: 700;
   }
@@ -918,8 +968,9 @@
   }
 
   .next-clock {
+    white-space: nowrap;
     font-family: var(--font-display);
-    font-size: 22px;
+    font-size: clamp(18px, 5.4vw, 22px);
     line-height: 26px;
     font-weight: 800;
     color: var(--color-lanyard);
