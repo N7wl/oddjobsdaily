@@ -1,0 +1,453 @@
+/* The city map: an isometric downtown under the agency's tower. The
+   drawing (CityArt.tsx) takes every colour from the variables below, which
+   come from the theme tokens: sky, tower navy, cobalt and lanyard yellow,
+   plus the shades a lit top and two shaded walls need. */
+@layer components {
+  .city-map {
+    isolation: isolate;
+    background: var(--sky, var(--color-sky));
+
+    --asphalt: color-mix(in srgb, var(--color-tower) 44%, var(--sky, var(--color-sky)));
+    --pad: color-mix(in srgb, var(--color-tower) 10%, var(--sky, var(--color-sky)));
+    --pad-light: var(--color-card);
+    --lot: color-mix(in srgb, var(--color-card) 26%, var(--sky, var(--color-sky)));
+    --curb: color-mix(in srgb, var(--color-tower) 62%, var(--sky, var(--color-sky)));
+    --haze: var(--sky, var(--color-sky));
+    --shade: rgb(11 19 40 / 0.2);
+    --cloud-shade: color-mix(in srgb, var(--color-cobalt) 22%, var(--sky, var(--color-sky)));
+
+    --navy-t: #3c5494;
+    --navy-l: #1d2d57;
+    --navy-r: var(--color-tower-deep);
+    --win-dark: #34477a;
+    --white-t: #ffffff;
+    --white-l: #e1e8f1;
+    --white-r: #bfcbdb;
+    --cobalt-t: #8eabff;
+    --cobalt-l: var(--color-cobalt);
+    --cobalt-r: var(--color-cobalt-deep);
+    --steel-t: #acb9cb;
+    --steel-l: #7f8ea5;
+    --steel-r: var(--color-steel);
+    --dust-t: #e8e1cf;
+    --dust-l: #cbc2ab;
+    --dust-r: #a79d86;
+    --glass-t: #e6f4ff;
+    --glass-l: #b3d7f7;
+    --glass-r: #82b3e0;
+    --lit: var(--color-lanyard);
+    --lit-r: #d9981a;
+    --red-r: #8f1712;
+    --lawn: #bfe4c7;
+    --lawn-d: #86be94;
+    --tree-d: #2c8751;
+    --tree-l: #58b57c;
+    --trunk: #6b4a2f;
+    --water: #9ccaf6;
+  }
+
+  /* the tower's name plate and the districts' signs */
+  .city-agency,
+  .city-sign {
+    position: absolute;
+    z-index: 1;
+    margin: 0;
+    translate: -50% 0;
+    font-family: var(--font-label);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    text-align: center;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .city-agency {
+    padding: 0.2em 0.6em;
+    border-radius: 4px;
+    background: var(--color-tower);
+    color: var(--color-card);
+    box-shadow: inset 0 -2px 0 var(--color-lanyard);
+    padding-bottom: 0.36em;
+  }
+
+  .city-sign {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: var(--color-ink);
+  }
+
+  .city-sign span {
+    padding: 0 0.3em;
+    border-radius: 2px;
+    background: rgb(255 255 255 / 0.82);
+  }
+
+  /* a post pinned beside its building: 56 x 44, a tap target */
+  .map-pin {
+    position: absolute;
+    z-index: 3;
+    width: 56px;
+    height: 44px;
+  }
+
+  .map-slip,
+  .city-soon {
+    position: absolute;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 56px;
+    height: 44px;
+    padding: 0 1px;
+    border-radius: 7px;
+    font: inherit;
+  }
+
+  .map-slip {
+    inset: 0;
+    border: 0;
+    background: var(--color-card);
+    color: var(--color-ink);
+    box-shadow:
+      inset 0 0 0 1.5px var(--color-tower),
+      0 2px 0 rgb(11 19 40 / 0.35);
+  }
+
+  /* the pin, on the side of the building it belongs to */
+  .map-slip::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    margin-top: -5px;
+    border: 1.5px solid var(--color-tower);
+    border-radius: 50%;
+    background: var(--color-lanyard);
+  }
+
+  .map-slip[data-side='left']::before {
+    left: -6px;
+  }
+
+  .map-slip[data-side='right']::before {
+    right: -6px;
+  }
+
+  .map-slip[data-borrowed='true']::before {
+    display: none;
+  }
+
+  .map-slip-pay {
+    display: flex;
+    align-items: baseline;
+    gap: 2px;
+    font-family: var(--font-display);
+    font-size: 14px;
+    line-height: 15px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .map-slip-pay[data-long='true'] {
+    gap: 1px;
+    font-size: 12.5px;
+  }
+
+  .map-slip-pay[data-long='true'] small {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+
+  .map-slip-pay small {
+    font-family: var(--font-label);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--color-steel);
+  }
+
+  .map-slip-left {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .map-slip-last {
+    padding: 0 4px;
+    border-radius: 3px;
+    background: var(--color-rejected);
+    color: #fff;
+    font-family: var(--font-label);
+    font-size: 10.5px;
+    line-height: 14px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .map-slip[data-last='true'] {
+    box-shadow:
+      inset 0 0 0 2px var(--color-rejected),
+      0 2px 0 rgb(11 19 40 / 0.35);
+  }
+
+  .map-slip[data-team='true'] {
+    background: linear-gradient(var(--color-lanyard) 0 4px, var(--color-card) 4px);
+  }
+
+  /* people sent: the slip turns cobalt, and stays dashed while they can
+     still be called back */
+  .map-slip[data-state='sent'],
+  .map-slip[data-state='out'] {
+    background: var(--color-cobalt-wash);
+    box-shadow:
+      inset 0 0 0 1.5px var(--color-cobalt),
+      0 2px 0 rgb(11 19 40 / 0.35);
+  }
+
+  .map-slip[data-state='sent'] {
+    outline: 1.5px dashed var(--color-cobalt);
+    outline-offset: 2px;
+  }
+
+  .map-slip[data-selected='true'] {
+    box-shadow:
+      inset 0 0 0 2.5px var(--color-cobalt),
+      0 0 0 3px var(--color-cobalt-wash),
+      0 2px 0 3px rgb(11 19 40 / 0.35);
+  }
+
+  .map-slip:focus-visible,
+  .city-done:focus-visible {
+    outline: 3px solid var(--color-cobalt);
+    outline-offset: 2px;
+  }
+
+  .map-slip-faces {
+    display: flex;
+    align-items: center;
+  }
+
+  .map-slip-faces .mini-portrait + .mini-portrait {
+    margin-left: -5px;
+  }
+
+  .map-slip-more {
+    margin-left: 2px;
+    font-family: var(--font-label);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  /* next hour's post: a dimmed marker where its slip will be pinned */
+  .city-soon {
+    z-index: 2;
+    gap: 0;
+    border: 1.5px dashed var(--color-tower);
+    background: rgb(255 255 255 / 0.5);
+    color: var(--color-tower);
+    font-family: var(--font-label);
+    line-height: 13px;
+    text-transform: uppercase;
+    opacity: 0.78;
+    pointer-events: none;
+  }
+
+  .city-soon span {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  .city-soon b {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: none;
+  }
+
+  /* finished posts: their stamps on the building. The whole building is
+     the button. */
+  .city-done {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 0 0.3em;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    font: inherit;
+  }
+
+  .city-done[data-selected='true'] {
+    box-shadow: inset 0 0 0 2.5px var(--color-cobalt);
+    background: rgb(219 229 255 / 0.4);
+  }
+
+  .city-stamp {
+    display: block;
+    padding: 0.1em 0.4em;
+    border: 0.16em solid currentColor;
+    border-radius: 3px;
+    background: rgb(255 255 255 / 0.94);
+    color: var(--rate, var(--color-tower));
+    font-family: var(--font-display);
+    font-weight: 900;
+    line-height: 1.2;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    rotate: -7deg;
+  }
+
+  .city-stamp + .city-stamp {
+    margin-top: -0.25em;
+  }
+
+  .city-stamp[data-depth='1'] {
+    rotate: 4deg;
+    opacity: 0.92;
+  }
+
+  .city-more {
+    margin-top: 1px;
+    padding: 0 0.4em;
+    border-radius: 3px;
+    background: var(--color-tower);
+    color: var(--color-card);
+    font-family: var(--font-label);
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  /* the way to a running interview */
+  .city-route polyline {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .city-route-case {
+    stroke: var(--color-card);
+    opacity: 0.95;
+  }
+
+  .city-route-line {
+    stroke: var(--color-cobalt);
+    stroke-dasharray: 7 5;
+  }
+
+  .city-route-end {
+    fill: var(--color-lanyard);
+    stroke: var(--color-tower);
+    stroke-width: 1.5;
+  }
+
+  .city-count {
+    position: absolute;
+    z-index: 4;
+    left: 50%;
+    bottom: 5px;
+    margin: 0;
+    translate: -50% 0;
+    padding: 1px 8px;
+    border-radius: 4px;
+    background: var(--color-tower);
+    color: var(--color-card);
+    font-family: var(--font-label);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes city-drift {
+    from {
+      translate: -7px 0;
+    }
+    to {
+      translate: 9px 0;
+    }
+  }
+
+  @keyframes city-blink {
+    0%,
+    55% {
+      opacity: 1;
+    }
+    70%,
+    100% {
+      opacity: 0.15;
+    }
+  }
+
+  @keyframes city-pulse {
+    50% {
+      opacity: 0.05;
+    }
+  }
+
+  @keyframes city-puff {
+    from {
+      translate: 0 2px;
+      opacity: 0.2;
+    }
+    40% {
+      opacity: 1;
+    }
+    to {
+      translate: 3px -6px;
+      opacity: 0;
+    }
+  }
+
+  @keyframes city-march {
+    to {
+      stroke-dashoffset: -24;
+    }
+  }
+
+  .city-cloud-a {
+    animation: city-drift 17s ease-in-out infinite alternate;
+  }
+
+  .city-cloud-b {
+    animation: city-drift 23s ease-in-out infinite alternate-reverse;
+  }
+
+  .city-blink {
+    animation: city-blink 1.8s steps(1) infinite;
+  }
+
+  .city-beacon {
+    animation: city-pulse 1.4s ease-in-out infinite;
+  }
+
+  .city-puff {
+    animation: city-puff 3.2s ease-out infinite;
+  }
+
+  .city-route-line {
+    animation: city-march 1.1s linear infinite;
+  }
+}

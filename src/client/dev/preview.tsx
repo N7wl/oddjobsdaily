@@ -288,12 +288,12 @@ const view = () => {
   switch (scene) {
     case 'post':
       // An ordinary post, one person picked.
-      click('.post-slip[data-state="open"][data-team="false"]', 150);
+      click('.map-slip[data-state="open"][data-team="false"]', 150);
       click('.pick[data-away="false"]', 450);
       return play(postHour());
     case 'postteam':
       // The team post, two of three picked: Send says what is missing.
-      click('.post-slip[data-state="open"][data-team="true"]', 150);
+      click('.map-slip[data-state="open"][data-team="true"]', 150);
       click('.pick[data-away="false"][aria-pressed="false"]', 450);
       click('.pick[data-away="false"][aria-pressed="false"]', 600);
       return play(teamHour());
@@ -304,24 +304,24 @@ const view = () => {
       click('.badge:has(.badge-known)', 150);
       return play(revealedHour());
     case 'tips2':
-      click('.post-slip[data-state="open"]', 150);
+      click('.map-slip[data-state="open"]', 150);
       return play(0);
     case 'tips3':
-      click('.post-slip[data-state="open"]', 150);
+      click('.map-slip[data-state="open"]', 150);
       click('.pick[data-away="false"]', 450);
       return play(0);
     case 'tips4':
-      click('.post-slip[data-state="open"]', 150);
+      click('.map-slip[data-state="open"]', 150);
       click('.pick[data-away="false"]', 450);
       click('.send-btn', 600);
       return play(0);
     case 'mid':
       return play(busiest());
     case 'sent':
-      click('.post-slip[data-state="sent"]', 150);
+      click('.map-slip[data-state="sent"]', 150);
       return play(sentHour(), sentHour());
     case 'done':
-      click('.post-slip[data-state="done"]', 150);
+      click('.city-done', 150);
       return play(busiest());
     case 'emptyseat':
       return play(emptySeatHour());
