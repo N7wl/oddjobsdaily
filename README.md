@@ -180,8 +180,9 @@ The perfect score is the best possible shift with the day's luck known. Nobody c
 luck while playing, so the thresholds are set for a player who cannot: over 60 simulated
 days, a player who always sends the best visible fit averages about 2 stars.
 
-Beside the stars is a daily grade with a one-line verdict: S at 95% of perfect or more, A at
-80%, B at 65%, C at 45%, D below. Once other players have finished, the screen also says
+The shift also gets a daily grade: S at 95% of perfect or more, A at 80%, B at 65%, C at
+45%, D below. It is stamped at the top of the result screen with a performance-review line
+from your manager (five per grade; everyone with the same grade that day reads the same one). Once other players have finished, the screen also says
 "You beat N% of today's recruiters" (the share of the other players with a lower score).
 
 ### Career rank
@@ -216,12 +217,31 @@ during a shift is saved on the device, so closing the post does not lose it.
 
 A logged-out player can still play. The result is scored on the device only and is not saved.
 
-After the shift you get the result screen. It shows stars, your score against the perfect
-score, grade and your streak, then the commission block. Below that is every post: who you sent, the fit % and whether the
-roll hit, the stamp and line for each person, the post's needs against what each person
-really had, and each trait with a note on whether it counted. From 5 players on, each post also shows how many players sent the same
-people. The screen ends with a teaser for tomorrow and the number of players and their
-average score. One button posts a spoiler-free summary as a comment on the post.
+After the shift you get the result screen, built as a payoff:
+
+- The review: the grade stamp and stars, today's commission counting up "of $X perfect",
+  the manager's line, and your rank with the bar to the next one (and the promotion, when
+  today earned one).
+- Shift highlights: Hire of the day (the biggest fee, or the Big Tech post when it hit),
+  Worst miss (the highest fit that was still rejected, or the best-paid post nobody was sent
+  to) and Ghosted by (the company that never replied), each with the faces and the post.
+- Today's recruiters: "You beat N%" and one crowd fact, such as how many sent the same
+  person to the Big Tech post. Hidden until somebody else has finished.
+- Come back tomorrow: your streak and a live countdown to the next shift.
+- Share to comments, with a preview of exactly what will be posted (spoiler-free squares).
+- See every interview: every post, collapsed until opened. Who you sent, the fit % and
+  whether the roll hit, the stamp and line for each person, the post's needs against what
+  each person really had, and each trait with a note on whether it counted. From 5 players
+  on, each post also shows how many players sent the same people.
+- Tomorrow at the agency: who is heading for burnout and who will be fired up.
+
+On a wide window the screen splits into two columns. Animations follow the device's reduced
+motion setting.
+
+The splash (the post in the feed) is a daily hook: under the sign it shows today's headline
+(the Big Tech company hiring and a teaser, no spoilers), how many recruiters have clocked in
+today, and your rank and streak. Once you have played, the button reads "See your report"
+and a countdown to the next shift shows.
 
 ## How daily content works
 
@@ -352,6 +372,11 @@ A day's post is created in three ways:
 The post title is "Recruiting Heaven #n - Mon D", for example "Recruiting Heaven #3 - Dec 9". Shift #1 was
 7 Dec 2026. There is one post per UTC day per subreddit. If the day's post already exists, all
 three ways return that post and do not make a second one.
+
+Right after creating the post, the app comments a spoiler-free prompt that changes with the
+day ("Who did you send to Gooble? Who got ghosted? Share your shift below.") and tries to pin
+it. The menu item also adds it to a day's post that lacks it. If the comment fails or the app
+lacks permission, the error is logged and the post is unaffected.
 
 ## License
 

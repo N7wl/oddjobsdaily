@@ -163,6 +163,53 @@ S4. Grade and percentile (client and share text). Grade from the share of perfec
     crossed a threshold a PROMOTED stamp, old title to new; reduced motion shows the final
     state). The splash shows "Title, $4,120 lifetime" once the server answers (logged in
     only). The share text's first line adds "· Grade X · Title".
+    (S5 replaced the layout: the grade is now a stamp in the hero, the career's verdict
+    line gave way to the review lines, the commission block sits inside the hero.)
+S5. The result screen is the payoff (reads results only; scoring, the roll, the solver and
+    every rule are unchanged). Top to bottom on a phone:
+    1. Hero: the grade (S-D) as a large rubber stamp with the stars under it; today's
+       commission (the score) counting up from $0 with "of $X perfect" beside it; one
+       performance-review line in the game's voice for the grade (content/voice.ts
+       REVIEW_LINES, five a grade, the day picks one: shared/payoff.ts reviewLine, so
+       everyone with the same grade that day reads the same line); then the rank, lifetime
+       fees and the bar to the next rank, with the PROMOTED stamp when today crossed a
+       threshold (Commission, bare).
+    2. Shift highlights (payoff.ts highlightsOf), up to three compact cards, each with the
+       faces, the name and the post in one run of text, and a figure: Hire of the day (the
+       biggest fee landed; the Big Tech post whenever it hit; a team counts once, its fee
+       once), Worst miss (the highest fit that was still rejected with an email; with none,
+       the best-paid post nobody was sent to), Ghosted by <company> (the highest-fit ghosted
+       rejection), if any.
+    3. Today's recruiters: "You beat N%" (S4) and one crowd fact (payoff.ts funStat: the most
+       common choice on the Big Tech post, else on the post the crowd agreed on most, from
+       5 players on). The panel is absent while there is nothing to show.
+    4. Come back tomorrow: the streak and best, and a live countdown to the next shift
+       (next midnight UTC, shared/countdown.ts). An archive shift shows the way to today's.
+    5. Tell the thread: the Share to comments button and a preview of exactly the text the
+       server posts (engine buildShareText with the rank title).
+    6. See every interview (collapsed): the post-by-post list as before.
+    7. Tomorrow at the agency and Refresh community.
+    From 900px wide the screen is two columns: hero, come back and share on the left;
+    highlights, crowd, interviews and tomorrow on the right. Motion: the count-up, stars and
+    grade stamp play only on a fresh result with motion allowed; reduced motion (and the
+    &still preview) shows the final state. Preview scenes: result, resultpromo, resultopen
+    (every interview listed), resultnostats (nobody else finished), resultfew, resultlocal,
+    resultarchive.
+S6. The splash is the daily hook, kept small: GET /api/splash (SplashResponse) returns the
+    shift number, today's headline (payoff.ts dailyHeadline: the Big Tech company of the day
+    and a teaser from content/voice.ts TEASERS, built from the shift's shape only, so no
+    spoilers), how many recruiters have clocked in today (stats players), and for a logged-in
+    player the rank title, streak and own result. Under the sign: the headline, then the
+    crowd and rank chips once known. Played today: the button reads "See your report" and a
+    live countdown to the next shift shows. The splash bundle loads no content packs (the
+    headline is built on the server). Preview scenes: splash, splashrank, splashplayed.
+S7. The game starts the conversation. When the app creates a day's post (cron, install, menu)
+    it then comments from the app account a spoiler-free prompt that changes with the day
+    (content/voice.ts OPENING_PROMPTS, 12 lines with {company} and {n}; payoff.ts
+    openingPrompt) and tries to pin it (distinguish, sticky). Once per day: the claim key
+    opening:v5:{day}. The "Post today's shift" menu action also calls it, so a post made
+    before this existed, or whose comment failed, gets it then. Any failure (no permission,
+    a platform error) is logged, the claim released, and never blocks creating the post.
 
 ## Daily generation (deterministic from the UTC day)
 - 12-14 posts, exactly 1 team post and exactly 1 Big Tech post (dealt from its own deck, no
