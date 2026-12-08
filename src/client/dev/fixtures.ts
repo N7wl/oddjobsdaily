@@ -4,16 +4,7 @@
 // generated puzzle instead. Never bundled into the app.
 import { CHARACTERS, REGULARS, TRAITS as TRAIT_DEFS } from '../../shared/content';
 import { generatePuzzle, solvePerfect } from '../../shared/engine';
-import type {
-  Assignment,
-  Puzzle,
-  Role,
-  ShiftJob,
-  ShiftWorker,
-  Skill,
-  Tag,
-  WorkerStatus,
-} from '../../shared/types';
+import type { Assignment, CharacterDef, Puzzle, Role, ShiftJob, ShiftWorker, Skill, Tag, WorkerStatus } from '../../shared/types';
 
 export const FIXTURE_DAY = '2026-12-08';
 
@@ -121,8 +112,8 @@ const TRAITS = {
   ),
 };
 
-/** A character from the cast (characters.ts): name, role and about line. */
-const cast = (name: string): { name: string; role: string; about: string } => {
+/** A character from the cast (characters.ts): name, stage, age, role and about line. */
+const cast = (name: string): CharacterDef => {
   const found = Object.values(CHARACTERS)
     .flat()
     .find((c) => c.name === name);
@@ -146,6 +137,8 @@ const person = (
     id,
     name: c.name,
     role: c.role,
+    stage: c.stage,
+    age: c.age,
     about: c.about,
     bio,
     skills: { muscle: skills[0], brains: skills[1], charm: skills[2] },
@@ -168,6 +161,8 @@ const regular = (id: string, bio: number, status: WorkerStatus): ShiftWorker => 
     id: reg.id,
     name: reg.name,
     role: reg.role,
+    stage: reg.stage,
+    age: reg.age,
     about: reg.about,
     bio: reg.bios[bio] ?? reg.bios[0] ?? '',
     skills: { ...reg.skills },

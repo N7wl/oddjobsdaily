@@ -40,6 +40,9 @@ export const ApplicantSheet = ({ worker, state, awayOn, feedback, onClose }: App
           </span>
         )}
       </h2>
+      {worker.stage !== undefined && worker.stage !== '' && (
+        <p className="stage-line label m-0 mt-[3px]">{worker.stage}</p>
+      )}
       <p className="m-0 mt-[2px] text-[13px] leading-[17px] text-steel">{worker.role}</p>
     </>
   );
@@ -52,7 +55,7 @@ export const ApplicantSheet = ({ worker, state, awayOn, feedback, onClose }: App
         )}
         <div className="flex gap-3">
           <div className="id-photo shrink-0 self-start">
-            <WorkerPortrait workerId={worker.id} size={64} />
+            <WorkerPortrait name={worker.name} age={worker.age} size={64} />
           </div>
           <div className="min-w-0 flex-1">
             <p className="label m-0 text-steel">From the CV</p>

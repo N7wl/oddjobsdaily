@@ -126,7 +126,7 @@ export const PostSheet = ({
           ))}
         </div>
         <div className="post-needs-box mt-2">
-          <p className="label m-0 text-steel">{job.team ? 'Needs, as a team total' : 'Needs, from each person'}</p>
+          <p className="label m-0 text-steel">{job.team ? 'Needs, from the team together' : 'Needs, from each person'}</p>
           <PostNeeds needs={job.needs} team={job.team} />
         </div>
         <ul className="ticket-facts" aria-label="Post details">
@@ -167,7 +167,7 @@ export const PostSheet = ({
               <span className="flex shrink-0 -space-x-[6px]" aria-hidden="true">
                 {sent.map((w) => (
                   <span key={w.id} className="mini-portrait">
-                    <WorkerPortrait workerId={w.id} size={30} />
+                    <WorkerPortrait name={w.name} age={w.age} size={30} />
                   </span>
                 ))}
               </span>

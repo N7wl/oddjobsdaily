@@ -1,7 +1,7 @@
-import { ROLE_LABELS, SKILL_LABELS, TAG_LABELS } from '../../shared/config';
+import { ROLE_LABELS, TAG_LABELS } from '../../shared/config';
 import { teamLabel } from '../../shared/engine';
 import type { ShiftWorker } from '../../shared/types';
-import { backLabel, leftLabel, money, needList, payLabel, payShort, slotsLabel } from '../lib/format';
+import { backLabel, leftLabel, money, needClue, needList, payLabel, payShort, slotsLabel } from '../lib/format';
 import { type BoardItem, CLOSING_HOUR, backAt, hoursLeft } from '../lib/shiftState';
 import { PostNeeds } from './NeedBars';
 import { RatingStamp } from './RatingStamp';
@@ -78,7 +78,7 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
           <span className="flex shrink-0 -space-x-[6px]">
             {sent.map((w) => (
               <span key={w.id} className="mini-portrait">
-                <WorkerPortrait workerId={w.id} size={22} />
+                <WorkerPortrait name={w.name} age={w.age} size={22} />
               </span>
             ))}
           </span>
@@ -98,11 +98,11 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
   const left = hoursLeft(job, hour);
   const lastCall = left <= 1;
   const needsSpoken = needList(job.needs)
-    .map((n) => `${SKILL_LABELS[n.skill]} ${n.need}`)
+    .map((n) => needClue(n.skill, n.need, job.team))
     .join(', ');
   const label = `${job.title}, for ${job.client}. ${ROLE_LABELS[job.role]}. ${job.tags
     .map((t) => TAG_LABELS[t])
-    .join(', ')}. Needs ${needsSpoken}${job.team ? ' as a team total' : ''}. ${slotsLabel(job)}, ${
+    .join(', ')}. Needs ${needsSpoken}${job.team ? ', for the team together' : ''}. ${slotsLabel(job)}, ${
     job.duration
   } hour interview, ${payLabel(job)}, ${leftLabel(left)}.`;
 

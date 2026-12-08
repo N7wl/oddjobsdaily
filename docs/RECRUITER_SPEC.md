@@ -14,9 +14,14 @@ perfect score. Same applicants and posts for everyone each day. The existing com
 (players, average score, "x% sent the same people") stay.
 
 ## What is visible
-- Post: title, client (fictional company), blurb, role, tags (chips), needs (bars with numbers),
-  slots, interview length, pay, time left.
-- Applicant: name, role text, CV line, three skills (Code, Logic, People), status (regulars only).
+- Post: title, client (fictional company), blurb, role, tags (chips), slots, interview length,
+  pay, time left, and a CLUE per needed skill, never the number: "some" (need up to 3),
+  "solid" (4), "heavy" (5 or more). On the team post the bands are for three people
+  together: up to 9, 10-11, 12 or more. Screen reader labels use the same words.
+- After the interview: the report card and the result screen show the exact need next to what
+  the applicant really had (trait and status included).
+- Applicant: name, stage in life, role text, CV line, three skills as numbers (Code, Logic,
+  Nepo), status (regulars only).
 - Hidden: the trait (`quirk`). Revealed only after the applicant comes back rejected, or on the
   result screen. The CV line often hints at it.
 
@@ -54,10 +59,10 @@ S2. One counted attempt per player per day; first submission is final.
 - Applicants: 3 regulars (always, in the 9am lobby, CV line rotates by day) + 12 generated
   (2 in the lobby, 10 walk-ins). Generated = a character from the cast (no repeat within a day),
   who keeps their own name, role, stage in life and fixed skills (1-5, sum 9, the same every
-  day: Mogger is always People 5) + trait (no repeat within a day where possible) + CV line
+  day: Mogger is always Nepo 5) + trait (no repeat within a day where possible) + CV line
   (2 in 3: a line hinting that trait if one exists; else neutral). Ids are stable per day.
   Across the cast every skill build appears on 2 or 3 characters, so a day is as mixed as
-  random dealing was. Regulars: OpenToWork Code 5 Logic 3 People 1, Vibecoder 2/4/3,
+  random dealing was. Regulars: OpenToWork Code 5 Logic 3 Nepo 1, Vibecoder 2/4/3,
   Larper 1/3/5.
 - Quality gate as v3 (retry with salt+1): tune thresholds so a careful player can reach 3 stars
   and greedy lands roughly 45-85% of perfect. Generation under 2 s on a laptop.
@@ -72,8 +77,8 @@ teamPosts.ts (>= 6), chemistry.ts (<= 6 rules), index.ts.
 - Normal post needs (judged alone): one skill at 3-6, or two skills at 2-4 each. Pay 20-60 in
   steps of 10. Duration 1-2. Intern posts: needs 2-3, pay 20-30.
 - Team post needs (combined): one or two skills at 9-13. Pay 80-120. Duration 2-3.
-- Role shapes: frontend = Code + People; backend = Code + Logic; data = Logic (+ Code);
-  qa = Logic + People; intern = low, anything.
+- Role shapes: frontend = Code + Nepo; backend = Code + Logic; data = Logic (+ Code);
+  qa = Logic + Nepo; intern = low, anything.
 - Every trait has 2+ feedback lines using {worker}. Traits split roughly half +2, half -2, and
   cover all 8 tags.
 - Text limits: post title <= 34 chars, blurb <= 140, client <= 26, CV line <= 80, trait text

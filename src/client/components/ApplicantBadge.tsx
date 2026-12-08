@@ -57,7 +57,7 @@ export const ApplicantBadge = ({ worker, state, arriving, onTap }: ApplicantBadg
           T
         </span>
       )}
-      <WorkerPortrait workerId={worker.id} size={28} />
+      <WorkerPortrait name={worker.name} age={worker.age} size={28} />
       <span className="badge-name" aria-hidden="true">
         {worker.name}
       </span>

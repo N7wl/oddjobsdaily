@@ -1,9 +1,18 @@
+import type { Age } from '../../shared/types';
 import { hashId } from '../lib/format';
 
-type WorkerPortraitProps = { workerId: string; size: number };
+/**
+ * `name` picks the face, so a character looks the same every day. `age`
+ * (from the character's stage in life) limits it: students and fresh
+ * graduates never go bald, grey or moustached, and only a long career may
+ * have grey hair. Absent on days stored before characters had one: mid.
+ */
+type WorkerPortraitProps = { name: string; age: Age | undefined; size: number };
 
 const SKIN = ['#f6d7bd', '#eebf9a', '#d9a273', '#b97c50', '#8f5a36', '#6b4226'];
-const HAIR = ['#1f1713', '#4a2f1d', '#8a4b22', '#c99a3e', '#8c8782', '#e9e4da'];
+const HAIR = ['#1f1713', '#4a2f1d', '#8a4b22', '#c99a3e'];
+/** A long career: grey and white join in, and come up half the time. */
+const HAIR_OLDER = ['#8c8782', '#4a2f1d', '#e9e4da', '#1f1713', '#8c8782', '#8a4b22'];
 const SHIRT = [
   '#0e6661',
   '#a5460c',
@@ -14,7 +23,9 @@ const SHIRT = [
 ];
 const BACKDROP = ['#dbe5ff', '#e3ecf5', '#e6e3f1', '#d9ecef'];
 const HAIR_STYLES = ['crop', 'bob', 'bun', 'curls', 'bald', 'swoop'];
+const HAIR_STYLES_YOUNG = ['crop', 'bob', 'bun', 'curls', 'swoop'];
 const EXTRAS = ['none', 'glasses', 'cap', 'moustache', 'earrings'];
+const EXTRAS_YOUNG = ['none', 'glasses', 'cap', 'earrings', 'none'];
 const HEAD_RX = [9, 9.8, 10.5];
 
 const INK = '#1c1410';
@@ -38,12 +49,13 @@ const makePicker = (seed: number): Picker => {
   };
 };
 
-export const WorkerPortrait = ({ workerId, size }: WorkerPortraitProps) => {
-  const pick = makePicker(hashId(workerId));
+export const WorkerPortrait = ({ name, age, size }: WorkerPortraitProps) => {
+  const pick = makePicker(hashId(name));
+  const young = age === 'young';
   const skin = pick(SKIN, '#d9a273');
-  const hairStyle = pick(HAIR_STYLES, 'crop');
-  const hair = pick(HAIR, '#4a2f1d');
-  const extra = pick(EXTRAS, 'none');
+  const hairStyle = pick(young ? HAIR_STYLES_YOUNG : HAIR_STYLES, 'crop');
+  const hair = pick(age === 'older' ? HAIR_OLDER : HAIR, '#4a2f1d');
+  const extra = pick(young ? EXTRAS_YOUNG : EXTRAS, 'none');
   const shirt = pick(SHIRT, '#0e6661');
   const backdrop = pick(BACKDROP, '#e3ecf5');
   const rx = pick(HEAD_RX, 9.8);

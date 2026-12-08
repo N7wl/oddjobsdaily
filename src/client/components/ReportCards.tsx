@@ -1,13 +1,25 @@
 import { type PointerEvent, useRef, useState } from 'react';
-import { teamLabel } from '../../shared/engine';
-import type { ShiftWorker } from '../../shared/types';
+import { effectiveSkills, teamLabel } from '../../shared/engine';
+import type { Puzzle, ShiftWorker, Skill } from '../../shared/types';
 import { useCountdown } from '../hooks/useCountdown';
 import { type ReportCard, cardMoney, reportCardMs, toneFor } from '../lib/feedback';
 import { RATING_NOTE, chemistryText, hourLabel, traitEffect } from '../lib/format';
+import { NeedBars } from './NeedBars';
 import { RatingStamp } from './RatingStamp';
 import { WorkerPortrait } from './WorkerPortrait';
 
+/** What the people on a card really had (trait and status included), or null if it cannot be worked out. */
+const reallyHad = (puzzle: Puzzle, workerIds: string[], jobId: string): Record<Skill, number> | null => {
+  try {
+    return effectiveSkills(puzzle, workerIds, jobId);
+  } catch {
+    return null;
+  }
+};
+
 type ReportCardsProps = {
+  /** For the exact needs against what the applicant really had. */
+  puzzle: Puzzle;
   /** This hour's reports, in the order they are shown. */
   cards: ReportCard[];
   index: number;
@@ -45,6 +57,7 @@ const ReportLayer = ({
   card,
   cards,
   index,
+  puzzle,
   applicants,
   timed,
   onNext,
@@ -89,6 +102,7 @@ const ReportLayer = ({
   const tone = toneFor(card.rating);
   const who = people(applicants, card.workerIds);
   const revealed = people(applicants, card.revealedIds);
+  const had = who.length > 0 ? reallyHad(puzzle, card.workerIds, job.id) : null;
   const walkIns = people(applicants, card.walkInIds);
   const last = index >= cards.length - 1;
   const pay = cardMoney(card.shown, card.fee, card.rating);
@@ -142,7 +156,7 @@ const ReportLayer = ({
               <span className="flex shrink-0 -space-x-[5px]" aria-hidden="true">
                 {who.map((w) => (
                   <span key={w.id} className="mini-portrait">
-                    <WorkerPortrait workerId={w.id} size={26} />
+                    <WorkerPortrait name={w.name} age={w.age} size={26} />
                   </span>
                 ))}
               </span>
@@ -153,6 +167,11 @@ const ReportLayer = ({
             </h3>
           </div>
           <p className="m-0 mt-[5px] text-[14px] leading-[19px]">{card.line}</p>
+          {had !== null && (
+            <div className="report-needs mt-[6px]">
+              <NeedBars needs={job.needs} have={had} who={teamLabel(who.map((w) => w.name))} />
+            </div>
+          )}
           {revealed.map((w) => (
             <p key={w.id} className="trait-line m-0 mt-[5px]">
               {revealed.length > 1 ? `${w.name}, trait revealed: ` : 'Trait revealed: '}
@@ -174,7 +193,7 @@ const ReportLayer = ({
               <span className="flex shrink-0 -space-x-[5px]" aria-hidden="true">
                 {walkIns.map((w) => (
                   <span key={w.id} className="mini-portrait">
-                    <WorkerPortrait workerId={w.id} size={20} />
+                    <WorkerPortrait name={w.name} age={w.age} size={20} />
                   </span>
                 ))}
               </span>

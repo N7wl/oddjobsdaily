@@ -5,7 +5,7 @@
 // Code keeps the old names (worker = applicant, job = job post, quirk =
 // hidden trait) so the engine and server change as little as possible.
 
-/** Shown on screen as Code (muscle), Logic (brains), People (charm). See SKILL_LABELS. */
+/** Shown on screen as Code (muscle), Logic (brains), Nepo (charm). See SKILL_LABELS. */
 export type Skill = 'muscle' | 'brains' | 'charm';
 
 /**
@@ -25,9 +25,11 @@ export type Tag =
 export type Role = 'frontend' | 'backend' | 'data' | 'qa' | 'intern';
 
 /**
- * great = shortfall 0, hired, 100% of pay.
- * ok = shortfall 1, hired, 60% of pay.
- * rejected = shortfall 2 or more, 0, the applicant comes back to the lobby.
+ * R3: how a send ended. The fit % of the applicant(s) for the post is the
+ * chance of a hire, decided by the post's roll for the day.
+ * great = hired at 100% fit, full pay.
+ * ok = hired on a roll (fit below 100%), full pay.
+ * rejected = the roll missed, 0, the applicant comes back to the lobby.
  * missed = slot never filled before the post expired.
  */
 export type Rating = 'great' | 'ok' | 'rejected' | 'missed';
@@ -64,7 +66,7 @@ export type CvLineDef = { id: string; text: string; traitId: string | null };
  * `role` is what they call themselves (flavour only, e.g. "Incoming CEO, ex-intern").
  * `stage` is where they are in life ("Fresh CS grad", 24 characters at
  * most) and `age` the band their portrait is drawn in; both are absent on
- * days stored before v6.
+ * days stored before v7.
  * `about` is the character's description, shown on their full card (absent on
  * days stored before the cast existed).
  * `bio` is the CV line shown on their card.
@@ -108,7 +110,9 @@ export type RegularDef = Omit<WorkerDef, 'stage' | 'age' | 'about' | 'bio' | 'qu
 };
 
 /**
- * A job post. `needs` and `tags` are VISIBLE during play.
+ * A job post. `tags` are VISIBLE during play; `needs` show only as a clue
+ * per skill (some, solid, heavy: client needLevel) until the interview is
+ * over, then as exact numbers in the report.
  * `slots`: how many people the post takes. Normal posts (team false) take
  * 1 or 2, and each applicant sent is judged ALONE against `needs`, earning
  * `pay` each when hired. The team post (team true) takes exactly 3, judged on
@@ -135,7 +139,11 @@ export type JobDef = {
 
 export type ShiftWorker = WorkerDef & { status: WorkerStatus };
 
-export type ShiftJob = JobDef & { arrives: number; patience: number };
+/**
+ * A post as dealt for a day. `roll` seeds the day's hiring rolls on this post
+ * (see rollFor in engine.ts); posts built by hand may leave it out.
+ */
+export type ShiftJob = JobDef & { arrives: number; patience: number; roll?: number };
 
 export type DayModifiers = {
   burntOutId: string | null;
@@ -178,8 +186,20 @@ export type Puzzle = {
  */
 export type Assignment = { jobId: string; workerIds: string[]; hour: number };
 
-/** One applicant's interview result. `line` is filled (hire line or trait feedback). */
-export type Outcome = { workerId: string; rating: Exclude<Rating, 'missed'>; earned: number; line: string };
+/**
+ * One applicant's interview result. `line` is filled (hire line or trait
+ * feedback). `fit` is the hiring chance in percent (0-100) and `roll` the
+ * number rolled (0-99): hired when roll < fit. On the team post all three
+ * outcomes carry the team's fit and roll.
+ */
+export type Outcome = {
+  workerId: string;
+  rating: Exclude<Rating, 'missed'>;
+  earned: number;
+  line: string;
+  fit: number;
+  roll: number;
+};
 
 /**
  * One post's result. `outcomes` is empty when nobody was sent (then `line`
