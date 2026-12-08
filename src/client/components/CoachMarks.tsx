@@ -10,9 +10,9 @@ type CoachMarkProps = {
 export const COACH_STEPS = 4;
 
 const TIPS = [
-  'Tap a post and read it. The clues are in "What they want"',
+  'Posts pop up as the clock runs. Tap one: the clues are in "What they want"',
   '"Rockstar who ships" = heavy Code. Match the skills, then check the CV',
-  'Send your best match, then press Next hour',
+  'Send your best match before it closes. The hour moves on by itself',
   'The reply shows what the post really needed, and your fit %',
 ];
 

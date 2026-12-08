@@ -2,8 +2,8 @@
 // climbs, and the crowd's missed lines. All fixed per post.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { generatePuzzle } from '../../shared/engine.ts';
-import { NO_MODS, dayAt } from '../../shared/fixtures.test.ts';
+import { dayString, generatePuzzle } from '../../shared/engine.ts';
+import type { DayModifiers } from '../../shared/types.ts';
 import {
   CROWD_LINE_COUNT,
   HOUR_SECONDS,
@@ -18,6 +18,9 @@ import {
   secondsLeft,
   timeLeftLabel,
 } from './liveHour.ts';
+
+const NO_MODS: DayModifiers = { burntOutId: null, firedUpId: null };
+const dayAt = (offset: number): string => dayString(new Date(Date.UTC(2026, 11, 7 + offset)));
 
 const days = [0, 1, 2, 3, 4].map((d) => generatePuzzle(dayAt(d), NO_MODS));
 

@@ -24,7 +24,7 @@ practice shift, so the applicants in them are not the day's real ones.
 | File | Shows |
 | ---- | ----- |
 | `docs/screens/splash-360x640.png` | The post in the feed, before the game opens. |
-| `docs/screens/board-360x640.png` | The job board, the lobby of 5 seats and the "Next hour" button. |
+| `docs/screens/board-360x640.png` | The city map with its live posts, the lobby of 5 seats and the "Next hour" button. |
 | `docs/screens/post-360x640.png` | A job post open, with its tags, needs and the lobby to pick from. |
 | `docs/screens/postteam-360x640.png` | The team post, which takes exactly three people. |
 | `docs/screens/applicantrevealed-360x640.png` | An applicant's card after a rejection, with the trait revealed. |
@@ -36,8 +36,18 @@ Most scenes also have a 1024x768 version in the same folder.
 
 ## How to play
 
-- The shift is 8 one-hour turns. The first turn starts at 9am, the last starts at 4pm, and
-  the shift ends at 5pm.
+- The shift is 8 hours, from 9am to 5pm, and the hours are live: each one runs on a real
+  clock of 90 seconds (`HOUR_SECONDS` in `src/client/lib/liveHour.ts`). The header clock
+  ticks through the hour (11:00 towards 12:00) over a thin progress line, and when it runs
+  out the next hour starts by itself. "Next hour" skips ahead. The clock stops while a
+  result email, the tips or the result screen is open and while the browser tab is hidden;
+  it keeps running while a post is open. A reload starts the current hour's clock again.
+- Posts pop up over their buildings one at a time while the clock runs. Every player gets
+  the same posts at the same moments. A post that pops late in its hour still closes when
+  its hours are up, so it has less time: its sheet shows the time left. Each open post
+  shows a crowd of applicants that climbs while it is open (12, then 340, then 1,204).
+  A post that closes with nobody sent went to the crowd ("Closed. 4,812 applicants. They
+  hired the founder's cousin.").
 - The lobby has 5 seats. At 9am it holds 3 regulars, who come every day (Larper, OpenToWork
   and Vibecoder), and 2 new applicants. Another 10 walk-ins wait in a queue. Walk-ins are
   other job-hunt characters of the same kind.
@@ -57,10 +67,10 @@ Most scenes also have a 1024x768 version in the same folder.
   send can be called back until you advance the clock.
 - Sent applicants are away for the interview, which takes 1 to 3 hours. They cannot be sent
   anywhere else during that time.
-- Press "Next hour" to advance. Report cards show what you heard back: the fit % and the
-  roll that decided it. The board also lists
-  the titles of the posts that arrive next hour. On the last hour the button reads "End
-  shift" and submits.
+- When the hour ends (or you press "Next hour") report cards show what you heard back: the
+  fit % and the roll that decided it. Posts that have not opened yet never show. On the
+  last hour the button reads "End shift"; when that hour runs out the shift ends and is
+  submitted.
 - A hired applicant leaves for good. The next walk-in in the queue takes the seat at the hour
   the interview ends. A hire that ends at 5pm brings nobody.
 - A rejected applicant comes back to the lobby with a feedback line that reveals the trait.
@@ -143,9 +153,12 @@ buildings with streets between them. Sixteen roofs can carry a post: eight landm
 per tag (RTO Plaza, COBOL Crypt, Garage Unicorn, Couch HQ, Sync Tank, Prompt Factory, 3am
 Station, Hold Music Hall), seven office blocks, and the golden Big Tech tower. An open
 post is a card standing on a roof (its tag's landmark when that roof is free): the role
-word, the pay, and the time left or LAST CALL. Tap the card to open the post. A post
-keeps its roof all day: a dimmed marker the hour before it opens, the card, then its
-result stamp. A dashed route runs from the agency to every building someone is
+word, the pay and the applicants so far (on a red strip at LAST CALL). It pops in when
+the post opens. Tap the card to open the post. A post keeps its roof all day. When it
+finishes, its result stamp shows for a moment, then shrinks to a small coloured badge on
+the building (a tick for a hire, a cross for a rejection, a dash for nobody sent); tap
+the badge to read the result. Landmark signs are small and hide while a card or stamp
+sits on them. A dashed route runs from the agency to every building someone is
 interviewing at.
 
 - Certain pairs of traits have chemistry when they are sent to the same post, which adds a bonus or a penalty to that post's fee and a line on the result screen (switch: `CHEMISTRY_ENABLED` in `src/shared/config.ts`). TODO: KEEP THIS BULLET ONLY IF CHEMISTRY IS IN THE SUBMITTED BUILD.
@@ -198,9 +211,9 @@ average score. One button posts a spoiler-free summary as a comment on the post.
   Macrohard, Facebork, Netflicks, Amason). It has one opening, pays 2.5 to 3 times a normal
   post and asks for far more than anyone has, so even the best applicant is a long shot. On
   the map it is a tall golden tower. A Big Tech post is not used again on the next 3 days.
-- The day gets 12 to 14 posts, and exactly 1 of them is the team post. 2 or 3 posts arrive at
-  9am, at most 3 arrive per hour, and none arrive in the last hour. Each post stays open for 1
-  or 2 hours.
+- The day gets 12 to 14 posts, and exactly 1 of them is the team post. Exactly 2 posts open at
+  9am, then 1 or 2 each hour until the day's posts run out (never 3), and none in the last
+  hour. Each post stays open for 1 or 2 hours (2 four times out of five).
 - A normal post is not used again on the next 2 days. A team post is not used again on the
   next 3 days.
 - Each post of the day gets a roll seed made from the date and the post. A send's roll comes

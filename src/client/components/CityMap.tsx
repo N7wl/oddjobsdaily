@@ -96,6 +96,17 @@ const signBox = (g: CityGeometry, district: (typeof DISTRICTS)[number]): Box => 
   return { x0: at.x - half, y0: top, x1: at.x + half, y1: top + font * 1.35 };
 };
 
+/** Font size of the agency's name plate, px at scale 1. */
+const AGENCY_PX = 10.5;
+
+/** The agency's name plate as a box in px: it hides when a card would cover it. */
+const agencyBox = (g: CityGeometry): Box => {
+  const font = AGENCY_PX * g.slip;
+  const half = (GAME_NAME.length * font * 0.66 + font * 1.2) / 2;
+  const top = g.cy + 19 * g.unit;
+  return { x0: g.cx - half, y0: top, x1: g.cx + half, y1: top + font * 1.6 };
+};
+
 const overlaps = (p: Box, q: Box): boolean => p.x0 < q.x1 && q.x0 < p.x1 && p.y0 < q.y1 && q.y0 < p.y1;
 
 /**
@@ -200,13 +211,15 @@ export const CityMap = ({
               <CityClouds g={g} />
             </svg>
 
-            <p
-              className="city-agency"
-              aria-hidden="true"
-              style={{ left: g.cx, top: g.cy + 19 * g.unit, fontSize: 10.5 * g.slip }}
-            >
-              {GAME_NAME}
-            </p>
+            {!taken.some((t) => overlaps(t, agencyBox(g))) && (
+              <p
+                className="city-agency"
+                aria-hidden="true"
+                style={{ left: g.cx, top: g.cy + 19 * g.unit, fontSize: AGENCY_PX * g.slip }}
+              >
+                {GAME_NAME}
+              </p>
+            )}
             {DISTRICTS.map((d) => {
               const box = signBox(g, d);
               const hidden = busySlots.has(slotOn(d.lot)) || taken.some((t) => overlaps(t, box));
@@ -292,7 +305,7 @@ export const CityMap = ({
       </div>
 
       <p className="city-count" aria-live="polite">
-        {open === 0 ? 'No open posts yet' : `${open} open ${open === 1 ? 'post' : 'posts'}`}
+        {open === 0 ? 'No open posts right now' : `${open} open ${open === 1 ? 'post' : 'posts'}`}
       </p>
       <p className="sr-only">
         The agency tower is in the middle of a dense downtown. Each post is a card on the roof of a building.

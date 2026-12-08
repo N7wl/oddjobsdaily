@@ -74,10 +74,12 @@ B1. Big Tech post (tier 'big', team false, slots 1, exactly one per shift): judg
 S1. score = sum of post earned. perfectScore = exact best with full knowledge, walk-ins,
     rolls and chemistry (when enabled) included: the best possible shift with the day's luck.
     Scoring and the solver read one outcome function (`outcomeFor`), so score can never
-    exceed perfectScore. Stars at 90/75/50% of perfect, set so that a sensible player who
+    exceed perfectScore. Stars at 90/70/50% of perfect, set so that a sensible player who
     cannot see the luck (`src/shared/sensible.ts`: always sends the best visible fit of at
     least 50%, the Big Tech post first) averages about 2 stars over 60 days (2.02 with
-    chemistry on and 2.12 off before Big Tech posts; 1.77 and 1.93 with them).
+    chemistry on and 2.12 off before Big Tech posts; 1.77 and 1.93 with them; with live
+    hours, 2 posts at 9am and 1-2 an hour, at 90/75/50 it fell to 1.65 and 1.73, so the
+    2-star share went to 70: 1.85 and 1.93).
 S1a. The reveal (client). A report card about a send shows the exact needs next to what the
     applicant really had and the fit % in large type, as an email from the client: From,
     a subject with the job title, a body that types itself out (an opener and a cliffhanger,
@@ -90,16 +92,40 @@ S1a. The reveal (client). A report card about a send shows the exact needs next 
     whether it hired.
 S1b. The map (client, v10). A dense downtown of lots with a street between every two, the
     agency tower in the middle. 16 roofs carry posts: 8 landmarks (one per tag), 7 office
-    blocks, the golden Big Tech tower. A post is a card on a roof (role word, pay, time left
-    or LAST CALL; 56 x 44 px or more): its first tag's landmark if free, else the nearest
+    blocks, the golden Big Tech tower. A post is a card on a roof (role word, pay, applicants so far,
+    red at LAST CALL; 56 x 44 px or more): its first tag's landmark if free, else the nearest
     office block; the Big Tech post always on the golden tower. A post keeps its roof all
-    day (coming-soon marker, card, result stamp), so cards never overlap.
+    day, so cards never overlap. Calmer map (v13): posts that have not opened never show (no
+    coming-soon marker); only open posts and posts with people at an interview have a card;
+    a finished post's stamp shows for 2.6 s once the map is in view, then shrinks to a small
+    coloured badge (tick, cross, dash) that opens the result; landmark signs are 7 px and
+    hide while a card or stamp sits on them, and the agency plate hides under a card.
+S1c. Live hours (client only: PlayScreen, the map, the shift state; v13). Each hour runs on
+    a real clock of HOUR_SECONDS = 90 (src/client/lib/liveHour.ts). The header clock ticks
+    through the hour over a thin progress line; when it runs out the hour advances exactly
+    as "Next hour" does, with no second tap (after hour 7 the shift ends). "Next hour" still
+    skips ahead. The posts the engine opens in an hour pop up one at a time inside 4-62% of
+    it: the window is cut into one stretch per post in puzzle order and each pops at a point
+    of its stretch hashed from its roll seed and id, so every player gets the same timing.
+    A late pop changes nothing in the rules: the post is open from its arrival hour for
+    `patience` hours (R1). Each open card shows an applicant count that climbs (t^1.7 from a
+    handful at its pop to a final crowd of 380-4,980, 3 times that for Big Tech, hashed per
+    post) and a post closed with nobody sent gets a crowd line with that final count (8
+    lines, hashed per post). The clock pauses while report emails, tips or the closing
+    overlay are up and while the tab is hidden; it runs while a post sheet is open, which
+    shows the time left. At the hour's end an open sheet stays (with its picks) while its
+    post is still open, else it closes with a short note. A reload restarts the hour's clock
+    and keeps the posts that had popped (saved progress `popped`). Reduced motion: no pop-in,
+    the clock still runs. The &still preview freezes the clock at half the hour with all of
+    the hour's posts showing.
 S2. One counted attempt per player per day; first submission is final.
 
 ## Daily generation (deterministic from the UTC day)
 - 12-14 posts, exactly 1 team post and exactly 1 Big Tech post (dealt from its own deck, no
   repeat within 3 days; it takes the place of one normal post). Of the normal posts about 70% slots 1, 30% slots 2.
-- Arrivals over hours 0-6, at most 3 per hour, 2-3 at hour 0, none at hour 7. Patience 1-2.
+- Arrivals (arrivalCounts): exactly 2 at hour 0, then 1 or 2 an hour until the posts run
+  out (an hour takes 2 when 1 would leave more than the later hours can hold), never 3,
+  all by hour 6, none at hour 7. Patience 1-2, weights 1:4.
 - No post repeats within 3 days (as the v3 deal).
 - Applicants: 3 regulars (always, in the 9am lobby, CV line rotates by day) + 12 generated
   (2 in the lobby, 10 walk-ins). Generated = a character from the cast (no repeat within a day),
