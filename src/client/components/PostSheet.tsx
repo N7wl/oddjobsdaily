@@ -267,7 +267,11 @@ export const PostSheet = ({
             {job.team && result.outcomes.length > 0 && (
               <div className="post-outcome">
                 <div className="flex items-center gap-2">
-                  <RatingStamp rating={result.outcomes[0]?.rating ?? 'rejected'} variant="chip" />
+                  <RatingStamp
+                    rating={result.outcomes[0]?.rating ?? 'rejected'}
+                    variant="chip"
+                    ghosted={result.outcomes[0]?.ghosted === true}
+                  />
                   <strong className="min-w-0 flex-1 text-[14px] leading-[18px]">
                     {teamLabel(sent.map((w) => w.name))}
                   </strong>
@@ -277,6 +281,7 @@ export const PostSheet = ({
                 </div>
                 <p className="m-0 mt-1 text-[14px] leading-[19px]">{result.line}</p>
                 {!hired(result.outcomes[0]?.rating ?? 'rejected') &&
+                  result.outcomes[0]?.ghosted !== true &&
                   sent.map((w) => (
                     <p key={w.id} className="trait-line m-0 mt-1">
                       {w.name}, trait revealed: {w.quirk.text} ({traitEffect(w.quirk.tag, w.quirk.mod)})
@@ -290,14 +295,14 @@ export const PostSheet = ({
                 return (
                   <div key={o.workerId} className="post-outcome">
                     <div className="flex items-center gap-2">
-                      <RatingStamp rating={o.rating} variant="chip" />
+                      <RatingStamp rating={o.rating} variant="chip" ghosted={o.ghosted} />
                       <strong className="min-w-0 flex-1 text-[14px] leading-[18px]">{w?.name ?? 'Applicant'}</strong>
                       <span className="shrink-0 text-[14px] leading-[18px] font-bold">
                         {cardMoneyText(cardMoney(o.earned, job.pay, o.rating))}
                       </span>
                     </div>
                     <p className="m-0 mt-1 text-[14px] leading-[19px]">{o.line}</p>
-                    {!hired(o.rating) && w !== undefined && (
+                    {!hired(o.rating) && !o.ghosted && w !== undefined && (
                       <p className="trait-line m-0 mt-1">
                         Trait revealed: {w.quirk.text} ({traitEffect(w.quirk.tag, w.quirk.mod)})
                       </p>

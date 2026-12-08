@@ -155,7 +155,9 @@ const findCard = (want: (card: ReportCard) => boolean): { hour: number; index: n
 const CARD_SCENES: Record<string, (card: ReportCard) => boolean> = {
   // A hire that brings a walk-in.
   reports: (c) => c.kind === 'applicant' && hired(c.rating) && c.walkInIds.length > 0,
-  reportrejected: (c) => c.kind === 'applicant' && c.rating === 'rejected',
+  reportrejected: (c) => c.kind === 'applicant' && c.rating === 'rejected' && !c.ghosted,
+  // A rejection that got no email at all.
+  reportghosted: (c) => c.ghosted,
   reportteam: (c) => c.kind === 'team',
   reportmissed: (c) => c.kind === 'missed',
 };

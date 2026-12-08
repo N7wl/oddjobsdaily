@@ -144,7 +144,7 @@ void test('outcome: the fit % is the chance; 100 always hires, 0 never, hired me
   let hires = 0;
   for (let seed = 0; seed < 4000; seed++) {
     const job = { ...post('p', { muscle: 4 }), roll: seed };
-    assert.deepEqual(outcomeFor([sure], job), { fit: 100, roll: rollFor(job, ['sure']), rating: 'great' });
+    assert.deepEqual(outcomeFor([sure], job), { fit: 100, roll: rollFor(job, ['sure']), rating: 'great', ghosted: false });
     assert.equal(outcomeFor([none], job).rating, 'rejected');
     const o = outcomeFor([close], job);
     assert.equal(o.fit, 75);
