@@ -136,6 +136,33 @@ S1c. Live hours (client only: PlayScreen, the map, the shift state; v13). Each h
     the clock still runs. The &still preview freezes the clock at half the hour with all of
     the hour's posts showing.
 S2. One counted attempt per player per day; first submission is final.
+S3. Career (progression only: scoring, the fit %, the roll, the solver and the perfect score
+    do not change). src/shared/career.ts holds the ranks and the rules, held by
+    career.test.ts. Each player keeps a lifetime record in user:{userId} next to the streak
+    (careerFees, careerHires, careerShifts, careerDay, careerDayFees). Today's shift is added
+    exactly once per player per day, on the submit that stores it: never an archive day,
+    never a day already counted (careerDay, plus the claim key career:claim:{day}:{userId},
+    so another data version the same day cannot count twice). Hires count each person hired
+    (a hired team is 3). Ranks by lifetime fees: Junior Recruiter 0, Recruiter 250, Senior
+    Recruiter 1,500, Lead Recruiter 4,000, Talent Partner 7,500, Head of People 11,000, Chief
+    Vibes Officer 15,000 (a first shift of $300-500 makes Recruiter; the sensible player,
+    about $540 a shift, reaches the top in about 28 days). PlayerState.career (wherever the
+    streak is returned) carries fees, hires, shifts, rank, title, the next title and its
+    threshold, progress 0-1, and the last day counted with its fees; no record = Junior
+    Recruiter with zero. After a counted submit the server sets the player's user flair in the
+    subreddit to the rank title, without waiting for it; a missing subreddit, missing
+    permission (the app account must be a moderator with flair permission; devvit.json has no
+    flair scope to add) or a throw is logged and ignored.
+S4. Grade and percentile (client and share text). Grade from the share of perfect: S 95%+,
+    A 80%+, B 65%+, C 45%+, else D, each with a one-line verdict (career.ts GRADES). "You beat
+    N% of today's recruiters" = the other players with a lower score, from scores:{V}:{day}
+    (score -> players, written by recordPlay; CommunityStats.scoreCounts), hidden while
+    nobody else is counted. The result screen shows the grade beside the stars, the verdict
+    and percentile under the score, and a commission block above the post list (today's fees
+    into the lifetime total counting up, the title, a bar to the next rank, and when today
+    crossed a threshold a PROMOTED stamp, old title to new; reduced motion shows the final
+    state). The splash shows "Title, $4,120 lifetime" once the server answers (logged in
+    only). The share text's first line adds "· Grade X · Title".
 
 ## Daily generation (deterministic from the UTC day)
 - 12-14 posts, exactly 1 team post and exactly 1 Big Tech post (dealt from its own deck, no
@@ -186,7 +213,7 @@ teamPosts.ts (>= 6), chemistry.ts (<= 6 rules), index.ts.
 
 ## Engine API (src/shared/engine.ts, pure)
 dayString, shiftNumberFor, hourLabel, teamKey, teamLabel, computeModifiers, buildShareText (as v3,
-title uses GAME_NAME; one square per slot in arrival order: great 🟩, ok 🟨, rejected 🟥, ghosted ⬜, missed ⬛;
+title uses GAME_NAME, then the grade and, when given, the rank title (S4); one square per slot in arrival order: great 🟩, ok 🟨, rejected 🟥, ghosted ⬜, missed ⬛;
 the team post is one square).
 generatePuzzle(day, mods): Puzzle
 generatePuzzleFrom(day, mods, content: ContentPack): Puzzle   (ContentPack exported from engine)
@@ -232,7 +259,7 @@ Engine (src/shared/engine.ts):
   resultsUpTo(puzzle: Puzzle, assignments: readonly Assignment[], hour: number): JobResult[]
   scoreShift(puzzle: Puzzle, assignments: readonly Assignment[]): ShiftResult
   computeModifiers(prevWorkerIds: readonly string[], use: Record<string, number>): DayModifiers
-  buildShareText(puzzle: Puzzle, result: ShiftResult): string
+  buildShareText(puzzle: Puzzle, result: ShiftResult, rankTitle?: string): string
 
 ## Ownership (agents edit only their paths; no devvit commands)
 - B (engine + server + tests): src/shared/engine.ts, src/shared/*.test.ts, src/shared/rng.ts,

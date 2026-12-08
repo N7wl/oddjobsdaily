@@ -180,6 +180,34 @@ The perfect score is the best possible shift with the day's luck known. Nobody c
 luck while playing, so the thresholds are set for a player who cannot: over 60 simulated
 days, a player who always sends the best visible fit averages about 2 stars.
 
+Beside the stars is a daily grade with a one-line verdict: S at 95% of perfect or more, A at
+80%, B at 65%, C at 45%, D below. Once other players have finished, the screen also says
+"You beat N% of today's recruiters" (the share of the other players with a lower score).
+
+### Career rank
+
+Fees add up across days. Each player keeps a lifetime record next to the streak: total fees,
+people hired and shifts played. Today's shift is added once, when it is first submitted;
+archive shifts and repeated plays never count. The rank comes from lifetime fees:
+
+| Rank                | Lifetime fees |
+| ------------------- | ------------- |
+| Junior Recruiter    | $0            |
+| Recruiter           | $250          |
+| Senior Recruiter    | $1,500        |
+| Lead Recruiter      | $4,000        |
+| Talent Partner      | $7,500        |
+| Head of People      | $11,000       |
+| Chief Vibes Officer | $15,000       |
+
+A normal first shift ($300-500) already makes Recruiter; a player who always sends the best
+visible fit (about $540 a shift) reaches Chief Vibes Officer in about four weeks. The result
+screen has a commission block (today's fees into the lifetime total, the rank, a bar to the
+next rank, and a promotion stamp when a rank was gained), the splash shows the rank once the
+server has answered, and the share comment carries the rank and grade. After a submit the
+app also tries to set the player's user flair in the subreddit to the rank title; that needs
+the app account to be a moderator with flair permission, and any failure is only logged.
+
 ### One attempt per day
 
 Each player gets one counted attempt per day. The first submission is final. The server
@@ -189,7 +217,7 @@ during a shift is saved on the device, so closing the post does not lose it.
 A logged-out player can still play. The result is scored on the device only and is not saved.
 
 After the shift you get the result screen. It shows stars, your score against the perfect
-score and your streak. Below that is every post: who you sent, the fit % and whether the
+score, grade and your streak, then the commission block. Below that is every post: who you sent, the fit % and whether the
 roll hit, the stamp and line for each person, the post's needs against what each person
 really had, and each trait with a note on whether it counted. From 5 players on, each post also shows how many players sent the same
 people. The screen ends with a teaser for tomorrow and the number of players and their
