@@ -317,6 +317,25 @@ export type ShiftResponse = {
   todayPostUrl: string | null;
 };
 
+/**
+ * What the feed splash loads (GET /api/splash): small, and no spoilers.
+ * `headline`: the day's Big Tech company (null on a day without one) and a
+ * teaser line (shared/payoff.ts dailyHeadline). `clockedIn`: players who
+ * have finished today's shift. `career` and `streak` are null when logged
+ * out; `result` is the player's own shift once played.
+ */
+export type SplashResponse = {
+  day: string;
+  today: string;
+  shiftNumber: number;
+  headline: { company: string | null; teaser: string };
+  clockedIn: number;
+  streak: number | null;
+  career: Career | null;
+  result: ShiftResult | null;
+  todayPostUrl: string | null;
+};
+
 export type SubmitRequest = { day: string; assignments: Assignment[] };
 
 export type SubmitResponse = {

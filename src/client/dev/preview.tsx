@@ -7,6 +7,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { startFitText } from '../lib/fitText';
 import { type Career, careerFrom } from '../../shared/career';
+import { dailyHeadline } from '../../shared/payoff';
 import { canAssign, generatePuzzle, resultsUpTo, scoreShift, teamKey } from '../../shared/engine';
 import { type ReportCard, cardsFor, hired, reportsOf } from '../lib/feedback';
 import { arrivalsAt, boardItems, statesAt } from '../lib/shiftState';
@@ -400,14 +401,20 @@ const view = () => {
       // The feed view, before (or without) the server's answer.
       return <Splash />;
     case 'splashrank':
-      // The feed view once the server has answered: the rank line shows.
+    case 'splashplayed':
+      // The feed view once the server has answered: today's headline, the
+      // crowd and the rank; splashplayed: already played today (report button, countdown).
       return (
         <Splash
           preview={{
             shiftNumber: puzzle.shiftNumber,
-            result: null,
+            result: scene === 'splashplayed' ? previewResult() : null,
             archive: null,
             career: careerFrom({ fees: 4120, hires: 37, shifts: 9, lastDay: '', lastFees: 0 }),
+            // The fixture shift has no Big Tech post: the headline comes from the real day.
+            headline: dailyHeadline(generatePuzzle(FIXTURE_DAY, { burntOutId: null, firedUpId: null })),
+            clockedIn: 1284,
+            streak: 4,
           }}
         />
       );

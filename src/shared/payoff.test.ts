@@ -3,12 +3,11 @@ import { test } from 'node:test';
 import { GRADES } from './career.ts';
 import { OPENING_PROMPTS, REVIEW_LINES, TEASERS } from './content/voice.ts';
 import { generatePuzzle, scoreShift } from './engine.ts';
+import { countdownLabel, msToNextShift } from './countdown.ts';
 import {
-  countdownLabel,
   dailyHeadline,
   funStat,
   highlightsOf,
-  msToNextShift,
   openingPrompt,
   reviewLine,
 } from './payoff.ts';

@@ -11,6 +11,7 @@ import type {
   ShareResponse,
   ShiftJob,
   ShiftResponse,
+  SplashResponse,
   ShiftResult,
   ShiftWorker,
   SubmitRequest,
@@ -183,6 +184,20 @@ const isShiftResponse = (v: unknown): v is ShiftResponse =>
   isStr(v.today) &&
   (v.todayPostUrl === null || isStr(v.todayPostUrl));
 
+const isSplashResponse = (v: unknown): v is SplashResponse =>
+  isRec(v) &&
+  isStr(v.day) &&
+  isStr(v.today) &&
+  isNum(v.shiftNumber) &&
+  isRec(v.headline) &&
+  (v.headline.company === null || isStr(v.headline.company)) &&
+  isStr(v.headline.teaser) &&
+  isNum(v.clockedIn) &&
+  (v.streak === null || isNum(v.streak)) &&
+  (v.career === null || isCareer(v.career)) &&
+  (v.result === null || isShiftResult(v.result)) &&
+  (v.todayPostUrl === null || isStr(v.todayPostUrl));
+
 const isSubmitResponse = (v: unknown): v is SubmitResponse =>
   isRec(v) &&
   isShiftResult(v.result) &&
@@ -238,6 +253,9 @@ const post = (body?: unknown): RequestInit => ({
 
 export const getShift = (): Promise<ApiResult<ShiftResponse>> =>
   request('/api/shift', isShiftResponse);
+
+export const getSplash = (): Promise<ApiResult<SplashResponse>> =>
+  request('/api/splash', isSplashResponse);
 
 export const postSubmit = (
   body: SubmitRequest

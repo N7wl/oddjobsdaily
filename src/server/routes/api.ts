@@ -4,6 +4,7 @@ import type {
   CommunityStats,
   ShareResponse,
   ShiftResponse,
+  SplashResponse,
   SubmitResponse,
 } from '../../shared/types';
 import { dayForRequest, todayUtc } from '../core/day';
@@ -13,7 +14,8 @@ import { getPlayerState, getViewer, submitShift } from '../core/player';
 import { todaysPostUrl } from '../core/post';
 import { getOrCreatePuzzle } from '../core/puzzle';
 import { shareShift } from '../core/share';
-import { getCommunity } from '../core/stats';
+import { countClockedIn, getCommunity } from '../core/stats';
+import { dailyHeadline } from '../../shared/payoff';
 
 export const api = new Hono();
 
@@ -43,6 +45,34 @@ api.get('/shift', async (c) => {
     return c.json<ShiftResponse>({ puzzle, player, community, today, todayPostUrl });
   } catch (error) {
     return fail(c, 'GET /api/shift', error);
+  }
+});
+
+/** The feed splash: today's headline, the crowd count and the player's own standing. */
+api.get('/splash', async (c) => {
+  try {
+    const [day, viewer] = await Promise.all([dayForRequest(), getViewer()]);
+    const puzzle = await getOrCreatePuzzle(day);
+    const today = todayUtc();
+    const [player, clockedIn, todayPostUrl] = await Promise.all([
+      getPlayerState(viewer, day),
+      countClockedIn(day),
+      day === today ? Promise.resolve(null) : todaysPostUrl(),
+    ]);
+    const known = viewer.userId !== null;
+    return c.json<SplashResponse>({
+      day,
+      today,
+      shiftNumber: puzzle.shiftNumber,
+      headline: dailyHeadline(puzzle),
+      clockedIn,
+      streak: known ? player.streak : null,
+      career: known ? player.career : null,
+      result: player.result,
+      todayPostUrl,
+    });
+  } catch (error) {
+    return fail(c, 'GET /api/splash', error);
   }
 });
 

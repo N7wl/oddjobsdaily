@@ -44,6 +44,10 @@ const buildPicks = (
   return picks;
 };
 
+/** How many players have finished the day's shift (0 when none). */
+export const countClockedIn = async (day: string): Promise<number> =>
+  toCount(await redis.hGet(statsKey(day), 'players'));
+
 export const getCommunity = async (puzzle: Puzzle): Promise<CommunityStats> => {
   const { day } = puzzle;
   const applicantIds = allApplicants(puzzle).map((w) => w.id);

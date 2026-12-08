@@ -72,8 +72,9 @@ export const OPENING_PROMPTS: readonly string[] = [
  */
 export const TEASERS: readonly string[] = [
   '{company} is hiring today. {posts} posts go up before 5pm.',
-  '{company} has one opening and a {team} badge waiting. {posts} posts today.',
+  '{company} is hiring today. 7 interview rounds. {posts} posts before 5pm.',
+  '{company} has one opening on {team}. {posts} posts today.',
   'Rumour on the floor: {company} is hiring. {posts} posts, one shift, no second chances.',
   '{company} wants one person. The city wants {posts} more. Clock in.',
-  'The {team} team at {company} is interviewing today. Bring your best CV reader.',
+  '{team} at {company} is interviewing today. Bring your best CV reader.',
 ];
