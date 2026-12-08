@@ -87,6 +87,8 @@ import { teamKey } from '../../shared/engine';
  *   day:post:v5:{day}           string  post id (t3_...) of that day's post.
  *   lock:post:v5:{day}          string  counter used as a short-lived lock while
  *                                       the day's post is being created (60 s TTL).
+ *   opening:v5:{day}            string  counter; 1 = the app's opening comment on
+ *                                       that day's post was claimed or posted.
  *
  * Unversioned (the same in every version):
  *
@@ -139,6 +141,8 @@ export const dayPostKey = (day: string): string =>
   `day:post:${POST_V}:${day}`;
 export const postLockKey = (day: string): string =>
   `lock:post:${POST_V}:${day}`;
+export const openingKey = (day: string): string =>
+  `opening:${POST_V}:${day}`;
 export const userKey = (userId: string): string => `user:${userId}`;
 
 /** The picks field for a post and the applicants sent to it ([] when missed). */

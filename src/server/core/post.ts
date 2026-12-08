@@ -1,7 +1,8 @@
 import { context, reddit, redis } from '@devvit/web/server';
 import { GAME_NAME } from '../../shared/config';
+import { openingPrompt } from '../../shared/payoff';
 import { shortDate, todayUtc } from './day';
-import { dayPostKey, postDayKey, postLockKey } from './keys';
+import { dayPostKey, openingKey, postDayKey, postLockKey } from './keys';
 import { getOrCreatePuzzle } from './puzzle';
 
 const LOCK_SECONDS = 60;
@@ -43,9 +44,41 @@ export const ensurePostForDay = async (day: string): Promise<string> => {
       redis.set(postDayKey(post.id), day),
       redis.set(dayPostKey(day), post.id),
     ]);
+    await postOpeningComment(day, post.id);
     return post.id;
   } finally {
     await redis.del(lock);
+  }
+};
+
+const isPostId = (id: string): id is `t3_${string}` => id.startsWith('t3_');
+
+/**
+ * The app's first comment on a day's post: a spoiler-free prompt in the
+ * game's voice that changes with the day (shared/payoff.ts openingPrompt),
+ * pinned when the app may. Once per day (the opening key). Never throws: a
+ * failed or forbidden call is logged and the post goes on without it; the
+ * claim is released so the menu action can try again.
+ */
+export const postOpeningComment = async (day: string, postId: string): Promise<void> => {
+  const key = openingKey(day);
+  try {
+    if (!isPostId(postId)) throw new Error(`Not a post id: ${postId}`);
+    if ((await redis.incrBy(key, 1)) !== 1) return;
+    try {
+      const puzzle = await getOrCreatePuzzle(day);
+      const comment = await reddit.submitComment({ id: postId, text: openingPrompt(puzzle), runAs: 'APP' });
+      try {
+        await comment.distinguish(true);
+      } catch (error) {
+        console.error('Could not pin the opening comment:', error);
+      }
+    } catch (error) {
+      await redis.del(key);
+      throw error;
+    }
+  } catch (error) {
+    console.error(`Opening comment for ${day} failed:`, error);
   }
 };
 
