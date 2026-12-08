@@ -1842,8 +1842,11 @@ export const generatedId = (i: number): string => `a${String(i + 1).padStart(2, 
  * character every day: their own skills (1-5, sum 9), stage, age and hidden
  * trait. The cast is shuffled and dealt from the top so that no two of the
  * 12 share a trait where possible (a character whose trait is already in
- * the day's deal is passed over while anybody else is left); a regular's
- * trait is not passed over, so a walk-in can share it. The CV line is one of
+ * the day's deal is passed over while anybody else is left). A regular's
+ * trait is held by one cast character too, and at most one of the 12 may be
+ * such a twin where possible: that keeps every character about as likely to
+ * turn up as any other, and a lobby from filling with repeats of the three
+ * traits players know best. The CV line is one of
  * the character's own and the rejection line one of the trait's, both picked
  * by day and character (like a regular's), so who is dealt never depends on
  * which line shows.
@@ -1859,11 +1862,14 @@ const buildGenerated = (
     rng,
     SKILLS.flatMap((s) => content.characters[s]).filter((c) => !regularNames.has(c.name))
   );
+  const regularTraits = new Set<string>(regulars.map((r) => r.quirk.id));
   const dealt: CharacterDef[] = [];
   const usedTraits = new Set<string>();
   while (dealt.length < GENERATED_PER_SHIFT) {
     const left = deck.filter((c) => !dealt.includes(c));
-    const character = left.find((c) => !usedTraits.has(c.traitId)) ?? left[0];
+    const fresh = left.filter((c) => !usedTraits.has(c.traitId));
+    const twinDealt = dealt.some((c) => regularTraits.has(c.traitId));
+    const character = fresh.find((c) => !twinDealt || !regularTraits.has(c.traitId)) ?? fresh[0] ?? left[0];
     if (character === undefined) throw new Error('Content has too few characters');
     dealt.push(character);
     usedTraits.add(character.traitId);

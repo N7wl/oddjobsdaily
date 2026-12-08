@@ -105,7 +105,7 @@ S2. One counted attempt per player per day; first submission is final.
   (2 in the lobby, 10 walk-ins). Generated = a character from the cast (no repeat within a day),
   who keeps their own name, role, stage in life and fixed skills (1-5, sum 9, the same every
   day: Mogger is always Nepo 5), their own fixed trait (the 12 are dealt so that no two of
-  them share a trait where possible; a walk-in can share a regular's) and one of their own
+  them share a trait where possible, and at most one of them shares a regular's) and one of their own
   three CV lines, each hinting at that trait. Ids are stable per day.
   Across the cast every skill build appears on 2 or 3 characters, so a day is as mixed as
   random dealing was. Regulars: OpenToWork Code 5 Logic 3 Nepo 1, Vibecoder 2/4/3,
