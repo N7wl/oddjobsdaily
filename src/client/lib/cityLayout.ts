@@ -51,11 +51,14 @@ export type District = {
 };
 
 // Tall landmarks stand at the back, low ones at the front; four either side of the tower.
+// A landmark's sign hangs at its roofline, right under any card on its roof. The card of the
+// building in front reaches up to 14px below a lot's centre, so a landmark with a post
+// roof in front of it has a roof of 20 or more; the two low ones stand in the front row.
 export const DISTRICTS: District[] = [
   { id: 'plaza', tag: 'office', label: 'RTO Plaza', spoken: 'the office plaza', lot: lotAt(-2, -2), roof: 36 },
-  { id: 'servers', tag: 'legacy', label: 'COBOL Crypt', spoken: 'the legacy server hall', lot: lotAt(-1, -1), roof: 18 },
-  { id: 'garage', tag: 'startup', label: 'Garage Unicorn', spoken: 'the startup garage', lot: lotAt(-2, 2), roof: 16 },
-  { id: 'suburb', tag: 'remote', label: 'Couch HQ', spoken: 'the remote suburb', lot: lotAt(-1, 3), roof: 20 },
+  { id: 'servers', tag: 'legacy', label: 'COBOL Crypt', spoken: 'the legacy server hall', lot: lotAt(-1, 3), roof: 18 },
+  { id: 'garage', tag: 'startup', label: 'Garage Unicorn', spoken: 'the startup garage', lot: lotAt(-2, 4), roof: 16 },
+  { id: 'suburb', tag: 'remote', label: 'Couch HQ', spoken: 'the remote suburb', lot: lotAt(-1, -1), roof: 20 },
   { id: 'meetings', tag: 'meetings', label: 'Sync Tank', spoken: 'the meeting block', lot: lotAt(1, -3), roof: 34 },
   { id: 'factory', tag: 'ai', label: 'Prompt Factory', spoken: 'the AI factory', lot: lotAt(2, 0), roof: 22 },
   { id: 'station', tag: 'oncall', label: '3am Station', spoken: 'the on-call station', lot: lotAt(1, 1), roof: 20 },
@@ -104,7 +107,7 @@ const OFFICE_LOTS: Lot[] = [
   lotAt(-1, -3),
   lotAt(-2, 0),
   lotAt(-1, 1),
-  lotAt(-2, 4),
+  lotAt(-2, 2),
   lotAt(1, -1),
   lotAt(2, 2),
   lotAt(1, 3),

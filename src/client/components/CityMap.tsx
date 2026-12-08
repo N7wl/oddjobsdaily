@@ -144,7 +144,7 @@ export const CityMap = ({ items, hour, applicants, selectedJobId, onTapPost }: C
                   key={d.id}
                   className="city-sign"
                   aria-hidden="true"
-                  style={{ left: at.x, top: at.y + 9 * g.unit, fontSize: 8.5 * g.slip }}
+                  style={{ left: at.x, top: at.y - d.roof * g.unit - 3 * g.slip, fontSize: 8.5 * g.slip }}
                 >
                   <span>{d.label}</span>
                 </p>
