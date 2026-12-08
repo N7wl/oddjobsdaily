@@ -87,6 +87,11 @@
     margin-top: -4%;
   }
 
+  /* under a band the face moves up, so the band covers the collar, not the smile */
+  .tcard-photo[data-band='true'] .portrait {
+    margin-top: -19%;
+  }
+
   .tcard-photo[data-open='true'],
   .cvcard-photo[data-open='true'] {
     box-shadow:

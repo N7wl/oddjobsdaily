@@ -108,7 +108,7 @@ export const SmallCard = ({ worker, state, use, picked = false, arriving = false
           <b>{skills.brains}</b>
         </span>
       </span>
-      <span className="tcard-photo" data-open={openToWork(worker)} aria-hidden="true">
+      <span className="tcard-photo" data-open={openToWork(worker)} data-band={band !== null} aria-hidden="true">
         <WorkerPortrait name={worker.name} age={worker.age} size={48} />
         {band !== null && (
           <span className="tcard-band" data-kind={bandKind}>
