@@ -5,6 +5,8 @@
 // Code keeps the old names (worker = applicant, job = job post, quirk =
 // hidden trait) so the engine and server change as little as possible.
 
+import type { Career } from './career.ts';
+
 /** Shown on screen as Code (muscle), Logic (brains), Nepo (charm). See SKILL_LABELS. */
 export type Skill = 'muscle' | 'brains' | 'charm';
 
@@ -288,6 +290,8 @@ export type CommunityStats = {
   day: string;
   players: number;
   avgScore: number;
+  /** score -> players with that score today ("You beat N%"); plays stored before it existed are not in it. */
+  scoreCounts: Record<string, number>;
   picks: Record<string, Record<string, number>>;
   workerUse: Record<string, number>;
   tomorrow: DayModifiers;
@@ -297,6 +301,8 @@ export type PlayerState = {
   username: string;
   streak: number;
   bestStreak: number;
+  /** Lifetime career (src/shared/career.ts). Junior Recruiter with zero when there is no record. */
+  career: Career;
   result: ShiftResult | null;
   assignments: Assignment[] | null;
 };

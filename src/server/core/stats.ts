@@ -6,7 +6,7 @@ import type {
   ShiftResult,
 } from '../../shared/types';
 import { toCount } from './guards';
-import { parsePickField, pickField, picksKey, statsKey, useKey } from './keys';
+import { parsePickField, pickField, picksKey, scoresKey, statsKey, useKey } from './keys';
 
 /** Ids of the day's regulars: the only applicants community modifiers touch. */
 export const regularIdsOf = (puzzle: Puzzle): string[] =>
@@ -47,17 +47,25 @@ const buildPicks = (
 export const getCommunity = async (puzzle: Puzzle): Promise<CommunityStats> => {
   const { day } = puzzle;
   const applicantIds = allApplicants(puzzle).map((w) => w.id);
-  const [stats, rawPicks, workerUse] = await Promise.all([
+  const [stats, rawPicks, workerUse, rawScores] = await Promise.all([
     redis.hGetAll(statsKey(day)),
     redis.hGetAll(picksKey(day)),
     loadWorkerUse(day, applicantIds),
+    redis.hGetAll(scoresKey(day)),
   ]);
+
+  const scoreCounts: Record<string, number> = {};
+  for (const [score, count] of Object.entries(rawScores)) {
+    const n = toCount(count);
+    if (n > 0 && Number.isFinite(Number(score))) scoreCounts[score] = n;
+  }
 
   const players = toCount(stats.players);
   return {
     day,
     players,
     avgScore: players > 0 ? Math.round(toCount(stats.scoreSum) / players) : 0,
+    scoreCounts,
     picks: buildPicks(puzzle, rawPicks),
     workerUse,
     tomorrow: computeModifiers(regularIdsOf(puzzle), workerUse),
@@ -76,6 +84,7 @@ export const recordPlay = async (
   const writes: Promise<number>[] = [
     redis.hIncrBy(statsKey(day), 'players', 1),
     redis.hIncrBy(statsKey(day), 'scoreSum', result.score),
+    redis.hIncrBy(scoresKey(day), String(result.score), 1),
   ];
   for (const job of result.jobs) {
     writes.push(

@@ -1,4 +1,11 @@
 import { context, reddit, redis } from '@devvit/web/server';
+import {
+  addShift,
+  careerFrom,
+  EMPTY_CAREER,
+  rankTitleFor,
+  type CareerRecord,
+} from '../../shared/career';
 import { scoreShift } from '../../shared/engine';
 import type {
   Assignment,
@@ -17,7 +24,7 @@ import {
   toCount,
   type StoredPlay,
 } from './guards';
-import { PLAYED_FIELD, playedKey, userKey } from './keys';
+import { careerClaimKey, PLAYED_FIELD, playedKey, userKey } from './keys';
 import { getCommunity, recordPlay } from './stats';
 
 export type Viewer = { userId: string | null; username: string };
@@ -69,6 +76,65 @@ const bumpStreak = async (userId: string, day: string): Promise<void> => {
   });
 };
 
+/** The lifetime record kept next to the streak; zero when there is none. */
+const readCareer = async (userId: string): Promise<CareerRecord> => {
+  const raw = await redis.hGetAll(userKey(userId));
+  return {
+    fees: toCount(raw.careerFees),
+    hires: toCount(raw.careerHires),
+    shifts: toCount(raw.careerShifts),
+    lastDay: raw.careerDay ?? '',
+    lastFees: toCount(raw.careerDayFees),
+  };
+};
+
+const CLAIM_TTL_SECONDS = 60 * 60 * 24 * 3;
+
+/**
+ * Adds today's shift to the career, once per player per day (addShift:
+ * never an archive day, never a day already counted). The claim counter
+ * makes two racing submits (another data version the same day) count once.
+ * Returns the new record, or null when nothing was added.
+ */
+const addToCareer = async (
+  userId: string,
+  day: string,
+  result: ShiftResult
+): Promise<CareerRecord | null> => {
+  const today = todayUtc();
+  const next = addShift(await readCareer(userId), day, today, result);
+  if (!next) return null;
+  const claim = careerClaimKey(day, userId);
+  if ((await redis.incrBy(claim, 1)) !== 1) return null;
+  await redis.expire(claim, CLAIM_TTL_SECONDS);
+  await redis.hSet(userKey(userId), {
+    careerFees: String(next.fees),
+    careerHires: String(next.hires),
+    careerShifts: String(next.shifts),
+    careerDay: next.lastDay,
+    careerDayFees: String(next.lastFees),
+  });
+  return next;
+};
+
+/**
+ * Sets the player's user flair in this subreddit to their rank title. Runs
+ * as the app account, so it needs the app to be a moderator with flair
+ * permission there. Never awaited by the submit: any failure (no
+ * subreddit, no permission, the call throwing) is logged and dropped.
+ */
+const setRankFlair = (username: string, fees: number): void => {
+  const subredditName = context.subredditName;
+  if (!subredditName) return;
+  try {
+    reddit
+      .setUserFlair({ subredditName, username, text: rankTitleFor(fees) })
+      .catch((error: unknown) => console.error('Rank flair not set:', error));
+  } catch (error) {
+    console.error('Rank flair not set:', error);
+  }
+};
+
 export const getPlayerState = async (
   viewer: Viewer,
   day: string
@@ -78,18 +144,21 @@ export const getPlayerState = async (
       username: viewer.username,
       streak: 0,
       bestStreak: 0,
+      career: careerFrom(EMPTY_CAREER),
       result: null,
       assignments: null,
     };
   }
-  const [play, streak] = await Promise.all([
+  const [play, streak, career] = await Promise.all([
     getStoredPlay(day, viewer.userId),
     readStreak(viewer.userId),
+    readCareer(viewer.userId),
   ]);
   return {
     username: viewer.username,
     streak: liveStreak(streak, todayUtc()),
     bestStreak: streak.bestStreak,
+    career: careerFrom(career),
     result: play?.result ?? null,
     assignments: play?.assignments ?? null,
   };
@@ -141,7 +210,12 @@ export const submitShift = async (
       JSON.stringify(fresh)
     );
     if (won === 1) {
-      await Promise.all([recordPlay(day, fresh.result), bumpStreak(userId, day)]);
+      const [, , career] = await Promise.all([
+        recordPlay(day, fresh.result),
+        bumpStreak(userId, day),
+        addToCareer(userId, day, fresh.result),
+      ]);
+      if (career) setRankFlair(viewer.username, career.fees);
       play = fresh;
     } else {
       play = (await getStoredPlay(day, userId)) ?? fresh;

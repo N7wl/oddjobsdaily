@@ -1,3 +1,4 @@
+import type { Career } from '../../shared/career.ts';
 import type {
   Assignment,
   ChemistryHit,
@@ -139,10 +140,24 @@ const isShiftResult = (v: unknown): v is ShiftResult =>
   v.stars <= 3 &&
   isArrayOf(v.jobs, isJobResult);
 
+const isCareer = (v: unknown): v is Career =>
+  isRec(v) &&
+  isNum(v.fees) &&
+  isNum(v.hires) &&
+  isNum(v.shifts) &&
+  isNum(v.rank) &&
+  isStr(v.title) &&
+  (v.nextTitle === null || isStr(v.nextTitle)) &&
+  (v.nextAt === null || isNum(v.nextAt)) &&
+  isNum(v.progress) &&
+  isStr(v.lastDay) &&
+  isNum(v.lastFees);
+
 const isPlayer = (v: unknown): v is PlayerState =>
   isRec(v) &&
   isNum(v.streak) &&
   isNum(v.bestStreak) &&
+  isCareer(v.career) &&
   (v.result === null || isShiftResult(v.result)) &&
   (v.assignments === null || isArrayOf(v.assignments, isAssignment));
 
@@ -151,6 +166,8 @@ const isCommunity = (v: unknown): v is CommunityStats =>
   isStr(v.day) &&
   isNum(v.players) &&
   isNum(v.avgScore) &&
+  isRec(v.scoreCounts) &&
+  Object.values(v.scoreCounts).every(isNum) &&
   isRec(v.picks) &&
   Object.values(v.picks).every(isRec) &&
   isRec(v.workerUse) &&

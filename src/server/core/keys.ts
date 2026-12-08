@@ -94,8 +94,18 @@ import { teamKey } from '../../shared/engine';
  *                                       odd-jobs posts still resolve their day.
  *   user:{userId}               hash    streak, bestStreak, lastDay. A second
  *                                       play on the same day (another version)
- *                                       does not move the streak.
+ *                                       does not move the streak. Also the
+ *                                       career: careerFees, careerHires,
+ *                                       careerShifts, careerDay (last day
+ *                                       counted), careerDayFees (what it added).
+ *   career:claim:{day}:{userId} string  counter; 1 = this day's shift was added
+ *                                       to the career (once per player per day,
+ *                                       whatever the version). 3-day TTL.
  *
+ * Per-day, versioned like stats:
+ *
+ *   scores:{V}:{day}            hash    score -> players with that score, for
+ *                                       "You beat N% of today's recruiters".
  * {day} is the UTC date string, {userId} is context.userId (t2_...).
  * Modifiers for day D come from D-1's puzzle and use counts of its 3 regulars
  * under the same version; with no such puzzle for D-1 there are none (so the
@@ -113,6 +123,9 @@ export const MISSED = 'missed';
 export const PICK_SEPARATOR = '|';
 
 export const puzzleKey = (day: string): string => `puzzle:${V}:${day}`;
+export const scoresKey = (day: string): string => `scores:${V}:${day}`;
+export const careerClaimKey = (day: string, userId: string): string =>
+  `career:claim:${day}:${userId}`;
 export const statsKey = (day: string): string => `stats:${V}:${day}`;
 export const picksKey = (day: string): string => `picks:${V}:${day}`;
 export const useKey = (day: string): string => `use:${V}:${day}`;
