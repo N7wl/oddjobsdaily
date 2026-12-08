@@ -30,12 +30,23 @@ R1. Hours 0-7 (0 = 9am). Shift ends after hour 7. A post can be sent to at hour 
     arrives <= h < arrives + patience. One send per post.
 R2. Skills 1-5. Generated applicants' skills sum to 9. Effective skill = base + trait mod (if the
     post has the trait's tag) + status mod (burntOut -1, firedUp +1). Never below 0.
-R3. Normal post (team false, slots 1 or 2): send 1..slots applicants; EACH is judged alone:
-    shortfall = sum over needed skills of max(0, need - effective). 0 great (hired, 100% pay),
-    1 ok (hired, 60%), 2+ rejected (0). Earned per applicant = round(pay * pct).
+R3. Fit and the roll. fit % = round(100 * sum over needed skills of min(effective, need) /
+    sum of needs). The fit is the chance of a hire: a send rolls a whole number 0-99 and is
+    hired when roll < fit, so 100 always hires and 0 never does. Ratings: great = hired at
+    100% fit, ok = hired on a roll below 100%, rejected = roll >= fit. Hired pays the full
+    fee, rejected pays 0. Before sending the player sees only the word clues for the needs
+    (some, solid, heavy); the numbers, the fit % and the roll show on the report card.
+R3a. Normal post (team false, slots 1 or 2): send 1..slots applicants; EACH is judged alone,
+    with a fit and a roll of their own. Earned per applicant = pay if hired, else 0.
+R3b. Same luck for everyone. Every post of a day has `roll`, a seed hashed from the day and
+    the post id (it does not consume the day's generation stream). A send's roll =
+    floor(100 * first number of mulberry32(hash(seed + ":" + sorted applicant ids joined by
+    "+"))). On a normal post the ids are the one applicant judged; on the team post all
+    three. The same send gives every player the same result, every time. `Outcome` carries
+    `fit` and `roll`.
 R4. Team post (team true, slots 3, exactly one per shift): send exactly 3. Team skill = sum of
-    the three effective skills. Same shortfall scale, one rating for all three: all hired or all
-    rejected. Earned = round(pay * pct) once.
+    the three effective skills. One fit, one roll and one rating for all three: all hired or
+    all rejected. Earned = pay once if hired.
 R5. Interview: every applicant sent at hour h is busy hours h..h+duration-1 and the result is
     known at hour h+duration (report card then). Results still running at 5pm show on the result screen.
 R6. Hired applicants leave for good. Rejected applicants are back in the lobby at h+duration,
@@ -48,8 +59,18 @@ W3. An empty queue brings nobody. Walk-ins never arrive any other way.
 C1. Chemistry (CHEMISTRY_ENABLED): for each ChemistryRule whose traits a and b are both in one
     send, add `bonus` to that post's earned. A post's earned never goes below 0. Each applicant
     pair counts at most once per rule. Applies on 2-slot posts and the team post only.
-S1. score = sum of post earned. perfectScore = exact best with full knowledge, walk-ins and
-    chemistry (when enabled) included. score can never exceed perfectScore. Stars 85/60/35%.
+S1. score = sum of post earned. perfectScore = exact best with full knowledge, walk-ins,
+    rolls and chemistry (when enabled) included: the best possible shift with the day's luck.
+    Scoring and the solver read one outcome function (`outcomeFor`), so score can never
+    exceed perfectScore. Stars at 90/75/50% of perfect, set so that a sensible player who
+    cannot see the luck (`src/shared/sensible.ts`: always sends the best visible fit of at
+    least 50%) averages about 2 stars over 60 days (2.02 with chemistry on, 2.12 off).
+S1a. The reveal (client). A report card about a send shows the exact needs next to what the
+    applicant really had and the fit % in large type, then a field whose green part is the
+    left fit % of its width (so exactly fit % of its area). A ball bounces for 2.5 s, slowing
+    down, and rests at x = (roll + 0.5)% of the width: in green exactly when roll < fit. Then
+    the stamp, the fee and the line appear. A tap shows the ball at rest at once; reduced
+    motion starts there. The result screen lists each post's fit % and whether the roll hit.
 S2. One counted attempt per player per day; first submission is final.
 
 ## Daily generation (deterministic from the UTC day)
@@ -64,8 +85,9 @@ S2. One counted attempt per player per day; first submission is final.
   Across the cast every skill build appears on 2 or 3 characters, so a day is as mixed as
   random dealing was. Regulars: OpenToWork Code 5 Logic 3 Nepo 1, Vibecoder 2/4/3,
   Larper 1/3/5.
-- Quality gate as v3 (retry with salt+1): tune thresholds so a careful player can reach 3 stars
-  and greedy lands roughly 45-85% of perfect. Generation under 2 s on a laptop.
+- Quality gate as v3 (retry with salt+1): perfect is at least 60% of the fees on offer and the
+  greedy player, who knows the traits and the rolls, lands at 45-90% of perfect (the upper
+  limit was 82% before the roll rule). Generation under 2 s on a laptop.
 - Status: community modifiers apply to the 3 regulars only (most used yesterday = burntOut,
   least used = firedUp).
 

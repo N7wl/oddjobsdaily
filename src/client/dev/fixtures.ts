@@ -3,7 +3,7 @@
 // day's content is. Add &live to the preview URL to see the day's real
 // generated puzzle instead. Never bundled into the app.
 import { CHARACTERS, REGULARS, TRAITS as TRAIT_DEFS } from '../../shared/content';
-import { generatePuzzle, solvePerfect } from '../../shared/engine';
+import { generatePuzzle, outcomeFor, solvePerfect } from '../../shared/engine';
 import type { Assignment, CharacterDef, Puzzle, Role, ShiftJob, ShiftWorker, Skill, Tag, WorkerStatus } from '../../shared/types';
 
 export const FIXTURE_DAY = '2026-12-08';
@@ -238,7 +238,7 @@ const post = (
   lines,
 });
 
-const JOBS: ShiftJob[] = [
+const POSTS: ShiftJob[] = [
   post(
     'j01',
     'Entry-Level Backend Dev',
@@ -469,6 +469,58 @@ const JOBS: ShiftJob[] = [
   ),
 ];
 
+/**
+ * How the scripted sends (FIXTURE_MOVES) are meant to end. Hiring is a roll
+ * against the fit %, seeded per post, so each post gets the first seed under
+ * which the real engine gives these results: the preview never fakes an
+ * outcome, it picks its luck. A fate the fit rules out (a rejection at 100%)
+ * is left to the engine.
+ */
+const FATES: Record<string, [string[], 'hired' | 'rejected'][]> = {
+  j01: [[['a01'], 'rejected']],
+  j02: [
+    [['a02'], 'hired'],
+    [['larper'], 'hired'],
+  ],
+  j03: [[['vibecoder'], 'hired']],
+  j05: [[['a01', 'a03', 'opentowork'], 'hired']],
+  j06: [[['a05'], 'rejected']],
+  j07: [
+    [['a07'], 'hired'],
+    [['a08'], 'rejected'],
+  ],
+  j09: [
+    [['a04'], 'hired'],
+    [['a06'], 'hired'],
+  ],
+  j10: [[['a10'], 'rejected']],
+  j11: [[['a05'], 'hired']],
+  j12: [[['a09'], 'hired']],
+};
+
+const EVERYONE = [...LOBBY, ...WALK_INS];
+
+const fated = (job: ShiftJob): ShiftJob => {
+  const fates = (FATES[job.id] ?? []).map(([ids, want]) => ({
+    members: ids.flatMap((id) => EVERYONE.filter((w) => w.id === id)),
+    want,
+  }));
+  const possible = fates.filter(({ members, want }) => {
+    const { fit } = outcomeFor(members, job);
+    return want === 'hired' ? fit > 0 : fit < 100;
+  });
+  for (let seed = 1; seed < 20_000; seed++) {
+    const candidate: ShiftJob = { ...job, roll: seed };
+    const fits = possible.every(
+      ({ members, want }) => (outcomeFor(members, candidate).rating === 'rejected') === (want === 'rejected')
+    );
+    if (fits) return candidate;
+  }
+  return job;
+};
+
+const JOBS: ShiftJob[] = POSTS.map(fated);
+
 // ---------------------------------------------------------------------------
 // ?stress: every text at the longest the spec allows
 // ---------------------------------------------------------------------------
@@ -573,7 +625,7 @@ export const FIXTURE_MOVES: Assignment[] = [
   // 1pm: Fullstack (hired) and Leetcoder (rejected) share a post; two interns.
   { jobId: 'j07', workerIds: ['a07', 'a08'], hour: 4 },
   { jobId: 'j09', workerIds: ['a04', 'a06'], hour: 4 },
-  // 2pm: Intern and the AI tools (rejected), Quant on pipeline duty (hired, just).
+  // 2pm: Intern and the AI tools (rejected), Quant on pipeline duty (hired on a roll).
   { jobId: 'j10', workerIds: ['a10'], hour: 5 },
   { jobId: 'j11', workerIds: ['a05'], hour: 5 },
   // 3pm: Mogger and the clients (hired).

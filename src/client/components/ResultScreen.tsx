@@ -21,6 +21,7 @@ import {
 } from '../lib/format';
 import { NeedBars } from './NeedBars';
 import { RatingStamp } from './RatingStamp';
+import { RollStrip } from './RollArena';
 import { STAR_GAP_MS, Stars } from './Stars';
 import { WorkerPortrait } from './WorkerPortrait';
 
@@ -103,6 +104,7 @@ const OutcomeBlock = ({ puzzle, job, outcome, worker }: OutcomeBlockProps) => {
         </span>
       </div>
       <p className="m-0 mt-1 text-[14px] leading-[19px]">{outcome.line}</p>
+      <RollStrip fit={outcome.fit} roll={outcome.roll} />
       {had !== null && (
         <div className="mt-[6px]">
           <NeedBars needs={job.needs} have={had} who={name} />
@@ -134,7 +136,8 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
   const who = sent.length > 0 ? teamLabel(sent.map((w) => w.name)) : null;
   const panelId = `reveal-${jr.jobId}`;
   const team = job?.team === true;
-  const teamRating = jr.outcomes[0]?.rating ?? 'rejected';
+  const teamOutcome = team ? jr.outcomes[0] : undefined;
+  const teamRating = teamOutcome?.rating ?? 'rejected';
   const stamps = team ? jr.outcomes.slice(0, 1) : jr.outcomes;
   const teamHad = team && job !== undefined && sent.length > 0 ? reallyHad(puzzle, jr.workerIds, job.id) : null;
   const chemistry = jr.chemistry;
@@ -166,6 +169,15 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
             </span>
           ) : (
             <span className="label text-steel">Nobody sent</span>
+          )}
+          {stamps.length > 0 && (
+            <span className="result-rolls label">
+              {stamps.map((o) => (
+                <span key={o.workerId} className="result-roll" data-hit={o.roll < o.fit}>
+                  {o.fit}% fit, roll {o.roll < o.fit ? 'hit' : 'missed'}
+                </span>
+              ))}
+            </span>
           )}
           <span className="sr-only">{who !== null ? `Sent ${who}.` : ''}</span>
         </span>
@@ -217,6 +229,7 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
                 </span>
               </div>
               <p className="m-0 mt-1 text-[14px] leading-[19px]">{jr.line}</p>
+              {teamOutcome !== undefined && <RollStrip fit={teamOutcome.fit} roll={teamOutcome.roll} />}
               {teamHad !== null && (
                 <div className="mt-[6px]">
                   <p className="label m-0 mb-[3px] text-steel">Needed against the team&apos;s total</p>

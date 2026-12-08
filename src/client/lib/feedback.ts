@@ -164,6 +164,16 @@ const cardsOfReport = ({ job, result, at }: Report): ReportCard[] => {
   });
 };
 
+/**
+ * The roll behind a card: the fit % and the number rolled. One for the whole
+ * team on the team post. Null on a post nobody was sent to.
+ */
+export const cardRoll = (card: ReportCard): { fit: number; roll: number } | null => {
+  if (card.kind === 'missed') return null;
+  const outcome = card.kind === 'applicant' ? card.outcome : card.result.outcomes[0];
+  return outcome ? { fit: outcome.fit, roll: outcome.roll } : null;
+};
+
 /** How many people a card hired (each hire may bring a walk-in). */
 const hiresOn = (card: ReportCard): number => (hired(card.rating) ? card.workerIds.length : 0);
 
@@ -256,12 +266,12 @@ export const plusMoney = (n: number): string => (n < 0 ? `-${money(-n)}` : `+${m
 export type CardMoney = { earned: string; of: string | null };
 
 /**
- * "+$24" and "of $40". A great result earns the full fee, so it shows just
+ * "+$40", or "+$0" and "of $40". A hire earns the full fee, so it shows just
  * "+$40"; missed and rejected show "+$0" and "of $40".
  */
 export const cardMoney = (earned: number, fee: number, rating: Rating): CardMoney => ({
   earned: plusMoney(earned),
-  of: rating === 'great' ? null : `of ${money(fee)}`,
+  of: hired(rating) ? null : `of ${money(fee)}`,
 });
 
 /** The card's money as one line: "+$24 of $40" or "+$40". */

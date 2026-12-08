@@ -280,7 +280,9 @@ const view = () => {
     // The report moment: "Next hour" brings results back.
     const { hour, index } = findCard(cardScene);
     pressNext(150);
-    for (let i = 0; i < index; i++) click('.report-layer', 400 + i * 150);
+    // In motion a card first rolls: one tap shows its result, the next moves on.
+    const taps = params.has('still') ? index : index * 2;
+    for (let i = 0; i < taps; i++) click('.report-layer', 400 + i * 150);
     return play(hour, hour);
   }
   switch (scene) {

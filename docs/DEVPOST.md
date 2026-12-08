@@ -36,14 +36,23 @@ trait tied to one tag. On a post with that tag it adds 2 or takes away 2. The CV
 at it. "Camera off since 2021. Mic off since 2022." is not someone to send to a post tagged
 "Lots of meetings".
 
+Hiring is a roll you can watch. How much of a post's needs an applicant covers is the fit %,
+and the fit % is the chance of a hire. When the interview comes back, the report card shows
+the real needs next to the applicant's real numbers and the fit % in large type. Under it is
+a field whose green part is exactly that share of its area. A ball bounces around, slows
+down and comes to rest in green (hired) or outside it (rejected). The luck is the same for
+everyone: the roll comes from the day, the post and the people sent, so the same send gives
+every player the same result.
+
 You send applicants to interviews. They are away for 1 to 3 hours. A hired applicant leaves
 for good, earns you the fee and frees the seat for the next walk-in. A rejected applicant
 comes back with a feedback line that reveals the trait, and you can send them somewhere
 better. Normal posts take 1 or 2 people and judge each one alone. One team post per shift
 takes exactly 3 people and judges their combined skills.
 
-Your score is the fees you earned against the exact perfect score for the day. Stars are
-awarded at 85%, 60% and 35% of perfect.
+Your score is the fees you earned against the exact perfect score for the day, which is the
+best possible shift with that day's luck. Stars are awarded at 90%, 75% and 50% of perfect.
+A player who always sends the best visible fit averages about 2 stars.
 
 - Certain pairs of traits have chemistry when they are sent to the same post, which adds a bonus or a penalty and a line on the result screen. TODO: KEEP THIS BULLET ONLY IF CHEMISTRY IS IN THE SUBMITTED BUILD.
 
@@ -55,7 +64,8 @@ awarded at 85%, 60% and 35% of perfect.
   hour".
 - A post gives clues, not numbers: each needed skill reads "some", "solid" or "heavy". Tags,
   pay, interview length and time left are on every post, and every report shows the exact
-  need against what the applicant had, so each interview teaches the next one. The other
+  need against what the applicant had, the fit % and the roll, so each interview teaches the
+  next one. The other
   secret is the trait, and the CV line is its clue.
 - A wrong guess is not wasted. The rejected applicant comes back, the feedback line is a
   joke, and the trait is now known for the rest of the shift.

@@ -12,16 +12,16 @@ export const skillInitial = (skill: Skill): string => SKILL_LABELS[skill].charAt
 /** The stamp on a report card and on the result sheet. */
 export const RATING_LABEL: Record<Rating, string> = {
   great: 'HIRED',
-  ok: 'HIRED, JUST',
+  ok: 'HIRED',
   rejected: 'REJECTED',
   missed: 'MISSED',
 };
 
 /** What the rating meant for the fee, in a few plain words. */
 export const RATING_NOTE: Record<Rating, string> = {
-  great: 'Great fit. Full fee.',
-  ok: 'Close enough. 60% of the fee.',
-  rejected: 'Not a fit. No fee.',
+  great: 'A 100% fit: no luck needed. Full fee.',
+  ok: 'The roll landed in green. Full fee.',
+  rejected: 'The roll landed outside green. No fee.',
   missed: 'Nobody was sent. No fee.',
 };
 

@@ -55,35 +55,55 @@ Most scenes also have a 1024x768 version in the same folder.
   send can be called back until you advance the clock.
 - Sent applicants are away for the interview, which takes 1 to 3 hours. They cannot be sent
   anywhere else during that time.
-- Press "Next hour" to advance. Report cards show what you heard back. The board also lists
+- Press "Next hour" to advance. Report cards show what you heard back: the fit % and the
+  roll that decided it. The board also lists
   the titles of the posts that arrive next hour. On the last hour the button reads "End
   shift" and submits.
 - A hired applicant leaves for good. The next walk-in in the queue takes the seat at the hour
   the interview ends. A hire that ends at 5pm brings nobody.
 - A rejected applicant comes back to the lobby with a feedback line that reveals the trait.
   You can send them again to a post that suits them better.
-- A normal post has 1 or 2 openings. Each person you send is judged alone, and each hire pays
-  the fee.
+- A normal post has 1 or 2 openings. Each person you send is judged alone, with a roll of
+  their own, and each hire pays the fee.
 - One post per shift is a team post. It takes exactly 3 people. Their skills are added up
-  and judged together, so all three are hired or all three are rejected. It pays its fee
-  once.
+  and judged together with one roll, so all three are hired or all three are rejected. It
+  pays its fee once.
 - A post that closes before you send anyone is missed.
 - A "?" button in the header shows the four how-to-play tips again.
 
-### Ratings and pay
+### Fit, the roll and pay
 
-A person's skill on a post is their base skill, plus or minus 2 if their trait matches one of
-the post's tags, plus or minus 1 if they are fired up or burnt out today. The shortfall is how
-far that falls below the post's needs, added up over the needed skills.
+Before you send, a post shows only word clues for what it needs. Hiring is then a roll
+against the fit.
 
-| Shortfall | Stamp       | Fee earned |
-| --------- | ----------- | ---------- |
-| 0         | Hired       | 100%       |
-| 1         | Hired, just | 60%        |
-| 2 or more | Rejected    | 0          |
-| Not sent  | Missed      | 0          |
+- **Fit %.** A person's skill on a post is their base skill, plus or minus 2 if their trait
+  matches one of the post's tags, plus or minus 1 if they are fired up or burnt out today.
+  For each skill the post needs, the person covers their skill or the need, whichever is
+  lower. The fit is what they cover, added up, as a share of what the post needs, rounded to
+  a whole percent. Skill above a need does not make up for another skill. Example: a post
+  needs Code 4 and Logic 3, the applicant has Code 2 and Logic 4, so the fit is
+  (2 + 3) / 7 = 71%. On the team post the three people's skills are added up first.
+- **The roll.** The fit % is the chance of a hire. Each send rolls a whole number from 0 to
+  99 and is hired when the number is below the fit. A 100% fit always hires. A 0% fit never
+  does.
+- **Same luck for everyone.** The roll is not random on your device. It comes from the day,
+  the post and the people sent, so the same send gives every player the same result, every
+  time.
+
+| Result                   | Stamp    | Fee earned |
+| ------------------------ | -------- | ---------- |
+| Roll below the fit %     | Hired    | 100%       |
+| Roll at or above the fit | Rejected | 0          |
+| Nobody sent              | Missed   | 0          |
 
 Your score is the total of the fees earned.
+
+When an interview comes back, its report card shows the post's exact needs next to what the
+applicant really had, and the fit % in large type. Below that is a field whose green part is
+exactly the fit % of its area. A ball bounces around, slows down and comes to rest on the
+spot the roll picked: in green is a hire, outside is a rejection. Then the stamp and the
+line appear. A tap skips the animation. With reduced motion the ball is shown at rest at
+once.
 
 - Certain pairs of traits have chemistry when they are sent to the same post, which adds a bonus or a penalty to that post's fee and a line on the result screen (switch: `CHEMISTRY_ENABLED` in `src/shared/config.ts`). TODO: KEEP THIS BULLET ONLY IF CHEMISTRY IS IN THE SUBMITTED BUILD.
 
@@ -93,10 +113,14 @@ Stars compare your score with the day's perfect score.
 
 | Score                  | Stars |
 | ---------------------- | ----- |
-| 85% of perfect or more | 3     |
-| 60% of perfect or more | 2     |
-| 35% of perfect or more | 1     |
-| Below 35%              | 0     |
+| 90% of perfect or more | 3     |
+| 75% of perfect or more | 2     |
+| 50% of perfect or more | 1     |
+| Below 50%              | 0     |
+
+The perfect score is the best possible shift with the day's luck known. Nobody can see the
+luck while playing, so the thresholds are set for a player who cannot: over 60 simulated
+days, a player who always sends the best visible fit averages about 2 stars.
 
 ### One attempt per day
 
@@ -106,13 +130,10 @@ during a shift is saved on the device, so closing the post does not lose it.
 
 A logged-out player can still play. The result is scored on the device only and is not saved.
 
-When an interview ends, its report card shows the post's exact needs against what the
-applicant really had. That is how you learn what "solid" meant.
-
 After the shift you get the result screen. It shows stars, your score against the perfect
-score and your streak. Below that is every post: who you sent, the stamp and line for each
-person, the post's needs against what each person really had, and each trait with a note on
-whether it counted. From 5 players on, each post also shows how many players sent the same
+score and your streak. Below that is every post: who you sent, the fit % and whether the
+roll hit, the stamp and line for each person, the post's needs against what each person
+really had, and each trait with a note on whether it counted. From 5 players on, each post also shows how many players sent the same
 people. The screen ends with a teaser for tomorrow and the number of players and their
 average score. One button posts a spoiler-free summary as a comment on the post.
 
@@ -131,12 +152,14 @@ average score. One button posts a spoiler-free summary as a comment on the post.
   or 2 hours.
 - A normal post is not used again on the next 2 days. A team post is not used again on the
   next 3 days.
+- Each post of the day gets a roll seed made from the date and the post. A send's roll comes
+  from that seed and the people sent, so it is the same for every player.
 - An exact solver works out the best possible score with full knowledge of the day, walk-ins
-  included. That is the perfect score shown on the result screen.
+  and rolls included. That is the perfect score shown on the result screen.
 - A quality gate checks each generated day. The perfect score must be at least 60% of the
-  total fees on offer. A simple greedy player must score between 45% and 82% of perfect. The
-  greedy player knows the traits and, each hour, gives every open post the best people who
-  are free. If a day fails, the generator tries again with a new seed, up to 24 tries, and
+  total fees on offer. A simple greedy player must score between 45% and 90% of perfect. The
+  greedy player knows the traits and the rolls and, each hour, gives every open post the best people who
+  are free. If a day fails, the generator tries again with a new seed, up to 16 tries, and
   keeps the closest one if none pass.
 - The server generates each day's shift once and stores it in Redis. After that it is frozen
   for that day.

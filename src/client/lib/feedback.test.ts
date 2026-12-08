@@ -163,7 +163,7 @@ void test('card money: the full fee shows alone, anything less shows what it was
   assert.equal(plusMoney(0), '+$0');
   assert.equal(plusMoney(-10), '-$10');
   assert.deepEqual(cardMoney(40, 40, 'great'), { earned: '+$40', of: null });
-  assert.deepEqual(cardMoney(24, 40, 'ok'), { earned: '+$24', of: 'of $40' });
+  assert.deepEqual(cardMoney(40, 40, 'ok'), { earned: '+$40', of: null });
   assert.equal(cardMoneyText(cardMoney(0, 40, 'rejected')), '+$0 of $40');
   assert.equal(cardMoneyText(cardMoney(0, 60, 'missed')), '+$0 of $60');
   assert.equal(cardMoneyText(cardMoney(40, 40, 'great')), '+$40');
