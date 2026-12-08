@@ -81,6 +81,7 @@ const isJob = (v: unknown): v is ShiftJob =>
   Object.values(v.needs).every(isNum) &&
   SLOTS.includes(v.slots) &&
   typeof v.team === 'boolean' &&
+  (v.tier === undefined || v.tier === 'normal' || v.tier === 'big') &&
   isNum(v.duration) &&
   isNum(v.pay) &&
   isRec(v.lines) &&

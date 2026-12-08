@@ -253,6 +253,124 @@
     font-weight: 700;
   }
 
+  /* the Big Tech post: a golden tower, two slips tall when its district has
+     the room. The art is an svg behind the text; the button keeps its
+     footprint as the tap target. */
+  .map-pin[data-tier='big'] {
+    z-index: 4;
+  }
+
+  .map-slip[data-tier='big'] {
+    height: 100%;
+    gap: 1px;
+    border-radius: 3px;
+    background: none;
+    box-shadow: none;
+    filter: drop-shadow(0 2px 0 rgb(11 19 40 / 0.4));
+  }
+
+  .map-slip[data-tier='big'][data-tall='true'] {
+    justify-content: flex-start;
+    padding-top: 17px;
+    gap: 3px;
+  }
+
+  .map-slip[data-tier='big'] > :not(.map-tower-art) {
+    position: relative;
+  }
+
+  .map-slip[data-tier='big']::before {
+    display: none;
+  }
+
+  .map-tower-art {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+  }
+
+  .map-tower-body {
+    fill: var(--color-lanyard);
+    stroke: var(--color-tower);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  .map-tower-mast {
+    stroke: var(--color-tower);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+
+  .map-tower-windows {
+    stroke: #fff3c4;
+    stroke-width: 2.5;
+    stroke-dasharray: 4 3;
+    opacity: 0.9;
+  }
+
+  .map-tower-tag {
+    padding: 0 4px;
+    border-radius: 3px;
+    background: var(--color-tower);
+    color: var(--color-lanyard);
+    font-family: var(--font-label);
+    font-size: 9px;
+    line-height: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .map-tower-name {
+    max-width: 52px;
+    overflow: hidden;
+    font-family: var(--font-display);
+    font-size: 10.5px;
+    line-height: 12px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  .map-slip[data-tier='big'] .map-slip-pay,
+  .map-slip[data-tier='big'] .map-slip-left {
+    padding: 0 3px;
+    border-radius: 3px;
+    background: rgb(255 255 255 / 0.86);
+  }
+
+  .map-slip[data-tier='big'][data-last='true'] .map-tower-body {
+    stroke: var(--color-rejected);
+    stroke-width: 2.5;
+  }
+
+  .map-slip[data-tier='big'][data-state='sent'] .map-tower-body,
+  .map-slip[data-tier='big'][data-state='out'] .map-tower-body {
+    stroke: var(--color-cobalt);
+    stroke-width: 2.5;
+  }
+
+  .map-slip[data-tier='big'][data-state='sent'],
+  .map-slip[data-tier='big'][data-state='out'] {
+    background: none;
+    box-shadow: none;
+  }
+
+  .map-slip[data-tier='big'][data-selected='true'] {
+    box-shadow: none;
+    outline: 3px solid var(--color-cobalt);
+    outline-offset: 2px;
+  }
+
+  .city-soon[data-tier='big'] {
+    border-color: #a86b00;
+    background: rgb(255 200 61 / 0.45);
+    color: var(--color-ink);
+    opacity: 0.9;
+  }
+
   /* next hour's post: a dimmed marker where its slip will be pinned */
   .city-soon {
     z-index: 2;

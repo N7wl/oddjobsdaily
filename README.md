@@ -126,6 +126,11 @@ average score. One button posts a spoiler-free summary as a comment on the post.
 - The 12 new applicants of a day are characters from the cast. Each gets three skills that
   add up to 9, a trait, a short description and a CV line that can hint at the trait. No
   character appears twice in a day.
+- Every company in the game is a fictional parody. None of them is a real company.
+- Exactly 1 post a day is a Big Tech post, from 10 posts at 5 parody tech giants (Gooble,
+  Macrohard, Facebork, Netflicks, Amason). It has one opening, pays 2.5 to 3 times a normal
+  post and asks for far more than anyone has, so even the best applicant is a long shot. On
+  the map it is a tall golden tower. A Big Tech post is not used again on the next 3 days.
 - The day gets 12 to 14 posts, and exactly 1 of them is the team post. 2 or 3 posts arrive at
   9am, at most 3 arrive per hour, and none arrive in the last hour. Each post stays open for 1
   or 2 hours.

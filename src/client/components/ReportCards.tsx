@@ -163,7 +163,11 @@ const ReportLayer = ({
             )}
             <h3 className="m-0 min-w-0 flex-1 font-display text-[16px] leading-[20px] font-bold">
               {who.length > 0 ? teamLabel(who.map((w) => w.name)) : 'Nobody sent'}
-              <span className="report-post"> · {job.title}</span>
+              <span className="report-post">
+                {' '}
+                · {job.tier === 'big' ? `Big Tech, ${job.client}: ` : ''}
+                {job.title}
+              </span>
             </h3>
           </div>
           <p className="m-0 mt-[5px] text-[14px] leading-[19px]">{card.line}</p>

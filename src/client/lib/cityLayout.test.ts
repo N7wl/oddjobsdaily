@@ -202,3 +202,34 @@ void test('a route runs from the tower to the building along the streets', () =>
     }
   }
 });
+
+void test('the Big Tech post is a tall tower: both spots of one district, shared with nobody', () => {
+  const big = (id: string, tag: Tag, arrives: number): ShiftJob => ({ ...post(id, tag, arrives, 2), tier: 'big' });
+  const garage = DISTRICTS.findIndex((d) => d.id === 'garage');
+  // Its own district is free: the tower stands there, on the upper spot, and holds the lower one too.
+  const alone = withJobs([big('g', 'startup', 0), post('a', 'startup', 0, 2), post('b', 'startup', 1, 2)]);
+  for (let h = 0; h <= 1; h++) {
+    const items = cityItems(alone, h, []);
+    const tower = items.find((i) => i.job.id === 'g');
+    assert.equal(tower?.tall, true);
+    assert.deepEqual(tower?.at, { district: garage, spot: 0 });
+    const others = items.filter((i) => i.job.id !== 'g' && i.at !== null);
+    assert.ok(others.length > 0 && others.every((i) => !i.tall && i.at?.district !== garage), `a slip under the tower at hour ${h}`);
+  }
+  // One spot of its district is taken first: the tower borrows the nearest district with both free.
+  const late = withJobs([post('a', 'startup', 0, 2), big('g', 'startup', 1)]);
+  const moved = cityItems(late, 1, []).find((i) => i.job.id === 'g');
+  assert.equal(moved?.tall, true);
+  assert.equal(moved?.at?.spot, 0);
+  assert.notEqual(moved?.at?.district, garage);
+  assert.equal(DISTRICTS[moved?.at?.district ?? -1]?.side, DISTRICTS[garage]?.side);
+  // No district has both spots free: a tower one slip high, on a spot of its own.
+  const full = withJobs([...TAGS.map((tag, i) => post(`n${i}`, tag, 0, 2)), big('g', 'startup', 1)]);
+  const items = cityItems(full, 1, []).filter((i) => i.at !== null);
+  const short = items.find((i) => i.job.id === 'g');
+  assert.equal(short?.tall, false);
+  const keys = items.map((i) => `${i.at?.district}:${i.at?.spot}`);
+  assert.equal(new Set(keys).size, keys.length);
+  // A normal post is never tall.
+  assert.ok(cityItems(testPuzzle(), 0, []).every((i) => !i.tall));
+});

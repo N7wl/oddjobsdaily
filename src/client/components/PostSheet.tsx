@@ -1,6 +1,7 @@
 import { ROLE_LABELS, TAG_LABELS } from '../../shared/config';
 import { teamLabel } from '../../shared/engine';
 import type { ApplicantState, ShiftWorker } from '../../shared/types';
+import { BIG_TECH_TAG, companyOf, isBigTech } from '../lib/bigTech';
 import { cardMoney, cardMoneyText, hired } from '../lib/feedback';
 import {
   RATING_NOTE,
@@ -9,6 +10,7 @@ import {
   hourLabel,
   leftLabel,
   lengthLabel,
+  money,
   needList,
   payLabel,
   slotsLabel,
@@ -77,7 +79,22 @@ export const PostSheet = ({
   );
   const needed = needList(job.needs).map((n) => n.skill);
 
-  const header = (
+  const big = isBigTech(job);
+  const company = companyOf(job);
+
+  const header = big ? (
+    <>
+      <p className="big-head m-0">
+        <span className="big-tag">{BIG_TECH_TAG}</span>
+        <span className="big-company">{job.client}</span>
+      </p>
+      <h2 className="m-0 mt-[3px] font-display text-[16px] leading-[20px] font-bold">{job.title}</h2>
+      <p className="m-0 mt-[2px] text-[13px] leading-[17px] text-steel">
+        {company !== null ? `${company.team} · ` : ''}
+        {ROLE_LABELS[job.role]}
+      </p>
+    </>
+  ) : (
     <>
       <h2 className="m-0 font-display text-[16px] leading-[20px] font-bold">{job.title}</h2>
       <p className="m-0 mt-[2px] text-[13px] leading-[17px] text-steel">
@@ -104,7 +121,7 @@ export const PostSheet = ({
 
   return (
     <BottomSheet
-      title={`Job post: ${job.title}`}
+      title={big ? `${BIG_TECH_TAG} post at ${job.client}: ${job.title}` : `Job post: ${job.title}`}
       header={header}
       footer={footer}
       onClose={onClose}
@@ -116,6 +133,15 @@ export const PostSheet = ({
             <strong>Team post.</strong> Send exactly three. Their skills are added up and judged together: all
             hired or all rejected.
           </p>
+        )}
+        {big && (
+          <div className="big-note mb-2">
+            {company !== null && <p className="m-0 italic">{company.personality}</p>}
+            <p className="m-0 mt-[3px]">
+              <strong>Big Tech pays {money(job.pay)}</strong>, but the bar is far above a normal post. Even your best
+              person is a long shot.
+            </p>
+          </div>
         )}
         <p className="m-0 text-[14px] leading-[19px]">{job.blurb}</p>
         <div className="mt-2 flex flex-wrap gap-[5px]" aria-label="Tags">

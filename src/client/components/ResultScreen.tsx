@@ -6,6 +6,7 @@ import type { CommunityStats, JobResult, Outcome, Puzzle, ShiftJob, ShiftWorker,
 import { useCountUp, useReducedMotion } from '../hooks/useMotion';
 import type { Archive, ResultView } from '../hooks/useShift';
 import { postShare } from '../lib/api';
+import { BIG_TECH_TAG, bigTechVerdict, isBigTech } from '../lib/bigTech';
 import { cardMoney, cardMoneyText } from '../lib/feedback';
 import {
   MIN_PLAYERS_FOR_PICKS,
@@ -155,6 +156,12 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
           )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+          {job !== undefined && isBigTech(job) && (
+            <span className="big-head">
+              <span className="big-tag">{BIG_TECH_TAG}</span>
+              <span className="big-company">{job.client}</span>
+            </span>
+          )}
           <span className="font-display text-[14px] leading-[18px] font-bold">{job?.title ?? 'Job post'}</span>
           {sent.length > 0 ? (
             <span className="flex -space-x-[5px]" aria-hidden="true">
@@ -311,6 +318,14 @@ export const ResultScreen = ({
   };
 
   const pct = percentOf(result.score, result.perfectScore);
+  // The day's one Big Tech post gets its own line under the score.
+  const bigJob = puzzle.jobs.find(isBigTech);
+  const bigResult = result.jobs.find((jr) => jr.jobId === bigJob?.id);
+  const bigLine = bigTechVerdict(
+    bigJob,
+    bigResult,
+    teamLabel((bigResult?.workerIds ?? []).flatMap((id) => applicants.filter((w) => w.id === id)).map((w) => w.name))
+  );
   const hasCommunity = community !== null && community.players >= 1;
   const burnt = community ? workerName(community.tomorrow.burntOutId) : null;
   const fired = community ? workerName(community.tomorrow.firedUpId) : null;
@@ -343,6 +358,12 @@ export const ResultScreen = ({
           <p className={`m-0 text-[13px] leading-[18px] text-steel ${late}`} style={lateStyle}>
             {pct}% of a perfect shift
           </p>
+          {bigLine !== null && (
+            <p className={`big-line m-0 mt-2 ${late}`} style={lateStyle} data-landed={bigLine.landed}>
+              <span className="big-tag">{BIG_TECH_TAG}</span>
+              <span className="min-w-0 flex-1">{bigLine.text}</span>
+            </p>
+          )}
           {(!local || archive !== null) && (
             <div className={`score-actions mt-3 pt-3 ${late}`} style={lateStyle}>
               {archive === null && player !== null && (

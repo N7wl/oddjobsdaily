@@ -7,10 +7,13 @@ import { teamKey } from '../../shared/engine';
  * Per-day game data carries a schema version {V}, so data written under
  * other rules is never read back or mixed into the counts:
  *
- *   v8c  "Recruiting Heaven", the job-hunt cast, with chemistry
+ *   v9c  "Recruiting Heaven", the job-hunt cast, with chemistry
  *        (CHEMISTRY_ENABLED true)
- *   v8   "Recruiting Heaven", the job-hunt cast, without chemistry
+ *   v9   "Recruiting Heaven", the job-hunt cast, without chemistry
  *        (CHEMISTRY_ENABLED false)
+ *   v8c/v8 had no Big Tech post. Their puzzles hold 12 to 14 posts without
+ *        one and a perfect score worked out without it, so they are never
+ *        read: the day Big Tech posts shipped was rebuilt with one.
  *   v7c/v7 hired by shortfall (0 great, 1 hired at 60% pay, 2+ rejected),
  *        with no luck. Their puzzles carry no roll seeds and a perfect
  *        score worked out under that rule, and their results hold no fit
@@ -79,7 +82,7 @@ import { teamKey } from '../../shared/engine';
  */
 
 /** Version of the per-day game data: follows CHEMISTRY_ENABLED (see above). */
-const V = CHEMISTRY_ENABLED ? 'v8c' : 'v8';
+const V = CHEMISTRY_ENABLED ? 'v9c' : 'v9';
 /** Version of the day's post keys: the theme, never the chemistry flag. */
 const POST_V = 'v5';
 

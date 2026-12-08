@@ -48,12 +48,16 @@ W3. An empty queue brings nobody. Walk-ins never arrive any other way.
 C1. Chemistry (CHEMISTRY_ENABLED): for each ChemistryRule whose traits a and b are both in one
     send, add `bonus` to that post's earned. A post's earned never goes below 0. Each applicant
     pair counts at most once per rule. Applies on 2-slot posts and the team post only.
+B1. Big Tech post (tier 'big', team false, slots 1, exactly one per shift): judged exactly like a
+    normal post (R3), one applicant alone. Only its numbers differ: it pays 2.5 to 3 times a
+    normal post and needs far more (see Content shapes). Nothing else about the rules changes.
 S1. score = sum of post earned. perfectScore = exact best with full knowledge, walk-ins and
     chemistry (when enabled) included. score can never exceed perfectScore. Stars 85/60/35%.
 S2. One counted attempt per player per day; first submission is final.
 
 ## Daily generation (deterministic from the UTC day)
-- 12-14 posts, exactly 1 team post. Of the normal posts about 70% slots 1, 30% slots 2.
+- 12-14 posts, exactly 1 team post and exactly 1 Big Tech post (dealt from its own deck, no
+  repeat within 3 days; it takes the place of one normal post). Of the normal posts about 70% slots 1, 30% slots 2.
 - Arrivals over hours 0-6, at most 3 per hour, 2-3 at hour 0, none at hour 7. Patience 1-2.
 - No post repeats within 3 days (as the v3 deal).
 - Applicants: 3 regulars (always, in the 9am lobby, CV line rotates by day) + 12 generated
@@ -77,6 +81,13 @@ teamPosts.ts (>= 6), chemistry.ts (<= 6 rules), index.ts.
 - Normal post needs (judged alone): one skill at 3-6, or two skills at 2-4 each. Pay 20-60 in
   steps of 10. Duration 1-2. Intern posts: needs 2-3, pay 20-30.
 - Team post needs (combined): one or two skills at 9-13. Pay 80-120. Duration 2-3.
+- Big Tech posts (bigTech.ts: BIG_TECH, the 5 companies; BIG_TECH_POSTS, 10 posts, two per
+  company and two per role, `tier: 'big'`; every other post is `tier: 'normal'`). The companies
+  are parodies with made-up names (Gooble, Macrohard, Facebork, Netflicks, Amason); the real
+  names stay banned, and no real logo, slogan, product or person is used. Each company has a
+  codename team and a one-line personality. Needs: one skill at 9-10, or two skills at 6-9
+  adding up to 15-16, so the best applicant of a typical day fits about 45-70%. Pay 110-120
+  (2.5 to 3 times the normal average of 42). Duration 2. Role shapes as normal posts.
 - Role shapes: frontend = Code + Nepo; backend = Code + Logic; data = Logic (+ Code);
   qa = Logic + Nepo; intern = low, anything.
 - Every trait has 2+ feedback lines using {worker}. Traits split roughly half +2, half -2, and

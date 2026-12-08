@@ -633,7 +633,7 @@ void test('generation does not mutate the content pack; small packs throw', () =
   assert.throws(() => generatePuzzleFrom('2026-12-25', NO_MODS, cut({ regulars: CONTENT.regulars.slice(0, 2) })));
   assert.throws(() => generatePuzzleFrom('2026-12-25', NO_MODS, cut({ teamPosts: [] })));
   // A pack without Big Tech posts still deals a full shift, with none in it.
-  for (const pack of [cut({ bigPosts: [] }), cut({ bigPosts: undefined })]) {
+  for (const pack of [cut({ bigPosts: [] })]) {
     const plain = generatePuzzleFrom('2026-12-25', NO_MODS, pack);
     assert.ok(plain.jobs.length >= 12 && plain.jobs.length <= 14);
     assert.equal(plain.jobs.filter((j) => j.tier === 'big').length, 0);

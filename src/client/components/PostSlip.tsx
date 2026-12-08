@@ -2,6 +2,7 @@ import { ROLE_LABELS, TAG_LABELS } from '../../shared/config';
 import { teamLabel } from '../../shared/engine';
 import type { ShiftWorker } from '../../shared/types';
 import { backLabel, leftLabel, money, needClue, needList, payLabel, payShort, slotsLabel } from '../lib/format';
+import { BIG_TECH_TAG, isBigTech } from '../lib/bigTech';
 import { type BoardItem, CLOSING_HOUR, backAt, hoursLeft } from '../lib/shiftState';
 import { PostNeeds } from './NeedBars';
 import { RatingStamp } from './RatingStamp';
@@ -100,7 +101,8 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
   const needsSpoken = needList(job.needs)
     .map((n) => needClue(n.skill, n.need, job.team))
     .join(', ');
-  const label = `${job.title}, for ${job.client}. ${ROLE_LABELS[job.role]}. ${job.tags
+  const big = isBigTech(job);
+  const label = `${big ? `${BIG_TECH_TAG} post. ` : ''}${job.title}, for ${job.client}. ${ROLE_LABELS[job.role]}. ${job.tags
     .map((t) => TAG_LABELS[t])
     .join(', ')}. Needs ${needsSpoken}${job.team ? ', for the team together' : ''}. ${slotsLabel(job)}, ${
     job.duration
@@ -112,6 +114,7 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
       className="post-slip"
       data-state="open"
       data-team={job.team}
+      data-tier={big ? 'big' : 'normal'}
       data-last={lastCall}
       data-selected={selected}
       data-job-id={job.id}
@@ -121,6 +124,12 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
       {job.team && (
         <span className="post-ribbon" aria-hidden="true">
           Team post: 3 people, judged together
+        </span>
+      )}
+      {big && (
+        <span className="big-head" aria-hidden="true">
+          <span className="big-tag">{BIG_TECH_TAG}</span>
+          <span className="big-company">{job.client}</span>
         </span>
       )}
       <span className="post-top" aria-hidden="true">

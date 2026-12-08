@@ -257,7 +257,17 @@ export type MapItem = BoardItem & {
    * for a finished post: its stamp goes on the building itself.
    */
   at: SpotRef | null;
+  /**
+   * The Big Tech post stands on the map as a tall golden tower: it holds
+   * both spots of one district (`at` is the upper one) and is drawn over the
+   * two. False when no district had both spots free: then it is a tower one
+   * slip high on `at`.
+   */
+  tall: boolean;
 };
+
+/** A Big Tech post (JobDef.tier 'big'): the golden tower. */
+export const isBigTechPost = (job: ShiftJob): boolean => job.tier === 'big';
 
 const spotKey = (s: SpotRef): string => `${s.district}:${s.spot}`;
 
@@ -282,20 +292,39 @@ const spotsNear = (home: number): SpotRef[] => {
  * marker or a slip) until it is finished, so slips never jump around. A new
  * post takes the first free spot beside its own building; if both are taken
  * it borrows the nearest free spot, so two slips never share one. A finished
- * post gives its spot back.
+ * post gives its spot back. The Big Tech post takes both spots of the nearest
+ * district that has both free (see MapItem.tall).
  */
 export const placeItems = (history: readonly (readonly BoardItem[])[]): MapItem[] => {
   const held = new Map<string, SpotRef>();
+  /** The lower spot a tall tower also holds. */
+  const heldBelow = new Map<string, SpotRef>();
   let current: MapItem[] = [];
   for (const items of history) {
     const live = new Set(items.filter((i) => i.state !== 'done').map((i) => i.job.id));
     for (const id of [...held.keys()]) {
-      if (!live.has(id)) held.delete(id);
+      if (!live.has(id)) {
+        held.delete(id);
+        heldBelow.delete(id);
+      }
     }
-    const taken = new Set([...held.values()].map(spotKey));
+    const taken = new Set([...held.values(), ...heldBelow.values()].map(spotKey));
     for (const item of items) {
       if (item.state === 'done' || held.has(item.job.id)) continue;
       const home = DISTRICTS.indexOf(districtFor(item.job));
+      if (isBigTechPost(item.job)) {
+        const upper = spotsNear(home).find(
+          (s) => s.spot === 0 && !taken.has(spotKey(s)) && !taken.has(spotKey({ district: s.district, spot: 1 }))
+        );
+        if (upper) {
+          const lower = { district: upper.district, spot: 1 };
+          held.set(item.job.id, upper);
+          heldBelow.set(item.job.id, lower);
+          taken.add(spotKey(upper));
+          taken.add(spotKey(lower));
+          continue;
+        }
+      }
       const ref = spotsNear(home).find((s) => !taken.has(spotKey(s)));
       if (!ref) continue; // 16 spots for at most 14 posts: never happens
       held.set(item.job.id, ref);
@@ -305,6 +334,7 @@ export const placeItems = (history: readonly (readonly BoardItem[])[]): MapItem[
       ...item,
       home: districtFor(item.job),
       at: held.get(item.job.id) ?? null,
+      tall: heldBelow.has(item.job.id),
     }));
   }
   return current;

@@ -224,6 +224,7 @@ export const CityMap = ({ items, hour, applicants, selectedJobId, onTapPost }: C
                   key={item.job.id}
                   className="city-soon"
                   aria-hidden="true"
+                  data-tier={item.job.tier === 'big' ? 'big' : 'normal'}
                   data-job-id={item.job.id}
                   style={{
                     left: p.x - SLIP_W / 2,
@@ -231,7 +232,7 @@ export const CityMap = ({ items, hour, applicants, selectedJobId, onTapPost }: C
                     scale: g.slip === 1 ? undefined : `${g.slip}`,
                   }}
                 >
-                  <span>soon</span>
+                  <span>{item.job.tier === 'big' ? 'big tech' : 'soon'}</span>
                   <b>{hourLabel(item.job.arrives)}</b>
                 </div>
               );

@@ -190,6 +190,10 @@ const itemsAt = (hour: number, upTo = hour - 1) => boardItems(puzzle, hour, play
 const teamHour = (): number =>
   firstHour((h) => itemsAt(h).some((i) => i.state === 'open' && i.job.team), 2);
 
+/** The hour the Big Tech post is open with nobody sent yet (&live: the fixture shift has none). */
+const bigHour = (): number =>
+  firstHour((h) => itemsAt(h).some((i) => i.state === 'open' && i.job.tier === 'big'), 2);
+
 /** An hour with an ordinary open post and someone free to send. */
 const postHour = (): number =>
   firstHour(
@@ -295,6 +299,13 @@ const view = () => {
       click('.pick[data-away="false"][aria-pressed="false"]', 450);
       click('.pick[data-away="false"][aria-pressed="false"]', 600);
       return play(teamHour());
+    case 'bigtech':
+      // The map with the golden tower on it.
+      return play(bigHour());
+    case 'postbig':
+      // The Big Tech post's sheet.
+      click('.map-slip[data-state="open"][data-tier="big"]', 150);
+      return play(bigHour());
     case 'applicant':
       click('.badge', 150);
       return play(0);
