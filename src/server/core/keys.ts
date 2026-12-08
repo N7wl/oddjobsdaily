@@ -7,10 +7,12 @@ import { teamKey } from '../../shared/engine';
  * Per-day game data carries a schema version {V}, so data written under
  * other rules is never read back or mixed into the counts:
  *
- *   v11c "Recruiting Heaven", every character one consistent person, with
- *        chemistry (CHEMISTRY_ENABLED true)
- *   v11  "Recruiting Heaven", every character one consistent person,
- *        without chemistry (CHEMISTRY_ENABLED false)
+ *   v12c "Recruiting Heaven", every character with a first name and a
+ *        type, with chemistry (CHEMISTRY_ENABLED true)
+ *   v12  the same without chemistry (CHEMISTRY_ENABLED false)
+ *   v11c/v11 named each character by their type ("Networker"). A frozen
+ *        puzzle holds its applicants, so they are never read: the day
+ *        characters got first names was rebuilt.
  *   v10c/v10 dealt each generated applicant a random trait and a CV line
  *        from a shared pool. A frozen puzzle holds its applicants, so they
  *        are never read: the day characters got a fixed trait and CV lines
@@ -89,7 +91,7 @@ import { teamKey } from '../../shared/engine';
  */
 
 /** Version of the per-day game data: follows CHEMISTRY_ENABLED (see above). */
-const V = CHEMISTRY_ENABLED ? 'v11c' : 'v11';
+const V = CHEMISTRY_ENABLED ? 'v12c' : 'v12';
 /** Version of the day's post keys: the theme, never the chemistry flag. */
 const POST_V = 'v5';
 
