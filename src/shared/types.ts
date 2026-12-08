@@ -131,6 +131,12 @@ export type Puzzle = {
   workers: ShiftWorker[];
   walkIns: ShiftWorker[];
   jobs: ShiftJob[];
+  /**
+   * The day's chemistry rules, frozen with the puzzle: scoring and
+   * perfectScore use these and nothing else. Empty when chemistry is off.
+   * Only rules whose two traits both occur among the day's applicants.
+   */
+  chemistry: ChemistryRule[];
   perfectScore: number;
 };
 

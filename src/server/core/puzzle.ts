@@ -2,15 +2,24 @@ import { redis } from '@devvit/web/server';
 import { computeModifiers, generatePuzzle } from '../../shared/engine';
 import type { DayModifiers, Puzzle } from '../../shared/types';
 import { previousDay } from './day';
-import { isPuzzle, parseJson } from './guards';
+import { isPuzzle, isRecord, parseJson } from './guards';
 import { puzzleKey } from './keys';
 import { loadWorkerUse, regularIdsOf } from './stats';
 
 const NO_MODIFIERS: DayModifiers = { burntOutId: null, firedUpId: null };
 
+/**
+ * The day's frozen puzzle, or null. A v4 puzzle frozen before chemistry
+ * existed has no rule list; it was solved without rules, so it reads back
+ * with an empty one and keeps scoring consistently with its perfectScore.
+ */
 const readPuzzle = async (day: string): Promise<Puzzle | null> => {
   const parsed = parseJson(await redis.get(puzzleKey(day)));
-  return isPuzzle(parsed) ? parsed : null;
+  if (!isRecord(parsed)) return null;
+  const withRules = Array.isArray(parsed.chemistry)
+    ? parsed
+    : { ...parsed, chemistry: [] };
+  return isPuzzle(withRules) ? withRules : null;
 };
 
 /**
