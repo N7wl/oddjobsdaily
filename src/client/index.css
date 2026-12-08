@@ -1530,19 +1530,6 @@
     min-height: 46px;
   }
 
-  /* while the stamp hovers it needs room to tilt without being cut off */
-  .report-card[data-pending] .mail-verdict {
-    min-height: 70px;
-    padding-bottom: 12px;
-  }
-
-  /* hovering: lifted off the paper, with its shadow under it */
-  .mail-stamp-float {
-    display: inline-block;
-    translate: 8px -2px;
-    filter: drop-shadow(0 10px 5px rgb(16 24 40 / 0.28));
-  }
-
   /* a rubber stamp: heavy letters in a double frame, the ink a little worn */
   .mail-stamp {
     display: inline-block;
@@ -1603,11 +1590,6 @@
     color: var(--color-steel);
     font-size: 11px;
     line-height: 14px;
-  }
-
-  .mail-stamp-hover {
-    scale: 1.12;
-    opacity: 0.94;
   }
 
   .mail-stamp-down {
@@ -2613,7 +2595,7 @@
     animation-play-state: paused;
   }
 
-  /* ---------- the email: typing, the hovering stamp, the slam ---------- */
+  /* ---------- the email: typing, then the stamp comes down ---------- */
 
   @keyframes caret {
     50% {
@@ -2625,51 +2607,15 @@
     animation: caret 640ms steps(1) infinite;
   }
 
-  /* the stamp bobs while it hovers; faster when the fit is a coin toss */
-  @keyframes stamp-bob {
-    from {
-      translate: 8px -5px;
-    }
-    to {
-      translate: 8px 1px;
-    }
-  }
-
-  .mail-stamp-float {
-    animation: stamp-bob 520ms ease-in-out infinite alternate;
-  }
-
-  .mail-verdict[data-tension='high'] .mail-stamp-float {
-    animation-duration: 190ms;
-  }
-
-  /* each change of face turns the stamp over */
-  @keyframes stamp-flip {
-    from {
-      scale: 1.12 0.2;
-    }
-    to {
-      scale: 1.12 1.12;
-    }
-  }
-
-  .mail-stamp-hover {
-    animation: stamp-flip 110ms ease-out both;
-  }
-
+  /* the stamp comes down once: pressed into the paper a touch too far, then up */
   @keyframes stamp-down {
     0% {
-      opacity: 0.5;
-      scale: 1.9;
-      translate: 8px -12px;
+      opacity: 0;
+      scale: 1.6;
     }
-    55% {
+    65% {
       opacity: 1;
-      scale: 0.92;
-      translate: 0 0;
-    }
-    78% {
-      scale: 1.05;
+      scale: 0.94;
     }
     100% {
       scale: 1;
@@ -2677,7 +2623,7 @@
   }
 
   .mail-stamp-down {
-    animation: stamp-down 380ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+    animation: stamp-down 260ms ease-in both;
   }
 
   .mail-rest,
