@@ -666,3 +666,269 @@
       background-color 120ms ease;
   }
 }
+
+/* ---------- a post being picked for: the listing stays readable ----------
+   The sheet's body splits in two: the listing scrolls on its own, with
+   "What they want" pinned in view, and the desk sits under it. On a short
+   screen the lifted card goes compact so the listing keeps its room. */
+@layer components {
+  .sheet-body:has(> .post-split) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .post-split {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .post-listing {
+    flex: 0 1000 auto;
+    min-height: 0;
+    padding: 0 12px 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* the clues never scroll out of sight: pinned to whichever edge they reach */
+  .post-listing .post-wants-box {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    bottom: 0;
+    padding-bottom: 2px;
+    background: var(--color-card);
+  }
+
+  .post-desk {
+    position: relative;
+    flex: none;
+  }
+
+  .post-desk > .desk {
+    margin: 0;
+  }
+
+  .post-desk > .coach {
+    margin: 8px 12px;
+  }
+
+  @media (max-height: 700px) {
+    .desk .cvcard[data-size='large'] .cvcard-head {
+      padding: 4px 34px 4px 10px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-name {
+      font-size: 17px;
+      line-height: 20px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-stage {
+      font-size: 11px;
+      line-height: 13px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-body {
+      gap: 8px;
+      padding: 6px 8px 0;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-photo svg {
+      width: 64px;
+      height: 64px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-band {
+      font-size: 10px;
+      line-height: 13px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-role {
+      margin-bottom: 3px;
+      padding-bottom: 3px;
+      line-height: 16px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-cv {
+      line-height: 16px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-stats {
+      gap: 5px;
+      margin: 6px 8px 8px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-stats li {
+      padding: 1px 2px 2px;
+      border-radius: 6px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-stats b {
+      font-size: 18px;
+      line-height: 20px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-stats span {
+      font-size: 11px;
+      line-height: 12px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-stats small {
+      font-size: 10px;
+      line-height: 12px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-trait {
+      margin: 0 8px 8px;
+      padding: 2px 6px;
+      font-size: 12px;
+      line-height: 16px;
+    }
+
+    .desk-top {
+      padding-top: 12px;
+    }
+
+    .desk-hand {
+      padding: 8px 9px 12px;
+    }
+  }
+}
+
+/* the desk under a listing gives way before the listing does: if the lifted
+   cards still do not fit, they scroll inside it */
+@layer components {
+  .post-desk {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .post-desk > .desk {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .post-desk .desk-title,
+  .post-desk .desk-hand,
+  .post-desk > .coach {
+    flex: none;
+  }
+
+  .post-desk .desk-top {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  @media (max-height: 700px) {
+    .desk .cvcard[data-size='mini'] .cvcard-stage {
+      min-height: 0;
+    }
+
+    .desk .cvcard[data-size='mini'] .cvcard-head {
+      padding-top: 3px;
+      padding-bottom: 3px;
+    }
+
+    /* the face is already on the picked card in the hand right under them,
+       so the desk copy drops it */
+    .desk .cvcard[data-size='mini'] .cvcard-photo {
+      display: none;
+    }
+
+    .desk .cvcard[data-size='mini'] .cvcard-body {
+      padding: 5px 6px 0;
+    }
+
+    .desk .cvcard[data-size='mini'] .cvcard-cv {
+      font-size: 11px;
+      line-height: 13px;
+    }
+
+    .desk .cvcard[data-size='mini'] .cvcard-stats {
+      margin: 4px 5px 5px;
+    }
+
+    .desk .cvcard[data-size='mini'] .cvcard-stats li {
+      padding: 1px 1px 2px;
+    }
+
+    .desk .cvcard[data-size='mini'] .cvcard-stats b {
+      font-size: 15px;
+      line-height: 17px;
+    }
+
+    .desk-slot[data-size='mini'] {
+      min-height: 72px;
+    }
+  }
+}
+
+@layer components {
+  .post-job-row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .post-job-row .post-job {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .post-job-row[data-open='false'] .post-job {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .post-more {
+    flex: none;
+    padding: 0 2px;
+    border: 0;
+    background: transparent;
+    color: var(--color-cobalt);
+    font-family: var(--font-label);
+    font-size: 13px;
+    line-height: 19px;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  @media (max-height: 700px) {
+    .post-desk .desk-top {
+      padding-top: 11px;
+    }
+
+    .post-desk .desk-hand {
+      padding: 6px 9px 9px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-head {
+      padding-top: 3px;
+      padding-bottom: 3px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-body {
+      padding-top: 5px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-stats {
+      margin: 5px 8px 6px;
+    }
+
+    .desk .cvcard[data-size='large'] .cvcard-stats li {
+      padding: 0 2px 1px;
+    }
+  }
+}
