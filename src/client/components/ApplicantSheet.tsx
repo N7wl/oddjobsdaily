@@ -20,7 +20,8 @@ type ApplicantSheetProps = {
 const DOTS = [1, 2, 3, 4, 5, 6];
 
 /**
- * An applicant's full card: CV line, skills, today's status and the hidden
+ * An applicant's full card: who they are (`about`, absent on days stored
+ * before the cast), CV line, skills, today's status and the hidden
  * trait, which stays "???" until the engine says it is known.
  */
 export const ApplicantSheet = ({ worker, state, awayOn, feedback, onClose }: ApplicantSheetProps) => {
@@ -46,6 +47,9 @@ export const ApplicantSheet = ({ worker, state, awayOn, feedback, onClose }: App
   return (
     <BottomSheet title={`${worker.name}'s card`} header={header} onClose={onClose} maxShare={0.8}>
       <div className="flex flex-col gap-3 px-3 pb-4">
+        {worker.about !== undefined && worker.about !== '' && (
+          <p className="about-line m-0 text-[13px] leading-[18px] break-words">{worker.about}</p>
+        )}
         <div className="flex gap-3">
           <div className="id-photo shrink-0 self-start">
             <WorkerPortrait workerId={worker.id} size={64} />

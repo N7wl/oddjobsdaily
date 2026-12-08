@@ -7,7 +7,7 @@ For any rule not listed here, check the official rules page.
 Times that matter on the last morning (Malaysia time, Wed 9 Dec):
 
 - 08:00 is midnight UTC. The game moves to the 9 Dec shift, which is shift #3.
-- 08:05 is when the scheduled job should create the post "Now Hiring #3 - Dec 9".
+- 08:05 is when the scheduled job should create the post "Recruiting Heaven #3 - Dec 9".
 - 10:00 is the deadline.
 
 ## What the form needs
@@ -31,7 +31,7 @@ Times that matter on the last morning (Malaysia time, Wed 9 Dec):
 - [ ] `npm run lint` passes
 - [ ] `npm run test:unit` passes
 - [ ] `npm run build` passes
-- [ ] `main` is pushed, and the README on the repo's front page starts with "# Now Hiring"
+- [ ] `main` is pushed, and the README on the repo's front page starts with "# Recruiting Heaven"
 
 ## Step 2: upload
 
@@ -52,10 +52,10 @@ Times that matter on the last morning (Malaysia time, Wed 9 Dec):
 ## Step 4: create the demo post
 
 - [ ] Today's post created with the moderator menu item "Post today's shift"
-- [ ] The post title reads "Now Hiring #n - Mon D" (for example "Now Hiring #3 - Dec 9")
-- [ ] If the title shows the earlier game's name, the post was made before the rename. The
-      app makes one post per UTC day per subreddit and never renames it. Use the next day's
-      post instead: it appears at 08:05 Malaysia time, or from the menu item after 08:00.
+- [ ] The post title reads "Recruiting Heaven #n - Mon D" (for example "Recruiting Heaven #3 - Dec 9")
+- [ ] If the newest post is titled "Now Hiring", it was made by the earlier version. Run the
+      menu item again after the upload: this version keeps its own record of the day's post
+      (`day:post:v5:{day}`), so it makes a fresh "Recruiting Heaven" post with a fresh puzzle.
 - [ ] The post in the feed shows the city look, the shift number and "Start shift"
 - [ ] "Start shift" opens the game
 - [ ] Played one full shift on mobile

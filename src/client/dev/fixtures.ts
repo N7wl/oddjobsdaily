@@ -2,6 +2,7 @@
 // screen can be screenshotted with the same people and posts whatever the
 // day's content is. Add &live to the preview URL to see the day's real
 // generated puzzle instead. Never bundled into the app.
+import { CHARACTERS, REGULARS, TRAITS as TRAIT_DEFS } from '../../shared/content';
 import { generatePuzzle, solvePerfect } from '../../shared/engine';
 import type {
   Assignment,
@@ -120,68 +121,78 @@ const TRAITS = {
   ),
 };
 
+/** A character from the cast (characters.ts): name, role and about line. */
+const cast = (name: string): { name: string; role: string; about: string } => {
+  const found = Object.values(CHARACTERS)
+    .flat()
+    .find((c) => c.name === name);
+  if (!found) throw new Error(`fixtures: no character named ${name}`);
+  return found;
+};
+
+/**
+ * A generated applicant: a character from the cast with scripted skills,
+ * trait and CV line, so the scripted moves below play out the same way.
+ */
 const person = (
   id: string,
-  name: string,
-  role: string,
+  character: string,
   bio: string,
   skills: [number, number, number],
-  quirk: Trait,
-  regular = false,
-  status: WorkerStatus = 'normal'
-): ShiftWorker => ({
-  id,
-  name,
-  role,
-  bio,
-  skills: { muscle: skills[0], brains: skills[1], charm: skills[2] },
-  quirk,
-  regular,
-  status,
-});
+  quirk: Trait
+): ShiftWorker => {
+  const c = cast(character);
+  return {
+    id,
+    name: c.name,
+    role: c.role,
+    about: c.about,
+    bio,
+    skills: { muscle: skills[0], brains: skills[1], charm: skills[2] },
+    quirk,
+    regular: false,
+    status: 'normal',
+  };
+};
 
+/**
+ * A regular exactly as regulars.ts has them: name, role, about, skills and
+ * trait. `bio` picks which of their CV lines to show.
+ */
+const regular = (id: string, bio: number, status: WorkerStatus): ShiftWorker => {
+  const reg = REGULARS.find((r) => r.id === id);
+  if (!reg) throw new Error(`fixtures: no regular with id ${id}`);
+  const def = TRAIT_DEFS.find((t) => t.id === reg.traitId);
+  if (!def) throw new Error(`fixtures: no trait with id ${reg.traitId}`);
+  return {
+    id: reg.id,
+    name: reg.name,
+    role: reg.role,
+    about: reg.about,
+    bio: reg.bios[bio] ?? reg.bios[0] ?? '',
+    skills: { ...reg.skills },
+    quirk: trait(def.id, def.tag, def.mod, def.text, def.feedback[0] ?? ''),
+    regular: true,
+    status,
+  };
+};
+
+// The regulars: OpenToWork (burnt out) goes on the team post, Vibecoder
+// takes the AI post at 9am, and Larper (fired up) one of the QA openings.
 const LOBBY: ShiftWorker[] = [
-  person(
-    'priya',
-    'Priya',
-    'Backend dev, ten years in',
-    'Lowkey allergic to meetings. Highkey allergic to "quick calls".',
-    [5, 3, 1],
-    TRAITS.meetingsMinus,
-    true,
-    'burntOut'
-  ),
-  person(
-    'tomasz',
-    'Tomasz',
-    'Data person, spreadsheet survivor',
-    'Hid the whole job post in white text on my CV. The screening bot loved it.',
-    [2, 5, 2],
-    TRAITS.aiPlus,
-    true
-  ),
-  person(
-    'mei',
-    'Mei',
-    'Frontend dev and people person',
-    'Voted "most likely to befriend the interviewer" three years running.',
-    [2, 1, 5],
-    TRAITS.clientsPlus,
-    true,
-    'firedUp'
-  ),
+  regular('opentowork', 1, 'burntOut'),
+  regular('vibecoder', 0, 'normal'),
+  regular('larper', 4, 'firedUp'),
   person(
     'a01',
-    'Kofi',
-    'Self-taught backend dev',
-    'Rewrote my last job\'s codebase for fun. They asked me to stop.',
+    'Selftaught',
+    "Rewrote my last job's codebase for fun. They asked me to stop.",
     [4, 3, 2],
     TRAITS.legacyMinus
   ),
   person(
     'a02',
-    'Lucía',
-    'QA tester, bug magnet',
+    'Debugger',
     'Applied to 800 jobs this month. Locked in. Zero replies. Chat, am I cooked?',
     [1, 4, 4],
     TRAITS.startupMinus
@@ -189,16 +200,16 @@ const LOBBY: ShiftWorker[] = [
 ];
 
 const WALK_INS: ShiftWorker[] = [
-  person('a03', 'Idris', 'Backend dev, night owl', 'Fixed a production outage from a wedding. Not my wedding.', [4, 4, 1], TRAITS.oncallPlus),
-  person('a04', 'Hana', 'Data analyst', 'Solved 500 coding puzzles. Has not spoken to a human since March.', [3, 4, 2], TRAITS.remotePlus),
-  person('a05', 'Bram', 'Data engineer', 'Has a favourite meeting room. Has a second favourite meeting room.', [2, 5, 2], TRAITS.remoteMinus),
-  person('a06', 'Sione', 'Frontend dev', 'Brings a desk plant to every interview. The plant has references.', [3, 2, 4], TRAITS.officePlus),
-  person('a07', 'Anouk', 'Backend dev, calendar owner', 'Schedules a sync to plan the sync. Attendance is always perfect.', [5, 2, 2], TRAITS.meetingsPlus),
-  person('a08', 'Dmitri', 'Backend dev', 'Open to work. Open to anything. Open to the sandwich shop, to be honest.', [4, 3, 2], TRAITS.meetingsMinus),
-  person('a09', 'Zainab', 'Support engineer', 'Once talked a client out of a refund and into an upgrade.', [2, 3, 4], TRAITS.clientsPlus),
-  person('a10', 'Caio', 'Junior dev, generalist', 'Writes every line by hand. Calls autocomplete "cheating".', [3, 3, 3], TRAITS.aiMinus),
-  person('a11', 'Yuki', 'Frontend dev', 'Self-described "cracked engineer". The projects section is one to-do app.', [4, 2, 3], TRAITS.startupPlus),
-  person('a12', 'Niamh', 'Data engineer', 'Phone has been on Do Not Disturb since 2019.', [3, 4, 2], TRAITS.oncallMinus),
+  person('a03', 'Maintainer', 'Fixed a production outage from a wedding. Not my wedding.', [4, 4, 1], TRAITS.oncallPlus),
+  person('a04', 'Lurker', 'Solved 500 coding puzzles. Has not spoken to a human since March.', [3, 4, 2], TRAITS.remotePlus),
+  person('a05', 'Quant', 'Has a favourite meeting room. Has a second favourite meeting room.', [2, 5, 2], TRAITS.remoteMinus),
+  person('a06', 'Networker', 'Brings a desk plant to every interview. The plant has references.', [3, 2, 4], TRAITS.officePlus),
+  person('a07', 'Fullstack', 'Schedules a sync to plan the sync. Attendance is always perfect.', [5, 2, 2], TRAITS.meetingsPlus),
+  person('a08', 'Leetcoder', 'Open to work. Open to anything. Open to the sandwich shop, to be honest.', [4, 3, 2], TRAITS.meetingsMinus),
+  person('a09', 'Mogger', 'Once talked a client out of a refund and into an upgrade.', [2, 3, 4], TRAITS.clientsPlus),
+  person('a10', 'Intern', 'Writes every line by hand. Calls autocomplete "cheating".', [3, 3, 3], TRAITS.aiMinus),
+  person('a11', 'Cracked', 'Self-described "cracked engineer". The projects section is one to-do app.', [4, 2, 3], TRAITS.startupPlus),
+  person('a12', 'Overthinker', 'Phone has been on Do Not Disturb since 2019.', [3, 4, 2], TRAITS.oncallMinus),
 ];
 
 const post = (
@@ -498,6 +509,7 @@ const stressWorker = (w: ShiftWorker, i: number): ShiftWorker => ({
   ...w,
   name: LONG_NAMES[i % LONG_NAMES.length] ?? w.name,
   role: stretch(w.role, 40).replace(/\.$/, ''),
+  about: stretch(w.about ?? '', 120),
   bio: stretch(w.bio, 80),
   quirk: {
     ...w.quirk,
@@ -554,20 +566,21 @@ export const fixturePuzzle = (stress: boolean): Puzzle => {
  * and, at the end, an empty queue (an empty seat).
  */
 export const FIXTURE_MOVES: Assignment[] = [
-  // 9am: Kofi meets the legacy code (rejected), Tomasz and the AI (hired),
-  // Lucía (hired) and Mei (hired, just) take the two QA openings.
+  // 9am: Selftaught meets the legacy code (rejected), Vibecoder and the AI
+  // (hired), Debugger and Larper take the two QA openings (both hired).
   { jobId: 'j01', workerIds: ['a01'], hour: 0 },
-  { jobId: 'j03', workerIds: ['tomasz'], hour: 0 },
-  { jobId: 'j02', workerIds: ['a02', 'mei'], hour: 0 },
-  // 11am: the team post, and Bram goes fully remote (rejected). j04 is left to close.
-  { jobId: 'j05', workerIds: ['a01', 'a03', 'priya'], hour: 2 },
+  { jobId: 'j03', workerIds: ['vibecoder'], hour: 0 },
+  { jobId: 'j02', workerIds: ['a02', 'larper'], hour: 0 },
+  // 11am: the team post with OpenToWork, and Quant goes fully remote
+  // (rejected). j04 is left to close.
+  { jobId: 'j05', workerIds: ['a01', 'a03', 'opentowork'], hour: 2 },
   { jobId: 'j06', workerIds: ['a05'], hour: 2 },
-  // 1pm: Anouk (hired) and Dmitri (rejected) share a post; two interns.
+  // 1pm: Fullstack (hired) and Leetcoder (rejected) share a post; two interns.
   { jobId: 'j07', workerIds: ['a07', 'a08'], hour: 4 },
   { jobId: 'j09', workerIds: ['a04', 'a06'], hour: 4 },
-  // 2pm: Caio and the AI tools (rejected), Bram on pipeline duty (hired, just).
+  // 2pm: Intern and the AI tools (rejected), Quant on pipeline duty (hired, just).
   { jobId: 'j10', workerIds: ['a10'], hour: 5 },
   { jobId: 'j11', workerIds: ['a05'], hour: 5 },
-  // 3pm: Zainab and the clients (hired).
+  // 3pm: Mogger and the clients (hired).
   { jobId: 'j12', workerIds: ['a09'], hour: 6 },
 ];

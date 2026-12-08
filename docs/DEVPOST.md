@@ -1,6 +1,6 @@
-# Now Hiring - submission text
+# Recruiting Heaven - submission text
 
-Now Hiring is a new project. It was built during the hackathon submission period.
+Recruiting Heaven is a new project. It was built during the hackathon submission period.
 
 - App listing: https://developers.reddit.com/apps/oddjobsdaily
 - Demo post: TODO: DEMO POST LINK
@@ -8,7 +8,7 @@ Now Hiring is a new project. It was built during the hackathon submission period
 - Repository: https://github.com/N7wl/oddjobsdaily (TODO: CONFIRM THE JUDGES CAN OPEN IT AND THAT `main` HAS THIS VERSION)
 - Video (optional): TODO: VIDEO LINK OR DELETE THIS LINE
 
-The Reddit app name is `oddjobsdaily`. The game's name on screen is Now Hiring.
+The Reddit app name is `oddjobsdaily`. The game's name on screen is Recruiting Heaven.
 
 ## Inspiration
 

@@ -1,4 +1,4 @@
-# Now Hiring: 20 sample lines, version 2 (style check, not final)
+# Recruiting Heaven: 20 sample lines, version 2 (style check, not final)
 
 Version 1 was approved "with changes": Amro asked for the voice of r/csMajors and
 r/recruitinghell and for more current slang. Reddit itself could not be fetched, so this

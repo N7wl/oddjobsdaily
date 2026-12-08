@@ -7,8 +7,13 @@ import { teamKey } from '../../shared/engine';
  * Per-day game data carries a schema version {V}, so data written under
  * other rules is never read back or mixed into the counts:
  *
- *   v4c  "Now Hiring" with chemistry (CHEMISTRY_ENABLED true)
- *   v4   "Now Hiring" without chemistry (CHEMISTRY_ENABLED false)
+ *   v5c  "Recruiting Heaven", the job-hunt cast, with chemistry
+ *        (CHEMISTRY_ENABLED true)
+ *   v5   "Recruiting Heaven", the job-hunt cast, without chemistry
+ *        (CHEMISTRY_ENABLED false)
+ *   v4c/v4 were "Now Hiring" with first-name applicants (Eddie, Zed,
+ *        Marisol). Their frozen puzzles hold the old names, so they are
+ *        never read: the day the cast shipped got a fresh puzzle and post.
  *   v1-v3 were the odd-jobs game and are never read.
  *
  * The version follows the flag on purpose. A frozen puzzle carries its own
@@ -37,13 +42,14 @@ import { teamKey } from '../../shared/engine';
  *   shared:{V}:{day}:{userId}   string  counter; 1 = share comment claimed/posted.
  *
  * The day's Reddit post belongs to the theme, not to the flag: these two
- * carry the FIXED theme version v4, whatever CHEMISTRY_ENABLED says, so
+ * carry the FIXED theme version v5, whatever CHEMISTRY_ENABLED says, so
  * switching the flag never creates a second post for a day, and a subreddit
- * that still has an odd-jobs post recorded for a day (the old unversioned
- * `day:post:{day}`) gets its own "Now Hiring" post for it.
+ * that already has an older post recorded for a day (an odd-jobs post under
+ * the unversioned `day:post:{day}`, or a "Now Hiring" post under
+ * `day:post:v4:{day}`) gets its own "Recruiting Heaven" post for it.
  *
- *   day:post:v4:{day}           string  post id (t3_...) of that day's post.
- *   lock:post:v4:{day}          string  counter used as a short-lived lock while
+ *   day:post:v5:{day}           string  post id (t3_...) of that day's post.
+ *   lock:post:v5:{day}          string  counter used as a short-lived lock while
  *                                       the day's post is being created (60 s TTL).
  *
  * Unversioned (the same in every version):
@@ -56,13 +62,14 @@ import { teamKey } from '../../shared/engine';
  *
  * {day} is the UTC date string, {userId} is context.userId (t2_...).
  * Modifiers for day D come from D-1's puzzle and use counts of its 3 regulars
- * under the same version; with no such puzzle for D-1 there are none.
+ * under the same version; with no such puzzle for D-1 there are none (so the
+ * first v5 day has no burnt out or fired up regular).
  */
 
 /** Version of the per-day game data: follows CHEMISTRY_ENABLED (see above). */
-const V = CHEMISTRY_ENABLED ? 'v4c' : 'v4';
+const V = CHEMISTRY_ENABLED ? 'v5c' : 'v5';
 /** Version of the day's post keys: the theme, never the chemistry flag. */
-const POST_V = 'v4';
+const POST_V = 'v5';
 
 export const PLAYED_FIELD = 'data';
 export const MISSED = 'missed';

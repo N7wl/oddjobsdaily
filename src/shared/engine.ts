@@ -2008,7 +2008,7 @@ const squaresFor = (job: ShiftJob, result: JobResult | undefined): string => {
 };
 
 /**
- * Spoiler-free result summary: "Now Hiring #n · score/perfect ★★☆", then one
+ * Spoiler-free result summary: "Recruiting Heaven #n · score/perfect ★★☆", then one
  * row per arrival hour with the squares of each post in arrival order.
  */
 export const buildShareText = (puzzle: Puzzle, result: ShiftResult): string => {

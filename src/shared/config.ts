@@ -2,7 +2,7 @@
 import type { Role, Skill, Tag } from './types.ts';
 
 /** The game's name everywhere on screen, in post titles and in share text. */
-export const GAME_NAME = 'Now Hiring';
+export const GAME_NAME = 'Recruiting Heaven';
 
 /**
  * Trait-pair chemistry on posts with 2 or more applicants. When false the

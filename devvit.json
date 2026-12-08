@@ -31,7 +31,7 @@
     "items": [
       {
         "label": "Post today's shift",
-        "description": "Now Hiring",
+        "description": "Recruiting Heaven",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-today"

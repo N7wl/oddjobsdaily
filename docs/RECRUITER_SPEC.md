@@ -1,4 +1,4 @@
-# Now Hiring: recruiter theme spec (v4)
+# Recruiting Heaven: recruiter theme spec (v4)
 
 Replaces the odd-jobs theme of SPEC.md v3. Where this file and SPEC.md disagree, this file wins.
 Rollback: tag `pre-recruiter` (main before the switch). Branch: `recruiter-theme`.

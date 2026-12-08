@@ -1,4 +1,4 @@
-# Now Hiring
+# Recruiting Heaven
 
 A daily puzzle game for Reddit, built on Devvit Web.
 
@@ -14,7 +14,7 @@ The look is a city office: a skyline behind the glass, navy and cobalt colours a
 sans-serif type.
 
 The Reddit app name and the repository are still `oddjobsdaily`. The name on screen, in post
-titles and in share text is Now Hiring (`GAME_NAME` in `src/shared/config.ts`).
+titles and in share text is Recruiting Heaven (`GAME_NAME` in `src/shared/config.ts`).
 
 ## Screens
 
@@ -225,7 +225,7 @@ A day's post is created in three ways:
 - The app creates today's post when it is installed on a subreddit.
 - A scheduled job runs daily at 00:05 UTC and creates the day's post if it is missing.
 
-The post title is "Now Hiring #n - Mon D", for example "Now Hiring #3 - Dec 9". Shift #1 was
+The post title is "Recruiting Heaven #n - Mon D", for example "Recruiting Heaven #3 - Dec 9". Shift #1 was
 7 Dec 2026. There is one post per UTC day per subreddit. If the day's post already exists, all
 three ways return that post and do not make a second one.
 

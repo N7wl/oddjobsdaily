@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @import './fonts.css';
 
-/* Now Hiring: a small recruitment agency office.
+/* Recruiting Heaven: a small recruitment agency office.
    Paper, cork, ink, and ONE accent (office teal) for actions and selection.
    Rating colours are functional and always paired with a text label. */
 @theme {
@@ -605,6 +605,12 @@
     letter-spacing: 0.05em;
     text-transform: uppercase;
     white-space: nowrap;
+  }
+
+  /* When the fitter has to wrap the name (a narrow header late in the day),
+     two tight lines and the shift number still fit the 48px bar. */
+  .game-name[data-fit='wrap'] {
+    line-height: 12px;
   }
 
   .shift-no {

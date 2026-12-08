@@ -595,7 +595,7 @@ void test('buildShareText: one square per slot in arrival order, the team post o
       '11am ⬛⬛⬛',
     ].join('\n')
   );
-  assert.ok(text.startsWith('Now Hiring #3 · '));
+  assert.ok(text.startsWith('Recruiting Heaven #3 · '));
   for (const name of ['A', 'B', 'two', 'team']) assert.ok(!text.includes(` ${name} `));
 });
 
