@@ -10,7 +10,6 @@ import type { Age, JobDef, Role, Skill, Tag } from '../types.ts';
 import { BIG_TECH, BIG_TECH_POSTS } from './bigTech.ts';
 import { CHARACTERS } from './characters.ts';
 import { CHEMISTRY } from './chemistry.ts';
-import { CV_LINES } from './cvLines.ts';
 import { CONTENT } from './index.ts';
 import { POSTS } from './posts.ts';
 import { REGULARS } from './regulars.ts';
@@ -80,12 +79,12 @@ const playerText = (): [string, string][] => {
   const out: [string, string][] = [];
   for (const c of CAST) {
     out.push([`character ${c.name} name`, c.name], [`character ${c.name} role`, c.role], [`character ${c.name} about`, c.about]);
+    c.bios.forEach((b, i) => out.push([`character ${c.name} bio ${i}`, b]));
   }
   for (const t of TRAITS) {
     out.push([`trait ${t.id} text`, t.text]);
     t.feedback.forEach((f, i) => out.push([`trait ${t.id} feedback ${i}`, f]));
   }
-  CV_LINES.forEach((c) => out.push([`cv ${c.id}`, c.text]));
   for (const r of REGULARS) {
     out.push([`regular ${r.id} name`, r.name], [`regular ${r.id} role`, r.role], [`regular ${r.id} about`, r.about]);
     r.bios.forEach((b, i) => out.push([`regular ${r.id} bio ${i}`, b]));
@@ -111,10 +110,9 @@ const playerText = (): [string, string][] => {
 // Pack
 // ---------------------------------------------------------------------------
 
-void test('CONTENT bundles the eight exports', () => {
+void test('CONTENT bundles the seven exports', () => {
   assert.equal(CONTENT.characters, CHARACTERS);
   assert.equal(CONTENT.traits, TRAITS);
-  assert.equal(CONTENT.cvLines, CV_LINES);
   assert.equal(CONTENT.regulars, REGULARS);
   assert.equal(CONTENT.posts, POSTS);
   assert.equal(CONTENT.teamPosts, TEAM_POSTS);
@@ -221,7 +219,7 @@ void test('stages: every character and regular has one within 24 characters and 
 });
 
 // ---------------------------------------------------------------------------
-// Traits, CV lines
+// Traits, and who holds them
 // ---------------------------------------------------------------------------
 
 void test('traits: at least 15, unique kebab ids, all 8 tags, about half +2 and half -2', () => {
@@ -256,24 +254,73 @@ void test('every trait has 2+ feedback lines that use {worker} and nothing else'
   }
 });
 
-void test('CV lines: at least 40, about 30 hinting at a trait and about 10 neutral, ids and traits valid', () => {
-  assert.ok(CV_LINES.length >= 40, `${CV_LINES.length} CV lines`);
-  const ids = CV_LINES.map((c) => c.id);
-  assert.equal(new Set(ids).size, ids.length, 'a CV line id repeats');
-  assert.equal(new Set(CV_LINES.map((c) => c.text)).size, CV_LINES.length, 'a CV line text repeats');
+/** The words a tag is shown with: a CV line hints at the trait, it does not name it. */
+const TAG_WORDS: Record<Tag, RegExp> = {
+  startup: /startup/i,
+  legacy: /legacy/i,
+  meetings: /meeting/i,
+  office: /\boffice/i,
+  remote: /\bremote/i,
+  ai: /\bAI\b/,
+  oncall: /on-?call/i,
+  clients: /\bclients?\b/i,
+};
+
+void test('every character has a real trait and three unique CV lines of their own, within the limits', () => {
   const traitIds = new Set(TRAITS.map((t) => t.id));
-  for (const c of CV_LINES) {
-    assert.ok(KEBAB.test(c.id), `CV id "${c.id}" is not kebab-case`);
-    assert.ok(c.text.length > 0 && c.text.length <= LIMITS.cvLine, `${c.id}: length ${c.text.length}`);
-    assert.deepEqual(placeholders(c.text), [], `${c.id}: CV lines use no placeholders`);
-    if (c.traitId !== null) assert.ok(traitIds.has(c.traitId), `${c.id}: unknown trait "${c.traitId}"`);
+  const seen = new Map<string, string>();
+  for (const r of REGULARS) for (const b of r.bios) seen.set(b, r.name);
+  for (const c of CAST) {
+    assert.ok(traitIds.has(c.traitId), `${c.name}: unknown trait "${c.traitId}"`);
+    assert.equal(c.bios.length, 3, `${c.name}: ${c.bios.length} CV lines`);
+    for (const b of c.bios) {
+      assert.ok(b.length > 0 && b.length <= LIMITS.cvLine, `${c.name}: CV line length ${b.length}: "${b}"`);
+      assert.deepEqual(placeholders(b), [], `${c.name}: CV lines use no placeholders`);
+      // Unique across the whole cast and the regulars, not only within the character.
+      assert.equal(seen.get(b), undefined, `${c.name}: CV line also belongs to ${seen.get(b) ?? ''}: "${b}"`);
+      seen.set(b, c.name);
+    }
   }
-  const hinted = CV_LINES.filter((c) => c.traitId !== null).length;
-  const neutral = CV_LINES.length - hinted;
-  assert.ok(hinted >= 25, `only ${hinted} CV lines hint at a trait`);
-  assert.ok(neutral >= 8, `only ${neutral} neutral CV lines`);
+});
+
+void test('all 16 traits are used, each by 2 to 4 of the 45 characters, with +2 and -2 balanced', () => {
+  const everyone = [...CAST, ...REGULARS];
+  assert.equal(everyone.length, 45);
   for (const t of TRAITS) {
-    assert.ok(CV_LINES.some((c) => c.traitId === t.id), `trait ${t.id} has no hinting CV line`);
+    const holders = everyone.filter((c) => c.traitId === t.id).map((c) => c.name);
+    assert.ok(holders.length >= 2 && holders.length <= 4, `${t.id} is held by ${holders.length}: ${holders.join(', ')}`);
+    // A regular is in the lobby every day: one more holder of their trait is enough.
+    if (REGULARS.some((r) => r.traitId === t.id)) assert.equal(holders.length, 2, `${t.id}: a regular's trait`);
+  }
+  const modOf = (id: string): number => TRAITS.find((t) => t.id === id)?.mod ?? 0;
+  const plus = everyone.filter((c) => modOf(c.traitId) === 2).length;
+  const minus = everyone.filter((c) => modOf(c.traitId) === -2).length;
+  assert.equal(plus + minus, everyone.length);
+  assert.ok(Math.abs(plus - minus) <= 1, `${plus} people with a +2 trait against ${minus} with a -2`);
+  // The 12 dealt in a day can all differ: the cast alone holds at least 12 traits.
+  assert.ok(new Set(CAST.map((c) => c.traitId)).size >= 12);
+});
+
+void test('a CV line hints at the trait without naming it: no trait text, no tag word', () => {
+  for (const c of [...CAST, ...REGULARS]) {
+    const trait = TRAITS.find((t) => t.id === c.traitId);
+    assert.ok(trait, `${c.name}: trait`);
+    for (const b of c.bios) {
+      assert.ok(!b.toLowerCase().includes(trait.text.toLowerCase()), `${c.name}: CV line gives the trait text: "${b}"`);
+      assert.ok(!TAG_WORDS[trait.tag].test(b), `${c.name}: CV line names the tag ${trait.tag}: "${b}"`);
+      assert.ok(!b.includes(c.name), `${c.name}: a CV line is in the first person, not about "${c.name}"`);
+    }
+  }
+});
+
+void test('rejection lines read naturally for whoever holds the trait: no line names a character', () => {
+  const names = [...CAST, ...REGULARS].map((c) => c.name);
+  for (const t of TRAITS) {
+    for (const line of t.feedback) {
+      for (const name of names) {
+        assert.ok(!new RegExp(`\\b${name}\\b`, 'i').test(line), `${t.id}: feedback says "${name}": "${line}"`);
+      }
+    }
   }
 });
 

@@ -124,7 +124,8 @@ A player who always sends the best visible fit averages about 2 stars.
 
 - A new shift is generated from the UTC date. A scheduled job creates the day's post at
   00:05 UTC with no manual step. A moderator menu item can also create it.
-- Shifts are built from parts: a cast of job-hunt characters, 16 traits, CV lines, 60 normal
+- Shifts are built from parts: a cast of 45 job-hunt characters (each with a fixed trait and
+  CV lines of their own), 16 traits, 60 normal
   posts and 8 team posts. A day uses 12 new applicants and 12 to 14 posts.
 - A normal post is not used again on the next 2 days, and a team post not on the next 3.
 - The three regulars, Larper, OpenToWork and Vibecoder, return every day with a fixed trait,
@@ -161,8 +162,8 @@ A player who always sends the best visible fit averages about 2 stars.
   in.
 - Difficulty is tuned without hand-made levels. The quality gate retries generation with a
   new seed until the day is fair, and keeps the closest try if none pass.
-- The CV lines carry the puzzle. Each hinting line has to point at one trait without using
-  the tag's own words, and stay under 80 characters.
+- The CV lines carry the puzzle. Each line has to sound like its character and point at
+  that character's trait without using the tag's own words, and stay under 80 characters.
 - The screen is small. The board, the lobby and the main button have to fit a phone-size
   window together.
 

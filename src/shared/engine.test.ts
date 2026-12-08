@@ -569,13 +569,16 @@ void test('generation shape: 3 regulars + a01-a02 in the lobby, a03-a12 queued, 
   }
 });
 
-void test('generated applicants: skills 1-5 summing to 9, names and traits unique in a day, CV lines', () => {
+void test('generated applicants: a character with their own skills, trait and CV line; names unique, the 12 share no trait', () => {
   const traitIds = new Set(CONTENT.traits.map((t) => t.id));
   for (let d = 0; d < 20; d++) {
     const p = generatePuzzle(dayAt(d), NO_MODS);
     const people = allApplicants(p);
     assert.equal(new Set(people.map((w) => w.name)).size, 15, 'a name repeats');
-    assert.equal(new Set(people.map((w) => w.quirk.id)).size, 15, 'a trait repeats');
+    // The 12 dealt share no trait among themselves (a walk-in may share a regular's).
+    const dealt = people.filter((w) => !w.regular);
+    assert.equal(dealt.length, 12);
+    assert.equal(new Set(dealt.map((w) => w.quirk.id)).size, 12, 'two generated applicants share a trait');
     for (const w of people.filter((x) => !x.regular)) {
       const s = w.skills;
       assert.equal(s.muscle + s.brains + s.charm, GENERATED_SKILL_SUM);
@@ -592,8 +595,10 @@ void test('generated applicants: skills 1-5 summing to 9, names and traits uniqu
       assert.ok(traitIds.has(w.quirk.id));
       const trait = must(CONTENT.traits.find((t) => t.id === w.quirk.id));
       assert.ok(trait.feedback.includes(w.quirk.feedback));
-      const line = must(CONTENT.cvLines.find((c) => c.text === w.bio));
-      assert.ok(line.traitId === null || line.traitId === w.quirk.id, `${w.id}: CV line hints at another trait`);
+      // The character's own trait and one of their own CV lines.
+      assert.equal(w.quirk.id, character.traitId, `${w.name}: trait`);
+      assert.deepEqual(w.quirk, { id: trait.id, text: trait.text, tag: trait.tag, mod: trait.mod, feedback: w.quirk.feedback });
+      assert.ok(character.bios.includes(w.bio), `${w.name}: CV line is not their own: "${w.bio}"`);
       const top = Math.max(s.muscle, s.brains, s.charm);
       const tops = (['muscle', 'brains', 'charm'] as const).filter((k) => s[k] === top);
       assert.ok(tops.some((k) => CONTENT.characters[k].includes(character)), `${w.id}: character not from a top skill`);
@@ -602,16 +607,29 @@ void test('generated applicants: skills 1-5 summing to 9, names and traits uniqu
   }
 });
 
-void test('about 2 in 3 generated CV lines hint at the trait', () => {
-  let hinted = 0;
-  let total = 0;
-  for (let d = 0; d < 30; d++) {
-    for (const w of allApplicants(generatePuzzle(dayAt(d), NO_MODS)).filter((x) => !x.regular)) {
-      total++;
-      if (CONTENT.cvLines.some((c) => c.text === w.bio && c.traitId !== null)) hinted++;
+void test('a character is the same person every day, and the whole cast gets dealt', () => {
+  const cast = (['muscle', 'brains', 'charm'] as const).flatMap((k) => CONTENT.characters[k]);
+  const traitOf = new Map<string, string>();
+  const linesOf = new Map<string, Set<string>>();
+  let sharedWithRegular = 0;
+  const days = 120;
+  for (let d = 0; d < days; d++) {
+    const people = allApplicants(generatePuzzle(dayAt(d), NO_MODS));
+    const regularTraits = new Set(people.filter((w) => w.regular).map((w) => w.quirk.id));
+    for (const w of people.filter((x) => !x.regular)) {
+      assert.equal(traitOf.get(w.name) ?? w.quirk.id, w.quirk.id, `${w.name} changed trait`);
+      traitOf.set(w.name, w.quirk.id);
+      linesOf.set(w.name, (linesOf.get(w.name) ?? new Set<string>()).add(w.bio));
+      if (regularTraits.has(w.quirk.id)) sharedWithRegular++;
     }
   }
-  assert.ok(hinted / total > 0.55 && hinted / total < 0.78, `${hinted}/${total} hinted`);
+  // Nobody is left out, including the three who share a regular's trait.
+  assert.deepEqual([...traitOf.keys()].sort(), cast.map((c) => c.name).sort());
+  // The CV line varies by day: most characters have shown at least two of their three.
+  const varied = [...linesOf.values()].filter((lines) => lines.size >= 2).length;
+  assert.ok(varied >= cast.length - 4, `only ${varied} characters showed more than one CV line`);
+  // A walk-in shares a regular's trait on some days, never on most of the lobby.
+  assert.ok(sharedWithRegular > 0 && sharedWithRegular <= days * 1.5, `${sharedWithRegular} walk-ins shared a regular's trait in ${days} days`);
 });
 
 void test('regulars: fixed trait, CV line rotates by day, modifiers only touch regulars', () => {
@@ -647,13 +665,27 @@ void test('generation does not mutate the content pack; small packs throw', () =
   assert.throws(() => generatePuzzleFrom('2026-12-25', NO_MODS, cut({ characters: fewCharacters })));
 });
 
-void test('a pack with few traits and no neutral CV lines still generates', () => {
-  const p = generatePuzzleFrom('2026-12-25', NO_MODS, {
-    ...CONTENT,
-    traits: CONTENT.traits.slice(0, 4).concat(CONTENT.traits.filter((t) => CONTENT.regulars.some((r) => r.traitId === t.id))),
-    cvLines: CONTENT.cvLines.filter((c) => c.traitId !== null),
-  });
-  assert.equal(allApplicants(p).length, 15);
+void test('a cast that holds only two traits still generates: traits repeat only when they must', () => {
+  const [first, second] = [must(CONTENT.traits[0]).id, must(CONTENT.traits[1]).id];
+  const squeeze = (list: typeof CONTENT.characters.muscle) => list.map((c, i) => ({ ...c, traitId: i % 2 === 0 ? first : second }));
+  const characters = {
+    muscle: squeeze(CONTENT.characters.muscle),
+    brains: squeeze(CONTENT.characters.brains),
+    charm: squeeze(CONTENT.characters.charm),
+  };
+  const p = generatePuzzleFrom('2026-12-25', NO_MODS, { ...CONTENT, characters });
+  const dealt = allApplicants(p).filter((w) => !w.regular);
+  assert.equal(dealt.length, 12);
+  assert.deepEqual([...new Set(dealt.map((w) => w.quirk.id))].sort(), [first, second].sort());
+  // The first two dealt still differ: the deal avoids a repeat while it can.
+  assert.notEqual(must(dealt[0]).quirk.id, must(dealt[1]).quirk.id);
+});
+
+void test('a character with a trait that does not exist throws', () => {
+  const broken = { ...CONTENT.characters, muscle: CONTENT.characters.muscle.map((c) => ({ ...c, traitId: 'no-such-trait' })) };
+  assert.throws(() => {
+    for (let d = 0; d < 5; d++) generatePuzzleFrom(dayAt(d), NO_MODS, { ...CONTENT, characters: broken });
+  }, /unknown trait/);
 });
 
 // ---------------------------------------------------------------------------

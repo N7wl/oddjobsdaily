@@ -2,6 +2,9 @@
 // `text` shows after the reveal. `feedback` lines are what the client says
 // when the applicant comes back rejected: each uses {worker} and makes the
 // trait obvious, on any kind of post (so they never assume the post's tags).
+// A trait is held by 2 or 3 people (characters.ts, regulars.ts), so a line
+// must read naturally with any of their names in {worker}: no line says
+// "the founder", because Founder is one of them.
 import type { TraitDef } from '../types.ts';
 
 export const TRAITS: TraitDef[] = [
@@ -14,7 +17,7 @@ export const TRAITS: TraitDef[] = [
     feedback: [
       '{worker} did the 40 hour unpaid "trial task" in one night, then asked for a second one. Too sweaty. Rejected.',
       '{worker} asked if weekends are "optional or encouraged". Too sweaty, even for them. Rejected.',
-      '{worker} called a 60 hour week "a nice warm-up". Even the founder told {worker} to rest. Rejected.',
+      '{worker} called a 60 hour week "a nice warm-up". Even the CEO told {worker} to rest. Rejected.',
     ],
   },
   {
@@ -23,7 +26,7 @@ export const TRAITS: TraitDef[] = [
     tag: 'startup',
     mod: -2,
     feedback: [
-      '{worker} asked about work-life balance first. The founder has not blinked since. Cooked.',
+      '{worker} asked about work-life balance first. The CEO has not blinked since. Cooked.',
       'The interview ran until 5:01pm. {worker} was already in the lift. Rejected.',
       '{worker} reached round 5 of 7, checked the clock, said "it is 5pm" and went home. Rejected.',
     ],
@@ -108,7 +111,7 @@ export const TRAITS: TraitDef[] = [
     tag: 'remote',
     mod: 2,
     feedback: [
-      '{worker} did the whole interview from under a blanket. Cracked answers. Still rejected.',
+      '{worker} did the whole interview from under a blanket. Goated answers. Still rejected.',
       '{worker} aced the AI video interview, then asked if every coworker could be an AI too. Rejected.',
       'Asked "where do you see yourself in 5 years?", {worker} said "at home". Rejected.',
     ],

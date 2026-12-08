@@ -18,100 +18,6 @@ const trait = (id: string, tag: Tag, mod: 2 | -2, text: string, feedback: string
   feedback,
 });
 
-const TRAITS = {
-  meetingsMinus: trait(
-    'fx-meetings-minus',
-    'meetings',
-    -2,
-    'Thinks every meeting is an email',
-    '{worker} asked if the meeting about meetings could be an email. Instant aura loss. Rejected.'
-  ),
-  meetingsPlus: trait(
-    'fx-meetings-plus',
-    'meetings',
-    2,
-    'Lives for a full calendar',
-    '{worker} booked a follow-up before the interview ended. Even the client needed a break.'
-  ),
-  aiPlus: trait(
-    'fx-ai-plus',
-    'ai',
-    2,
-    'Ships twice as fast with an AI pair',
-    '{worker} let the AI answer every question. The AI was wrong with total confidence.'
-  ),
-  aiMinus: trait(
-    'fx-ai-minus',
-    'ai',
-    -2,
-    'Refuses to touch AI tools',
-    '{worker} called the AI assistant "autocomplete with a marketing budget". To its face.'
-  ),
-  clientsPlus: trait(
-    'fx-clients-plus',
-    'clients',
-    2,
-    'Clients trust them on sight',
-    '{worker} was so charming the client forgot to ask a single technical question.'
-  ),
-  legacyMinus: trait(
-    'fx-legacy-minus',
-    'legacy',
-    -2,
-    'Says "who wrote this" out loud',
-    '{worker} opened the 2009 code and said "who wrote this, it is diabolical". The CEO wrote it.'
-  ),
-  startupMinus: trait(
-    'fx-startup-minus',
-    'startup',
-    -2,
-    'Asks about work-life balance first',
-    '{worker} asked the startup founder about work-life balance. He crashed out. Rejected.'
-  ),
-  startupPlus: trait(
-    'fx-startup-plus',
-    'startup',
-    2,
-    'Thrives when everything is on fire',
-    '{worker} pitched the founder a better startup mid-interview. He did not take it well.'
-  ),
-  oncallPlus: trait(
-    'fx-oncall-plus',
-    'oncall',
-    2,
-    'Sleeps with the pager, happily',
-    '{worker} answered a pager during the interview. It was not their pager.'
-  ),
-  oncallMinus: trait(
-    'fx-oncall-minus',
-    'oncall',
-    -2,
-    'The pager goes in a drawer',
-    '{worker} saw "on-call weekends", said "not my canon event" and left mid-interview.'
-  ),
-  remotePlus: trait(
-    'fx-remote-plus',
-    'remote',
-    2,
-    'Does their best work in slippers',
-    '{worker} took the video call from bed. The camera was on. Rejected.'
-  ),
-  remoteMinus: trait(
-    'fx-remote-minus',
-    'remote',
-    -2,
-    'Needs an office to function',
-    '{worker} asked where the desk was. The job is fully remote. It got awkward fast.'
-  ),
-  officePlus: trait(
-    'fx-office-plus',
-    'office',
-    2,
-    'Loves a commute and a desk plant',
-    '{worker} asked for a parking spot before a salary. The office has no car park.'
-  ),
-};
-
 /** A character from the cast (characters.ts): name, stage, age, role and about line. */
 const cast = (name: string): CharacterDef => {
   const found = Object.values(CHARACTERS)
@@ -122,17 +28,14 @@ const cast = (name: string): CharacterDef => {
 };
 
 /**
- * A generated applicant: a character from the cast with scripted skills,
- * trait and CV line, so the scripted moves below play out the same way.
+ * A generated applicant exactly as the engine deals them: a character from
+ * the cast with their own skills, hidden trait and CV line (`bio` picks
+ * which of their three), so the preview shows the same person the game does.
  */
-const person = (
-  id: string,
-  character: string,
-  bio: string,
-  skills: [number, number, number],
-  quirk: Trait
-): ShiftWorker => {
+const person = (id: string, character: string, bio: number): ShiftWorker => {
   const c = cast(character);
+  const def = TRAIT_DEFS.find((t) => t.id === c.traitId);
+  if (!def) throw new Error(`fixtures: no trait with id ${c.traitId}`);
   return {
     id,
     name: c.name,
@@ -140,9 +43,9 @@ const person = (
     stage: c.stage,
     age: c.age,
     about: c.about,
-    bio,
-    skills: { muscle: skills[0], brains: skills[1], charm: skills[2] },
-    quirk,
+    bio: c.bios[bio] ?? c.bios[0] ?? '',
+    skills: { ...c.skills },
+    quirk: trait(def.id, def.tag, def.mod, def.text, def.feedback[0] ?? ''),
     regular: false,
     status: 'normal',
   };
@@ -178,33 +81,26 @@ const LOBBY: ShiftWorker[] = [
   regular('opentowork', 1, 'burntOut'),
   regular('vibecoder', 0, 'normal'),
   regular('larper', 4, 'firedUp'),
-  person(
-    'a01',
-    'Selftaught',
-    "Rewrote my last job's codebase for fun. They asked me to stop.",
-    [4, 3, 2],
-    TRAITS.legacyMinus
-  ),
-  person(
-    'a02',
-    'Debugger',
-    'Applied to 800 jobs this month. Locked in. Zero replies. Chat, am I cooked?',
-    [1, 4, 4],
-    TRAITS.startupMinus
-  ),
+  // Gamedev wants to rewrite everything (-2 on old code); Planner goes home at 5.
+  person('a01', 'Gamedev', 0),
+  person('a02', 'Planner', 1),
 ];
 
+// Each walk-in is cast for the scripted moves below by their real trait:
+// Debugger is up at 3am (+2 on-call), Bootcamper gets nothing done at home
+// (-2 remote), President loves a meeting (+2) and Lurker does not (-2),
+// Quant trusts no bot (-2 AI), Networker calms any client (+2).
 const WALK_INS: ShiftWorker[] = [
-  person('a03', 'Maintainer', 'Fixed a production outage from a wedding. Not my wedding.', [4, 4, 1], TRAITS.oncallPlus),
-  person('a04', 'Lurker', 'Solved 500 coding puzzles. Has not spoken to a human since March.', [3, 4, 2], TRAITS.remotePlus),
-  person('a05', 'Quant', 'Has a favourite meeting room. Has a second favourite meeting room.', [2, 5, 2], TRAITS.remoteMinus),
-  person('a06', 'Networker', 'Brings a desk plant to every interview. The plant has references.', [3, 2, 4], TRAITS.officePlus),
-  person('a07', 'Fullstack', 'Schedules a sync to plan the sync. Attendance is always perfect.', [5, 2, 2], TRAITS.meetingsPlus),
-  person('a08', 'Leetcoder', 'Open to work. Open to anything. Open to the sandwich shop, to be honest.', [4, 3, 2], TRAITS.meetingsMinus),
-  person('a09', 'Mogger', 'Once talked a client out of a refund and into an upgrade.', [2, 3, 4], TRAITS.clientsPlus),
-  person('a10', 'Intern', 'Writes every line by hand. Calls autocomplete "cheating".', [3, 3, 3], TRAITS.aiMinus),
-  person('a11', 'Cracked', 'Self-described "cracked engineer". The projects section is one to-do app.', [4, 2, 3], TRAITS.startupPlus),
-  person('a12', 'Overthinker', 'Phone has been on Do Not Disturb since 2019.', [3, 4, 2], TRAITS.oncallMinus),
+  person('a03', 'Debugger', 0),
+  person('a04', 'Leetcoder', 0),
+  person('a05', 'Bootcamper', 0),
+  person('a06', 'Intern', 0),
+  person('a07', 'President', 0),
+  person('a08', 'Lurker', 0),
+  person('a09', 'Networker', 0),
+  person('a10', 'Quant', 1),
+  person('a11', 'Cracked', 0),
+  person('a12', 'Optimizer', 0),
 ];
 
 const post = (
@@ -613,21 +509,21 @@ export const fixturePuzzle = (stress: boolean): Puzzle => {
  * and, at the end, an empty queue (an empty seat).
  */
 export const FIXTURE_MOVES: Assignment[] = [
-  // 9am: Selftaught meets the legacy code (rejected), Vibecoder and the AI
-  // (hired), Debugger and Larper take the two QA openings (both hired).
+  // 9am: Gamedev meets the legacy code (rejected), Vibecoder and the AI
+  // (hired), Planner and Larper take the two QA openings (both hired).
   { jobId: 'j01', workerIds: ['a01'], hour: 0 },
   { jobId: 'j03', workerIds: ['vibecoder'], hour: 0 },
   { jobId: 'j02', workerIds: ['a02', 'larper'], hour: 0 },
-  // 11am: the team post with OpenToWork, and Quant goes fully remote
+  // 11am: the team post with OpenToWork, and Bootcamper goes fully remote
   // (rejected). j04 is left to close.
   { jobId: 'j05', workerIds: ['a01', 'a03', 'opentowork'], hour: 2 },
   { jobId: 'j06', workerIds: ['a05'], hour: 2 },
-  // 1pm: Fullstack (hired) and Leetcoder (rejected) share a post; two interns.
+  // 1pm: President (hired) and Lurker (rejected) share a post; two interns.
   { jobId: 'j07', workerIds: ['a07', 'a08'], hour: 4 },
   { jobId: 'j09', workerIds: ['a04', 'a06'], hour: 4 },
-  // 2pm: Intern and the AI tools (rejected), Quant on pipeline duty (hired on a roll).
+  // 2pm: Quant and the AI tools (rejected), Bootcamper on pipeline duty (hired on a roll).
   { jobId: 'j10', workerIds: ['a10'], hour: 5 },
   { jobId: 'j11', workerIds: ['a05'], hour: 5 },
-  // 3pm: Mogger and the clients (hired).
+  // 3pm: Networker and the clients (hired).
   { jobId: 'j12', workerIds: ['a09'], hour: 6 },
 ];

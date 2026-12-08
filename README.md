@@ -45,12 +45,12 @@ Most scenes also have a 1024x768 version in the same folder.
   length, how long it stays open, and a clue for each skill it needs (Code, Logic, Nepo):
   "some", "solid" or "heavy". The exact number is never shown before the interview.
 - Each applicant shows a character name, their stage in life (for example "Fresh CS grad"),
-  a short description, a CV line and a score from 1 to 5 in each skill. A character has the
-  same skills and the same face every day.
+  a short description, a CV line and a score from 1 to 5 in each skill. A character is one
+  consistent person: the same skills, the same face and the same hidden trait every day.
 - Every applicant has one hidden trait. A trait is tied to one tag, for example "Lots of
   meetings" or "Fully remote". On a post with that tag the trait adds 2 or takes away 2 from
-  every needed skill. The trait shows as "???" until it is revealed. The CV line often hints
-  at it.
+  every needed skill. The trait shows as "???" until it is revealed. The CV line, one of the
+  character's own three, hints at it without naming it.
 - Tap a post to open it. Tap people in its lobby list to pick them, then press "Send". A
   send can be called back until you advance the clock.
 - Sent applicants are away for the interview, which takes 1 to 3 hours. They cannot be sent
@@ -142,11 +142,13 @@ average score. One button posts a spoiler-free summary as a comment on the post.
 - The day is the UTC date. The shift is generated from a seed based on that date, so the same
   date always gives the same shift and every player gets the same one.
 - A shift is built from parts in `src/shared/content/`: a cast of job-hunt characters, 16
-  traits (one that adds 2 and one that takes away 2 for each of the 8 tags), CV lines, 60
+  traits (one that adds 2 and one that takes away 2 for each of the 8 tags), 60
   normal posts (12 for each of the 5 roles), 8 team posts and the 3 regulars.
-- The 12 new applicants of a day are characters from the cast. Each gets three skills that
-  add up to 9, a trait, a short description and a CV line that can hint at the trait. No
-  character appears twice in a day.
+- The 12 new applicants of a day are characters from the cast. Each has their own three
+  skills that add up to 9, their own trait, a short description and three CV lines of their
+  own that hint at the trait (one shows a day). No character appears twice in a day, and the
+  12 are dealt so that no two of them share a trait where possible. With the 3 regulars the
+  cast is 45 people and every trait is held by 2 or 3 of them.
 - Every company in the game is a fictional parody. None of them is a real company.
 - Exactly 1 post a day is a Big Tech post, from 10 posts at 5 parody tech giants (Gooble,
   Macrohard, Facebork, Netflicks, Amason). It has one opening, pays 2.5 to 3 times a normal

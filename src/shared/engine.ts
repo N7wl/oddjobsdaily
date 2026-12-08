@@ -15,7 +15,6 @@ import type {
   Assignment,
   ChemistryHit,
   ChemistryRule,
-  CvLineDef,
   DayModifiers,
   JobDef,
   JobResult,
@@ -39,7 +38,6 @@ import type {
 export type ContentPack = {
   characters: Record<Skill, CharacterDef[]>;
   traits: TraitDef[];
-  cvLines: CvLineDef[];
   regulars: RegularDef[];
   posts: JobDef[];
   teamPosts: JobDef[];
@@ -1803,14 +1801,6 @@ export const SKILL_BUILDS: readonly Record<Skill, number>[] = (() => {
 
 const pickOne = <T>(rng: Rng, items: readonly T[]): T | undefined => items[randomInt(rng, items.length)];
 
-/** A random item not in `used` when there is one, else any; records it. */
-const pickFresh = <T>(rng: Rng, items: readonly T[], used: Set<T>): T | undefined => {
-  const fresh = items.filter((item) => !used.has(item));
-  const item = pickOne(rng, fresh.length > 0 ? fresh : items);
-  if (item !== undefined) used.add(item);
-  return item;
-};
-
 const quirkOf = (trait: TraitDef, feedback: string): WorkerDef['quirk'] => ({
   id: trait.id,
   text: trait.text,
@@ -1848,45 +1838,56 @@ export const generatedId = (i: number): string => `a${String(i + 1).padStart(2, 
 
 /**
  * The 12 generated applicants: a01-a02 join the 9am lobby, a03-a12 are the
- * walk-in queue in order. Each is a character from the cast, picked at
- * random with no repeat in a day, and keeps that character's own skills
- * (1-5, sum 9), stage and age. Then a trait (no repeat in a day,
- * regulars' included, where possible) and CV line (2 in 3 a line hinting at
- * the trait if one exists, else neutral; no repeat where possible).
+ * walk-in queue in order. Each is a character from the cast and is that
+ * character every day: their own skills (1-5, sum 9), stage, age and hidden
+ * trait. The cast is shuffled and dealt from the top so that no two of the
+ * 12 share a trait where possible (a character whose trait is already in
+ * the day's deal is passed over while anybody else is left); a regular's
+ * trait is not passed over, so a walk-in can share it. The CV line is one of
+ * the character's own and the rejection line one of the trait's, both picked
+ * by day and character (like a regular's), so who is dealt never depends on
+ * which line shows.
  */
-const buildGenerated = (rng: Rng, regulars: readonly ShiftWorker[], content: ContentPack): ShiftWorker[] => {
-  const usedNames = new Set<string>(regulars.map((r) => r.name));
-  const cast: CharacterDef[] = SKILLS.flatMap((s) => content.characters[s]);
-  const usedTraits = new Set<TraitDef>(
-    content.traits.filter((t) => regulars.some((r) => r.quirk.id === t.id))
+const buildGenerated = (
+  day: string,
+  rng: Rng,
+  regulars: readonly ShiftWorker[],
+  content: ContentPack
+): ShiftWorker[] => {
+  const regularNames = new Set<string>(regulars.map((r) => r.name));
+  const deck = shuffled(
+    rng,
+    SKILLS.flatMap((s) => content.characters[s]).filter((c) => !regularNames.has(c.name))
   );
-  const usedLines = new Set<CvLineDef>();
-  const neutral = content.cvLines.filter((line) => line.traitId === null);
-  const out: ShiftWorker[] = [];
-  for (let i = 0; i < GENERATED_PER_SHIFT; i++) {
-    const character = pickOne(rng, cast.filter((c) => !usedNames.has(c.name)));
+  const dealt: CharacterDef[] = [];
+  const usedTraits = new Set<string>();
+  while (dealt.length < GENERATED_PER_SHIFT) {
+    const left = deck.filter((c) => !dealt.includes(c));
+    const character = left.find((c) => !usedTraits.has(c.traitId)) ?? left[0];
     if (character === undefined) throw new Error('Content has too few characters');
-    usedNames.add(character.name);
-    const trait = pickFresh(rng, content.traits, usedTraits);
-    if (trait === undefined) throw new Error('Content has no traits');
-    const hints = content.cvLines.filter((line) => line.traitId === trait.id);
-    const useHint = rng() < 2 / 3 && hints.length > 0;
-    const line = pickFresh(rng, useHint || neutral.length === 0 ? hints : neutral, usedLines);
-    out.push({
+    dealt.push(character);
+    usedTraits.add(character.traitId);
+  }
+  return dealt.map((character, i): ShiftWorker => {
+    const trait = content.traits.find((t) => t.id === character.traitId);
+    if (trait === undefined) {
+      throw new Error(`Character "${character.name}" has unknown trait "${character.traitId}"`);
+    }
+    const lines = mulberry32(hashString(`${day}:character:${character.name}`));
+    return {
       id: generatedId(i),
       name: character.name,
       role: character.role,
       stage: character.stage,
       age: character.age,
       about: character.about,
-      bio: line?.text ?? '',
+      bio: pickOne(lines, character.bios) ?? '',
       skills: { ...character.skills },
-      quirk: quirkOf(trait, pickOne(rng, trait.feedback) ?? ''),
+      quirk: quirkOf(trait, pickOne(lines, trait.feedback) ?? ''),
       regular: false,
       status: 'normal',
-    });
-  }
-  return out;
+    };
+  });
 };
 
 // Posts per shift 12, 13, 14.
@@ -1978,7 +1979,7 @@ export const generateCandidate = (
   checkContent(content);
   const rng = mulberry32(hashString(`${day}:${salt}`));
   const regulars = buildRegulars(day, mods, content);
-  const generated = buildGenerated(rng, regulars, content);
+  const generated = buildGenerated(day, rng, regulars, content);
   const workers = [...regulars, ...generated.slice(0, LOBBY_SIZE - REGULARS_PER_SHIFT)];
   const walkIns = generated.slice(LOBBY_SIZE - REGULARS_PER_SHIFT);
   const jobs = pickPosts(rng, hand).map((job): ShiftJob => ({ ...job, roll: rollSeedFor(day, job.id) }));

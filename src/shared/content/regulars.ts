@@ -19,7 +19,7 @@ export const REGULARS: RegularDef[] = [
     skills: { muscle: 5, brains: 3, charm: 1 },
     traitId: 'clients-blunt',
     bios: [
-      'Applied to 800 jobs this month. Locked in. Zero replies. Chat, am I cooked?',
+      'Applied to 500 jobs. Locked in. 499 said no. Chat, am I cooked?',
       'Told the last interviewer their job post was a ghost job. It was. No offer.',
       'Biggest weakness: says what everyone is thinking. Biggest strength: same.',
       'Asked "what is the real salary?" in round one. There was no round two.',

@@ -1,20 +1,22 @@
 // The cast. Every generated applicant is one of these characters: a job-hunt
-// type everybody has met online. A character is a name, a `stage` (where
-// they are in life, 24 characters at most) with the `age` band the portrait
-// draws, a role line (what they call themselves), an `about` line (what
-// everybody else says) and fixed `skills`, so the same character has the
-// same numbers every day.
+// type everybody has met online. A character is one consistent person: a
+// name, a `stage` (where they are in life, 24 characters at most) with the
+// `age` band the portrait draws, a role line (what they call themselves), an
+// `about` line (what everybody else says), fixed `skills`, a fixed hidden
+// trait (`traitId`, from traits.ts) and three CV lines of their own (`bios`),
+// so the same character has the same numbers and the same trait every day.
 // They are grouped by top skill (muscle = Code, brains = Logic, charm =
 // People): a character's best skill (or one of them, on a tie) is its group,
 // so Leetcoder always leads with Code and Yapper with People. Skills are 1-5
-// and sum to 9, and across the cast every build the engine used to deal at
-// random appears 2 or 3 times, so a day's lobby is as mixed as before.
+// and sum to 9, and across the cast every build of 1-5 summing to 9 appears
+// 2 or 3 times, so a day's lobby is mixed.
 //
-// The hidden trait is still dealt at random each day and hinted at by the CV
-// line, so nothing here may say how a character feels about the 8 post tags
-// (startup hours, old code, meetings, the office, remote work, AI, on-call,
-// clients). Names are one word, no pronouns in the text, and the three
-// regulars (see regulars.ts) are not in this list.
+// The trait suits the person, and each CV line is in the character's own
+// voice: it agrees with the name, stage, role, about line and skills, and
+// hints at the trait without using the tag's own words (a careful reader can
+// guess it). With the three regulars (regulars.ts) the cast is 45 people and
+// every one of the 16 traits is held by 2 or 3 of them, half +2 and half -2.
+// Names are one word, and the three regulars are not in this list.
 import type { CharacterDef, Skill } from '../types.ts';
 
 export const CHARACTERS: Record<Skill, CharacterDef[]> = {
@@ -26,6 +28,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: '900 puzzles solved, 0 apps shipped',
       about: 'Can invert a binary tree on a whiteboard, blindfolded. Nobody has ever paid to see it.',
       skills: { muscle: 5, brains: 3, charm: 1 },
+      traitId: 'remote-hermit',
+      bios: [
+        'Solved 900 puzzles from my bedroom. Left it twice. One was a fire drill.',
+        'Group project grade: A. Group chats opened: 0. Did all of it alone, in peace.',
+        'Peak focus: my own desk, door shut, phone in a drawer, humans far away.',
+      ],
     },
     {
       name: 'Bootcamper',
@@ -34,6 +42,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Changed careers 12 weeks ago',
       about: 'Sold phones in spring, full-stack by summer. The certificate is framed. The portfolio is the course project.',
       skills: { muscle: 4, brains: 2, charm: 3 },
+      traitId: 'remote-lonely',
+      bios: [
+        'Learned to code in a room of 30 people. Cannot do it in a room of one.',
+        'Tried coding on the sofa. Phoned 3 old sales mates instead. Wrote 0 lines.',
+        'Works best next to someone. The bootcamp had 30 someones. My flat has none.',
+      ],
     },
     {
       name: 'Cracked',
@@ -42,6 +56,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Cracked, according to Cracked',
       about: 'Types 140 words a minute. Most of the words are wrong, but the speed is real.',
       skills: { muscle: 5, brains: 2, charm: 2 },
+      traitId: 'startup-sweaty',
+      bios: [
+        'Locked in for 19 hours straight. Typed 160,000 words. Some of them compile.',
+        'Sleep is a side quest. Main quest: 4 projects, all started tonight.',
+        'Asked the lecturer for extra homework. Then asked about weekend homework.',
+      ],
     },
     {
       name: 'Hackathoner',
@@ -50,6 +70,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Won 9 hackathons, finished 0 apps',
       about: 'Builds a working demo in 24 hours. The demo stops working at hour 25. So does Hackathoner.',
       skills: { muscle: 5, brains: 1, charm: 3 },
+      traitId: 'oncall-night-owl',
+      bios: [
+        'Best code written between 2am and 5am, on cold pizza. All 9 trophies agree.',
+        'Body clock set by hackathons: sharp all night, useless by breakfast.',
+        'If something breaks at 3am, I am already up. I probably broke it.',
+      ],
     },
     {
       name: 'Cloner',
@@ -58,6 +84,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Has cloned every app you use',
       about: 'Built the same to-do app in 14 languages. Has still not done the to-dos.',
       skills: { muscle: 5, brains: 2, charm: 2 },
+      traitId: 'legacy-rewrite',
+      bios: [
+        'Rebuilt my to-do app in language 15 last night. Language 14 felt stale.',
+        "In the kitchen we binned yesterday's soup. Yesterday's code goes the same way.",
+        'Sees an app, starts again from zero. Has never once kept the original.',
+      ],
     },
     {
       name: 'Maintainer',
@@ -66,6 +98,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Maintains a library 3 people use',
       about: 'Unpaid, unthanked and proud. Two of the three users have filed complaints.',
       skills: { muscle: 5, brains: 3, charm: 1 },
+      traitId: 'legacy-whisperer',
+      bios: [
+        'My library is 8 years old. Not one line rewritten. It still runs. Respect it.',
+        'Reads 20 year old code for fun. The comments beat most novels.',
+        'Frameworks come and go. My build script has outlived 40 of them.',
+      ],
     },
     {
       name: 'Dropout',
@@ -74,6 +112,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Left uni to build. Build what?',
       about: 'Quit in week 3 because the famous founders did. Now has the same degree as them and none of the companies.',
       skills: { muscle: 4, brains: 1, charm: 4 },
+      traitId: 'office-badger',
+      bios: [
+        'Uni attendance: 3 weeks. Turned up, took the free tote bag, went home.',
+        'Showing my face once should count for the whole term. Uni did not agree.',
+        'Can build from anywhere. Prefers anywhere without a sign-in sheet.',
+      ],
     },
     {
       name: 'Indiehacker',
@@ -82,6 +126,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Makes $4 a month, before tax',
       about: 'Runs 11 apps with 9 users between them. Calls it a portfolio. The bank calls it a hobby.',
       skills: { muscle: 4, brains: 2, charm: 3 },
+      traitId: 'remote-hermit',
+      bios: [
+        'Quit a desk job for the spare room. Coworkers now: 0. Apps shipped: 11.',
+        'Commute: 9 steps. Dress code: none. Small talk: none. Never going back.',
+        'Shipped 11 apps without speaking to anyone. The 9 users seem fine with it.',
+      ],
     },
     {
       name: 'Gamedev',
@@ -90,6 +140,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Making the dream game since 2019',
       about: 'The game has a 40 page story and one grey cube that jumps. To be fair, the cube jumps really well.',
       skills: { muscle: 4, brains: 3, charm: 2 },
+      traitId: 'legacy-rewrite',
+      bios: [
+        'Restarted the dream game from scratch 6 times. The next engine is the one.',
+        'The cube has jumped in 6 engines. Code gets deleted the day it turns one.',
+        'Version 7 starts Monday. Versions 1 to 6 were practice. All of it had to go.',
+      ],
     },
     {
       name: 'Fullstack',
@@ -98,6 +154,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Full-stack: can break both ends',
       about: 'Front end, back end and the bit in the middle that nobody owns. Broke all three before lunch.',
       skills: { muscle: 3, brains: 3, charm: 3 },
+      traitId: 'oncall-sleeper',
+      bios: [
+        'Broke the site at 5:55pm once. Went home. Still broken at 9am. So: stable.',
+        'Front end, back end, in bed by 10. The phone sleeps in the kitchen.',
+        'Slept through 3 outages. Two were mine. Woke up feeling great every time.',
+      ],
     },
     {
       name: 'Speedrunner',
@@ -106,6 +168,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Did the 4 year degree in 2',
       about: 'Skipped the tutorials, the prerequisites and most of the sleep. No memory of second year at all.',
       skills: { muscle: 4, brains: 4, charm: 1 },
+      traitId: 'oncall-sleeper',
+      bios: [
+        'Skipped 2 years of sleep to graduate early. Paying it back: lights out at 9pm.',
+        'Degree done in half the time. Now nothing wakes me before 8am. Nothing.',
+        'Phone goes off at 9pm. Sleep run: 11 hours, a personal best. No resets.',
+      ],
     },
     {
       name: 'Selftaught',
@@ -114,6 +182,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Learned it all from videos at 2x',
       about: '4,000 hours of videos at double speed. Talks in the accent of whoever was teaching that week.',
       skills: { muscle: 5, brains: 1, charm: 3 },
+      traitId: 'ai-pilled',
+      bios: [
+        'Learned from videos at 2x. Now I just ask the chatbot. It explains at 10x.',
+        'Have not read an error message since March. Paste it in, press enter, done.',
+        '4,000 hours of tutorials. Then one prompt built the whole project. Oh well.',
+      ],
     },
     {
       name: 'Tinkerer',
@@ -122,6 +196,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Runs a server in the wardrobe',
       about: 'The home lab has 6 machines, 40 blinking lights and one job: hosting a blog about the home lab.',
       skills: { muscle: 4, brains: 3, charm: 2 },
+      traitId: 'legacy-whisperer',
+      bios: [
+        'The oldest machine in the wardrobe is from 2004. It is the one that never dies.',
+        'Keeps a drawer of cables nobody makes any more. Used two of them last week.',
+        'Never bins a program that still works. Half of mine are older than my career.',
+      ],
     },
   ],
   brains: [
@@ -132,6 +212,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Wanted finance, got this lobby',
       about: 'Does mental maths at parties. Has been to one party. Worked out the odds of a second: low.',
       skills: { muscle: 3, brains: 5, charm: 1 },
+      traitId: 'ai-skeptic',
+      bios: [
+        'Checks the calculator by hand. It has been right every time. Still checks.',
+        'A chatbot told me 7 times 8 is 54. We do not speak now.',
+        'Does every sum in my head first. Machines guess. I do not guess.',
+      ],
     },
     {
       name: 'Doomer',
@@ -140,6 +226,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Says the whole market is cooked',
       about: 'Has a chart that proves nobody gets hired ever again. Still applies every morning, just in case.',
       skills: { muscle: 2, brains: 4, charm: 3 },
+      traitId: 'oncall-night-owl',
+      bios: [
+        'Updates the doom chart at 3am, when the numbers drop. Sleep is for the hired.',
+        'Applies at 4am, before the market wakes up. First in the queue. Still cooked.',
+        'Up at 2am, 3am and 4am reading layoff threads. Calls it research.',
+      ],
     },
     {
       name: 'Overthinker',
@@ -148,6 +240,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Still on question 1 of the test',
       about: 'Found 14 edge cases in "what is your name?". Will get back to you on the surname.',
       skills: { muscle: 2, brains: 5, charm: 2 },
+      traitId: 'ai-skeptic',
+      bios: [
+        'Asked a chatbot once. Spent 3 days checking its answer. Never again.',
+        'Autocomplete suggested a word. Found 14 problems with it. Typed it by hand.',
+        'Believes nothing until it is checked twice. Then checks the checking.',
+      ],
     },
     {
       name: 'Postgrad',
@@ -156,6 +254,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: "Did a master's to dodge the market",
       about: 'Took a second degree to wait out the job market. The market waited too.',
       skills: { muscle: 3, brains: 4, charm: 2 },
+      traitId: 'startup-balance',
+      bios: [
+        'Lectures end at 4. Nobody has asked me for anything after 5. Keeping it so.',
+        "Chose a master's over a 70 hour grad scheme. Did the sums. Kept my evenings.",
+        'Semester breaks are sacred. Asked one employer how long theirs were.',
+      ],
     },
     {
       name: 'Academic',
@@ -164,6 +268,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Wrote 200 pages on one algorithm',
       about: 'The thesis has 3 readers and one of them is a spell checker. Explains everything from first principles, slowly.',
       skills: { muscle: 2, brains: 5, charm: 2 },
+      traitId: 'legacy-whisperer',
+      bios: [
+        'My algorithm is from 1962. Nothing since has beaten it. I checked for 6 years.',
+        'Cites papers older than my supervisor. They had it right the first time.',
+        'Still codes in the language the 1962 paper used. It was good enough then.',
+      ],
     },
     {
       name: 'Pedant',
@@ -172,6 +282,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Well, technically',
       about: 'Will correct your grammar, your maths and your coffee order. Is right every time, which makes it worse.',
       skills: { muscle: 3, brains: 5, charm: 1 },
+      traitId: 'clients-blunt',
+      bios: [
+        'Told a customer their bug report had 3 bugs in it. Listed them, in order.',
+        'Well, technically, the customer is wrong 40% of the time. I keep a log.',
+        'Feedback style: accurate. Delivery: also accurate. Nobody enjoys either.',
+      ],
     },
     {
       name: 'Grandmaster',
@@ -180,6 +296,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Rated 1400. Plays like 2400 (says)',
       about: 'Treats hiring like an opening to study. Has a prepared line against "tell me about yourself".',
       skills: { muscle: 1, brains: 4, charm: 4 },
+      traitId: 'office-regular',
+      bios: [
+        'Only plays over the board. Online does not count. Same rule for work.',
+        'Needs to watch the other side blink. Asked for a seat facing the whole floor.',
+        'Loves a fixed desk: same seat, same clock, same rivals, 5 days a week.',
+      ],
     },
     {
       name: 'Tracker',
@@ -188,6 +310,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: '600 applications, one spreadsheet',
       about: 'The sheet has colour codes, a dashboard and a forecast. The forecast is not good.',
       skills: { muscle: 2, brains: 4, charm: 3 },
+      traitId: 'startup-balance',
+      bios: [
+        'Column F logs every minute of overtime I ever worked. Column G: paid for it? No.',
+        'The spreadsheet closes at 5:00pm. So does the laptop. Both are colour coded.',
+        'Tracked my last job: 61 hour weeks, paid for 40. That cell is still red.',
+      ],
     },
     {
       name: 'Olympiad',
@@ -196,6 +324,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Peaked at a maths contest, age 16',
       about: 'Won a medal for sums as a teenager and brings it up within 40 seconds. Timer starts now.',
       skills: { muscle: 1, brains: 5, charm: 3 },
+      traitId: 'ai-skeptic',
+      bios: [
+        'Won the medal with a pencil and no calculator. Still works that way.',
+        'Contest rules: no devices, no hints. I kept the rules. Bots can keep theirs.',
+        'Did the homework by hand while the class asked a chatbot. Mine was right.',
+      ],
     },
     {
       name: 'Lurker',
@@ -204,6 +338,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Read every thread, posted nothing',
       about: 'Knows every salary, every interview question and every horror story. Has never typed a single reply.',
       skills: { muscle: 4, brains: 4, charm: 1 },
+      traitId: 'meetings-allergic',
+      bios: [
+        'Camera off, mic off, name cut to one letter. Attendance: technically 100%.',
+        'Read 4,000 threads and spoke in zero calls. Will send notes instead.',
+        'Group project stand-ups: joined all 12 on mute. Nobody is sure I was there.',
+      ],
     },
     {
       name: 'Optimizer',
@@ -212,6 +352,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Min-maxing the job hunt',
       about: 'Only applies on Tuesdays at 9:04am because a thread said so. Results so far: same as everyone.',
       skills: { muscle: 3, brains: 4, charm: 2 },
+      traitId: 'oncall-sleeper',
+      bios: [
+        'Sleepmaxxing: in bed by 9:30pm, phone in another room. Sleep score: 94.',
+        'Min-maxed my day: 8.5 hours of sleep is not for trade. Everything else is.',
+        'Do Not Disturb switches on at 9pm by itself. Automated, so I cannot cave.',
+      ],
     },
     {
       name: 'Debugger',
@@ -220,6 +366,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Found the bug. And 6 new ones.',
       about: 'Finds any bug by staring at it until it confesses. One bug stared back. They do not talk about it.',
       skills: { muscle: 3, brains: 5, charm: 1 },
+      traitId: 'oncall-night-owl',
+      bios: [
+        'The best bugs come out at 3am. So do I. We have an understanding.',
+        'Sleeps with the laptop open, in case something breaks. Something always does.',
+        '9 years of 3am alarms. Answered each on the first ring. Miss them, honestly.',
+      ],
     },
     {
       name: 'Planner',
@@ -228,14 +380,26 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Has a 5 year plan, updated hourly',
       about: 'There is a roadmap for the career, the week and this conversation. You are already behind schedule.',
       skills: { muscle: 1, brains: 5, charm: 3 },
+      traitId: 'startup-balance',
+      bios: [
+        'The plan says home by 5:15pm, every day until 2031. The plan does not bend.',
+        'Scheduled: work 9 to 5, dinner 6:30, hobbies 7:15. Overtime has no slot.',
+        'Left accounting after one tax season of midnights. That was not in the plan.',
+      ],
     },
     {
       name: 'Intern',
       stage: 'Serial intern, grad 2023',
       age: 'young',
-      role: 'On internship number 6',
+      role: 'Just finished internship number 6',
       about: 'Six internships, six goodbye cakes, zero return offers. Has heard "we will keep your CV on file" in 4 accents.',
       skills: { muscle: 3, brains: 3, charm: 3 },
+      traitId: 'office-regular',
+      bios: [
+        'Owns 6 lanyards from 6 internships. Still knows every door code by heart.',
+        'Best part of any internship: the desk, the badge, the kettle chat at 10am.',
+        'Six goodbye cakes, eaten at six real desks. Would not swap one for a video call.',
+      ],
     },
   ],
   charm: [
@@ -246,6 +410,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Has never read a job description',
       about: 'Has never needed to. Walks in, and the job feels the mog from all the way across the room.',
       skills: { muscle: 2, brains: 2, charm: 5 },
+      traitId: 'office-badger',
+      bios: [
+        'Shows up, gets seen, leaves. 12 minutes is enough. The room remembers.',
+        'Went to one lecture this term. Stood at the back. Left with the free coffee.',
+        'Walks in at 9:00. Walks out at 9:15. Presence delivered. Why stay?',
+      ],
     },
     {
       name: 'Yapper',
@@ -254,6 +424,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Talks for an hour, says nothing',
       about: 'Answers every question with a story. The story has a prequel. Nobody has ever heard an ending.',
       skills: { muscle: 1, brains: 3, charm: 5 },
+      traitId: 'remote-lonely',
+      bios: [
+        'Radio taught me to talk to an empty room. At home, the room does not answer.',
+        'Worked from the kitchen once. Told the kettle a 40 minute story. Did no work.',
+        'Needs an audience to function. One person will do. A house plant will not.',
+      ],
     },
     {
       name: 'Glazer',
@@ -262,6 +438,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Compliments everything in sight',
       about: 'Called the interviewer\'s lanyard "iconic" and the car park "visionary". Somehow it keeps working.',
       skills: { muscle: 2, brains: 2, charm: 5 },
+      traitId: 'clients-smooth',
+      bios: [
+        'A customer came in to complain. Left with a compliment and a loyalty card.',
+        'Told an angry caller their hold music taste was elite. Refund withdrawn.',
+        'Has never lost an argument. Nobody stays angry after 3 compliments.',
+      ],
     },
     {
       name: 'Networker',
@@ -270,14 +452,26 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: '4,000 connections, has met 6',
       about: "Remembers your name, your dog's name and your manager's name. Has no idea what you actually do.",
       skills: { muscle: 2, brains: 3, charm: 4 },
+      traitId: 'clients-smooth',
+      bios: [
+        "Remembers every customer's dog's name. Sends the dogs birthday cards.",
+        '7 years in sales, 0 shouting matches. The angriest buyer is now a godparent.',
+        'Turned a complaint call into a lunch. Turned the lunch into 3 referrals.',
+      ],
     },
     {
       name: 'Nepobaby',
       stage: 'Fresh grad, private uni',
       age: 'young',
       role: 'Dad knows a guy',
-      about: 'Got the last three jobs through a family friend called Uncle Dave. Is here because Uncle Dave retired.',
+      about: 'Got three internships through a family friend called Uncle Dave. Is here because Uncle Dave retired.',
       skills: { muscle: 3, brains: 1, charm: 5 },
+      traitId: 'office-badger',
+      bios: [
+        "At Uncle Dave's firm: badge in at 9, one latte, gone by 10. Nobody said a word.",
+        'A desk is where you leave a jacket, so people assume you are nearby.',
+        'Internship attendance: excellent, if you count the car park.',
+      ],
     },
     {
       name: 'Founder',
@@ -286,6 +480,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Founder of a company of one',
       about: 'CEO, CTO and intern of a startup with no product. Gets paid in shares of it.',
       skills: { muscle: 4, brains: 1, charm: 4 },
+      traitId: 'startup-sweaty',
+      bios: [
+        'Works 100 hour weeks at a company of one. The boss is brutal. The boss is me.',
+        'Holds a stand-up with myself at 2am. Everyone attends. Everyone is behind.',
+        'Has not taken a weekend off since the pitch deck. The deck has 4 slides.',
+      ],
     },
     {
       name: 'Influencer',
@@ -294,6 +494,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Day in my life as a job seeker',
       about: 'Films a morning routine for 212 followers. Step 1 is coffee. Step 2 is filming step 1 again.',
       skills: { muscle: 3, brains: 1, charm: 5 },
+      traitId: 'remote-lonely',
+      bios: [
+        'Tried working alone in my room. Filmed 9 takes of opening the laptop. Then quit.',
+        'Only productive when someone is watching. 212 followers is not enough.',
+        'Day in my life, home alone: coffee, coffee again, nap. Needs a co-star.',
+      ],
     },
     {
       name: 'Rizzler',
@@ -302,6 +508,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Passed HR, failed the test',
       about: 'Reached the final round on eye contact alone. The technical round does not accept eye contact.',
       skills: { muscle: 1, brains: 3, charm: 5 },
+      traitId: 'clients-smooth',
+      bios: [
+        'A furious customer asked for the manager. Then asked for my number instead.',
+        'Talked a parking warden out of a ticket and into a hug. Eye contact did it.',
+        'Summer job on a complaints desk: 40 angry people in, 40 smiles on the way out.',
+      ],
     },
     {
       name: 'President',
@@ -310,6 +522,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'President of 4 student clubs',
       about: 'Ran the chess club, the film club and two clubs that only ever met to elect a president.',
       skills: { muscle: 2, brains: 3, charm: 4 },
+      traitId: 'meetings-enjoyer',
+      bios: [
+        'Chaired 4 committees a week. Every agenda had an item to plan the next agenda.',
+        'Favourite words: point of order. Second favourite: any other business.',
+        'Once ran a 3 hour session to elect myself, unopposed. Took the minutes too.',
+      ],
     },
     {
       name: 'Ghoster',
@@ -318,6 +536,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Will reply to you. Eventually.',
       about: 'Accepted 3 offers and turned up to none. Calls it payback for every recruiter who went quiet.',
       skills: { muscle: 3, brains: 2, charm: 4 },
+      traitId: 'meetings-allergic',
+      bios: [
+        'Calendar invites accepted: 31. Calls joined: 0. It is the thought that counts.',
+        'Will reply to your message in 3 to 5 working weeks. Will not join the call.',
+        'Left the group call during the kickoff. Was the one presenting.',
+      ],
     },
     {
       name: 'Jobhopper',
@@ -326,6 +550,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: '5 jobs in 4 years, all a great fit',
       about: 'Leaves after exactly 10 months with a farewell post and a pay rise. It is always the same post.',
       skills: { muscle: 3, brains: 2, charm: 4 },
+      traitId: 'legacy-rewrite',
+      bios: [
+        'Rewrites the whole stack in month 1. Leaves in month 10. Never meets the bugs.',
+        '5 jobs, 5 fresh starts. Has never maintained a thing somebody else wrote.',
+        'First question at every job: can we bin all this and start over? Great fit.',
+      ],
     },
     {
       name: 'Sigma',
@@ -334,14 +564,26 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Has a quote for every situation',
       about: 'Stares into the distance and calls it strategy. Every quote is from the same person: Sigma.',
       skills: { muscle: 1, brains: 4, charm: 4 },
+      traitId: 'remote-hermit',
+      bios: [
+        '"The wolf works alone, at home, in silence." Source: me.',
+        '3 gap years, zero coworkers. "A pack only slows the wolf down." Source: me.',
+        'Stares into the distance best from my own room. Other people block the view.',
+      ],
     },
     {
       name: 'Namedropper',
       stage: '10 years in, laid off',
       age: 'older',
       role: 'Once shared a lift with a CEO',
-      about: 'Stood next to a famous founder for 9 floors in 2023. It comes up roughly every 9 minutes.',
+      about: 'Stood next to a famous CEO for 9 floors in 2023. It comes up roughly every 9 minutes.',
       skills: { muscle: 2, brains: 2, charm: 5 },
+      traitId: 'office-regular',
+      bios: [
+        'Careers are made in lifts and corridors. Nobody bumps into a CEO on a sofa.',
+        '10 years of desks near people who matter. Knows who sits where on every floor.',
+        'Rides the lift up and down at 9am, just in case. It worked once, in 2023.',
+      ],
     },
     {
       name: 'Hustler',
@@ -350,6 +592,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Sells a course on getting hired',
       about: 'Unemployed for 14 months, and teaching a $99 course on landing a job in 30 days. Sales: also cooked.',
       skills: { muscle: 3, brains: 3, charm: 3 },
+      traitId: 'startup-sweaty',
+      bios: [
+        'Up at 4am. Cold shower. 16 hour grind. Module 3 of my course covers this.',
+        'Rest days are for people with jobs. I have a course to sell and 0 excuses.',
+        'Works evenings, weekends and bank holidays. Mostly unpaid. I call it hunger.',
+      ],
     },
     {
       name: 'Auramaxxer',
@@ -358,6 +606,12 @@ export const CHARACTERS: Record<Skill, CharacterDef[]> = {
       role: 'Farming aura in the lobby',
       about: 'Sunglasses on, indoors, silent since 9am. Plus 1,000 aura. Minus one interview, which was at 9:30.',
       skills: { muscle: 3, brains: 2, charm: 4 },
+      traitId: 'meetings-allergic',
+      bios: [
+        'Has not spoken on a group call since orientation. Silence is plus 500 aura.',
+        'Declined 14 calendar invites this term. Each decline: plus aura. Do the sums.',
+        'Stand-ups cost aura. Sitting at the back in sunglasses, saying nothing, is free.',
+      ],
     },
   ],
 };

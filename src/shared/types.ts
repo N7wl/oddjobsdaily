@@ -68,12 +68,10 @@ export type TraitDef = {
   feedback: string[];
 };
 
-/** A funny CV line. `traitId` set = the line hints at that trait; null = neutral. */
-export type CvLineDef = { id: string; text: string; traitId: string | null };
-
 /**
- * One applicant for the day. Generated applicants are built from parts
- * (name + skills + trait + CV line); regulars are fixed and come every day.
+ * One applicant for the day. Generated applicants are characters from the
+ * cast (each with its own skills, trait and CV lines); regulars are fixed
+ * and come every day.
  * `role` is what they call themselves (flavour only, e.g. "Incoming CEO, ex-intern").
  * `stage` is where they are in life ("Fresh CS grad", 24 characters at
  * most) and `age` the band their portrait is drawn in; both are absent on
@@ -98,9 +96,10 @@ export type WorkerDef = {
 };
 
 /**
- * A character a generated applicant can be: who they are (stage in life,
- * age band, fixed skills of 1-5 summing to 9), never how they feel about a
- * post tag (the trait is dealt separately each day).
+ * A character a generated applicant can be, one consistent person: who they
+ * are (stage in life, age band, fixed skills of 1-5 summing to 9), their
+ * fixed hidden trait (`traitId`, a TraitDef id) and their own CV lines
+ * (`bios`, three of them: each hints at the trait, one shows a day).
  */
 export type CharacterDef = {
   name: string;
@@ -109,6 +108,8 @@ export type CharacterDef = {
   role: string;
   about: string;
   skills: Record<Skill, number>;
+  traitId: string;
+  bios: string[];
 };
 
 /** A regular: fixed person, fixed trait, a few CV lines to rotate through. */
