@@ -465,27 +465,13 @@ const stretch = (text: string, n: number): string => {
   return `${out.slice(0, n - 1).trimEnd()}.`;
 };
 
-const LONG_NAMES = [
-  'Bartholomew',
-  'Oluwaseun',
-  'Maximiliana',
-  'Christopher',
-  'Anastasiya',
-  'Konstantin',
-  'Guadalupe',
-  'Siddhartha',
-  'Evangeline',
-  'Fitzgerald',
-  'Wilhelmina',
-  'Montgomery',
-  'Bernadette',
-  'Cornelius',
-  'Seraphina',
-];
+// First names are 8 letters at most; wide letters first. Types up to 14.
+const LONG_NAMES = ['Wolfgang', 'Mohammed', 'Svetlana', 'Babajide', 'Marianne', 'Benedikt', 'Matthias'];
 
 const stressWorker = (w: ShiftWorker, i: number): ShiftWorker => ({
   ...w,
   name: LONG_NAMES[i % LONG_NAMES.length] ?? w.name,
+  type: 'Hyperoptimizer',
   role: stretch(w.role, 40).replace(/\.$/, ''),
   about: stretch(w.about ?? '', 120),
   bio: stretch(w.bio, 80),

@@ -588,14 +588,75 @@
 
   /* ---------- the desk under a job listing ---------- */
 
+  /* A wooden desk seen from above: oak boards 56px wide with their seams
+     and butt joints, a long grain drawn by an inline SVG noise, a little
+     light from the window, and a dark front edge where the sheet meets it.
+     The cards lie on it with soft shadows; a coffee ring and a cobalt pen
+     sit at the edges, under the cards, never on them. */
   .desk {
+    --wood-shadow: 46 22 6;
+    position: relative;
+    isolation: isolate;
     margin: 12px -12px -12px;
-    padding-top: 6px;
-    border-top: 3px solid var(--color-lanyard);
+    padding-top: 7px;
+    border-top: 4px solid #5c3417;
     background:
-      repeating-linear-gradient(90deg, rgb(20 33 61 / 0.045) 0 1px, transparent 1px 58px),
-      linear-gradient(180deg, #d6e0ee 0%, #c2cfe2 100%);
-    box-shadow: inset 0 7px 8px -7px rgb(16 24 40 / 0.35);
+      radial-gradient(120% 80% at 30% 0%, rgb(255 236 204 / 0.2), transparent 70%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='168'%3E%3Cfilter id='g' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.005 0.16' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.23 0 0 0 0 0.1 0 0 0 0 0.02 1.5 0 0 0 -0.62'/%3E%3C/filter%3E%3Crect width='240' height='168' filter='url(%23g)'/%3E%3Cpath d='M0 .5H240M0 56.5H240M0 112.5H240' stroke='%23ffe4bd' stroke-opacity='.16'/%3E%3Cpath d='M0 55.5H240M0 111.5H240M0 167.5H240' stroke='%233a1a06' stroke-opacity='.55'/%3E%3Cpath d='M158.5 0v55M64.5 57v54M206.5 113v54' stroke='%233a1a06' stroke-opacity='.4'/%3E%3C/svg%3E"),
+      repeating-linear-gradient(180deg, #b07a48 0 56px, #a86f3e 56px 112px, #b5804f 112px 168px);
+    box-shadow:
+      inset 0 1px 0 rgb(255 228 189 / 0.35),
+      inset 0 8px 10px -8px rgb(var(--wood-shadow) / 0.6);
+  }
+
+  /* the coffee ring, half off the right edge */
+  .desk::before {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    top: 2px;
+    right: 0;
+    width: 30px;
+    height: 56px;
+    background: radial-gradient(
+      circle at 100% 50%,
+      transparent 0 21px,
+      rgb(92 46 12 / 0.2) 22px,
+      rgb(92 46 12 / 0.32) 24px,
+      rgb(92 46 12 / 0.12) 26px,
+      transparent 27px
+    );
+    pointer-events: none;
+  }
+
+  /* a cobalt pen in the bottom left corner, under the hand */
+  .desk::after {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    bottom: 5px;
+    left: 10px;
+    width: 78px;
+    height: 7px;
+    border-radius: 4px 2px 2px 4px;
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.4) 0 2px, transparent 2px),
+      linear-gradient(
+        90deg,
+        #e9dcc0 0 5px,
+        #7d8794 5px 11px,
+        var(--color-cobalt) 11px 56px,
+        var(--color-lanyard) 56px 59px,
+        var(--color-tower) 59px
+      );
+    box-shadow: 1px 2px 2px rgb(var(--wood-shadow) / 0.45);
+    rotate: -4deg;
+    pointer-events: none;
+  }
+
+  .desk > * {
+    position: relative;
+    z-index: 1;
   }
 
   .desk-title {
@@ -605,13 +666,41 @@
     justify-content: space-between;
     gap: 0 10px;
     padding: 0 12px;
-    color: var(--color-tower);
+    color: #fff7ea;
+    text-shadow: 0 1px 1px rgb(var(--wood-shadow) / 0.7);
   }
 
   .desk-hint {
-    color: var(--color-steel);
+    color: rgb(255 240 218 / 0.85);
     letter-spacing: 0.03em;
     text-transform: none;
+  }
+
+  /* lying on the wood: a soft shadow under every card */
+  .desk .tcard {
+    box-shadow:
+      0 1px 0 rgb(var(--wood-shadow) / 0.5),
+      0 4px 7px -1px rgb(var(--wood-shadow) / 0.45);
+  }
+
+  .desk .tcard:active {
+    box-shadow:
+      0 1px 0 rgb(var(--wood-shadow) / 0.5),
+      0 2px 3px rgb(var(--wood-shadow) / 0.4);
+  }
+
+  .desk .tcard[data-away='true'] {
+    box-shadow: 0 2px 4px rgb(var(--wood-shadow) / 0.3);
+  }
+
+  .desk .tcard[data-picked='true'] {
+    box-shadow: none;
+  }
+
+  .desk .cvcard {
+    box-shadow:
+      0 2px 2px rgb(var(--wood-shadow) / 0.35),
+      0 12px 20px -6px rgb(var(--wood-shadow) / 0.6);
   }
 
   /* where lifted cards lie */
@@ -632,9 +721,11 @@
     place-items: center;
     min-height: 48px;
     padding: 6px 8px;
-    border: 1.5px dashed rgb(20 33 61 / 0.45);
+    border: 1.5px dashed rgb(255 240 218 / 0.75);
     border-radius: 10px;
-    color: var(--color-tower);
+    background: rgb(var(--wood-shadow) / 0.14);
+    color: #fff7ea;
+    text-shadow: 0 1px 1px rgb(var(--wood-shadow) / 0.7);
     font-family: var(--font-label);
     font-size: 13px;
     line-height: 16px;
