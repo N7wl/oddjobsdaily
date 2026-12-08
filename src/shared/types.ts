@@ -36,9 +36,11 @@ export type Tier = 'normal' | 'big';
 export type BigTechDef = { id: string; name: string; team: string; personality: string };
 
 /**
- * great = shortfall 0, hired, 100% of pay.
- * ok = shortfall 1, hired, 60% of pay.
- * rejected = shortfall 2 or more, 0, the applicant comes back to the lobby.
+ * R3: how a send ended. The fit % of the applicant(s) for the post is the
+ * chance of a hire, decided by the post's roll for the day.
+ * great = hired at 100% fit, full pay.
+ * ok = hired on a roll (fit below 100%), full pay.
+ * rejected = the roll missed, 0, the applicant comes back to the lobby.
  * missed = slot never filled before the post expired.
  */
 export type Rating = 'great' | 'ok' | 'rejected' | 'missed';
@@ -156,7 +158,11 @@ export type JobDef = {
 
 export type ShiftWorker = WorkerDef & { status: WorkerStatus };
 
-export type ShiftJob = JobDef & { arrives: number; patience: number };
+/**
+ * A post as dealt for a day. `roll` seeds the day's hiring rolls on this post
+ * (see rollFor in engine.ts); posts built by hand may leave it out.
+ */
+export type ShiftJob = JobDef & { arrives: number; patience: number; roll?: number };
 
 export type DayModifiers = {
   burntOutId: string | null;
@@ -199,8 +205,20 @@ export type Puzzle = {
  */
 export type Assignment = { jobId: string; workerIds: string[]; hour: number };
 
-/** One applicant's interview result. `line` is filled (hire line or trait feedback). */
-export type Outcome = { workerId: string; rating: Exclude<Rating, 'missed'>; earned: number; line: string };
+/**
+ * One applicant's interview result. `line` is filled (hire line or trait
+ * feedback). `fit` is the hiring chance in percent (0-100) and `roll` the
+ * number rolled (0-99): hired when roll < fit. On the team post all three
+ * outcomes carry the team's fit and roll.
+ */
+export type Outcome = {
+  workerId: string;
+  rating: Exclude<Rating, 'missed'>;
+  earned: number;
+  line: string;
+  fit: number;
+  roll: number;
+};
 
 /**
  * One post's result. `outcomes` is empty when nobody was sent (then `line`

@@ -16,11 +16,15 @@ import {
   dayString,
   earnedFor,
   effectiveSkill,
+  fitFor,
+  outcomeFor,
+  rollFor,
+  rollSeedFor,
+  solvePlan,
   effectiveSkills,
   generatePuzzle,
   generatePuzzleFrom,
   hourLabel,
-  ratingFor,
   resultsUpTo,
   scoreShift,
   shiftNumberFor,
@@ -31,7 +35,7 @@ import {
   visibleSkills,
 } from './engine.ts';
 import type { ContentPack } from './engine.ts';
-import { NO_MODS, applicant, dayAt, must, post, puzzleOf, randomPlay, randomSmallPuzzle } from './fixtures.test.ts';
+import { NO_MODS, applicant, dayAt, must, post, puzzleOf, randomPlay, randomSmallPuzzle, rolled } from './fixtures.test.ts';
 import type { ApplicantState, Assignment, Puzzle } from './types.ts';
 
 const stateOf = (states: ApplicantState[], id: string): ApplicantState => must(states.find((s) => s.workerId === id));
@@ -91,24 +95,100 @@ void test('effectiveSkills: one applicant or a combined team; throws on unknown 
   assert.throws(() => effectiveSkills(p, ['a'], 'nope'));
 });
 
-void test('rating: shortfall 0 great, 1 ok, 2+ rejected; ok pays 60% rounded, rejected 0', () => {
-  assert.deepEqual([0, 1, 2, 5].map(ratingFor), ['great', 'ok', 'rejected', 'rejected']);
+void test('fit: round(100 * sum of min(skill, need) / sum of needs) over the needed skills', () => {
+  const one = post('p', { muscle: 4 });
+  assert.equal(fitFor({ muscle: 4, brains: 0, charm: 0 }, one), 100);
+  assert.equal(fitFor({ muscle: 9, brains: 0, charm: 0 }, one), 100);
+  assert.equal(fitFor({ muscle: 3, brains: 9, charm: 9 }, one), 75);
+  assert.equal(fitFor({ muscle: 1, brains: 0, charm: 0 }, one), 25);
+  assert.equal(fitFor({ muscle: 0, brains: 5, charm: 5 }, one), 0);
+  const two = post('q', { muscle: 4, brains: 2 });
+  // Skill above one need does not fill the gap in the other: (2 + 2) / 6.
+  assert.equal(fitFor({ muscle: 2, brains: 5, charm: 0 }, two), 67);
+  assert.equal(fitFor({ muscle: 4, brains: 1, charm: 0 }, two), 83);
+  assert.equal(fitFor({ muscle: 4, brains: 2, charm: 0 }, two), 100);
+  assert.equal(fitFor({ muscle: 1, brains: 1, charm: 1 }, post('n', {})), 100);
+  // The engine's own skills go in: trait and status included, the team post combined.
+  const tagged = post('r', { muscle: 4 }, { tags: ['legacy'] });
+  const fan = applicant('fan', [2, 1, 1], 'legacy', 2);
+  const tired = applicant('tired', [4, 1, 1], 'office', 2, 'burntOut');
+  assert.equal(outcomeFor([fan], tagged).fit, 100);
+  assert.equal(outcomeFor([tired], tagged).fit, 75);
+  const team = post('t', { muscle: 9 }, { team: true });
+  assert.equal(outcomeFor([applicant('a', [3, 1, 1]), applicant('b', [3, 1, 1]), applicant('c', [2, 1, 1])], team).fit, 89);
+});
+
+void test('roll: a whole number 0-99 from the post seed and the sorted ids; the same send always rolls the same', () => {
+  const job = { ...post('p', { muscle: 4 }), roll: rollSeedFor('2026-12-09', 'p') };
+  const once = rollFor(job, ['b', 'a', 'c']);
+  assert.ok(Number.isInteger(once) && once >= 0 && once <= 99);
+  assert.equal(rollFor(job, ['b', 'a', 'c']), once);
+  assert.equal(rollFor(job, ['c', 'b', 'a']), once);
+  assert.equal(rollFor({ ...job }, ['a', 'b', 'c']), once);
+  // The seed is the day and the post: another day or another post rolls afresh.
+  assert.equal(rollSeedFor('2026-12-09', 'p'), rollSeedFor('2026-12-09', 'p'));
+  assert.notEqual(rollSeedFor('2026-12-09', 'p'), rollSeedFor('2026-12-10', 'p'));
+  assert.notEqual(rollSeedFor('2026-12-09', 'p'), rollSeedFor('2026-12-09', 'q'));
+  // Rolls spread evenly: about a quarter land below 25, about three quarters below 75.
+  const rolls = Array.from({ length: 4000 }, (_, seed) => rollFor({ ...job, roll: seed }, ['a']));
+  const below = (n: number): number => rolls.filter((r) => r < n).length / rolls.length;
+  assert.ok(Math.abs(below(25) - 0.25) < 0.03, `below 25: ${below(25)}`);
+  assert.ok(Math.abs(below(75) - 0.75) < 0.03, `below 75: ${below(75)}`);
+  assert.equal(new Set(rolls).size, 100);
+});
+
+void test('outcome: the fit % is the chance; 100 always hires, 0 never, hired means roll < fit', () => {
+  const sure = applicant('sure', [4, 1, 1]);
+  const close = applicant('close', [3, 1, 1]);
+  const none = applicant('none', [0, 5, 5]);
+  let hires = 0;
+  for (let seed = 0; seed < 4000; seed++) {
+    const job = { ...post('p', { muscle: 4 }), roll: seed };
+    assert.deepEqual(outcomeFor([sure], job), { fit: 100, roll: rollFor(job, ['sure']), rating: 'great' });
+    assert.equal(outcomeFor([none], job).rating, 'rejected');
+    const o = outcomeFor([close], job);
+    assert.equal(o.fit, 75);
+    assert.equal(o.rating, o.roll < 75 ? 'ok' : 'rejected');
+    assert.deepEqual(outcomeFor([close], job), o);
+    if (o.rating === 'ok') hires++;
+  }
+  assert.ok(Math.abs(hires / 4000 - 0.75) < 0.03, `hired ${hires} of 4000 at 75%`);
+});
+
+void test('pay: a hire pays the full fee whatever the roll, rejected and missed pay 0', () => {
   assert.equal(earnedFor(50, 'great'), 50);
-  assert.equal(earnedFor(50, 'ok'), 30);
-  assert.equal(earnedFor(45, 'ok'), 27);
-  assert.equal(earnedFor(25, 'ok'), 15);
-  assert.equal(earnedFor(110, 'ok'), 66);
+  assert.equal(earnedFor(50, 'ok'), 50);
+  assert.equal(earnedFor(25, 'ok'), 25);
   assert.equal(earnedFor(50, 'rejected'), 0);
   assert.equal(earnedFor(50, 'missed'), 0);
 });
 
-void test('stars at 85% / 60% / 35% of perfect', () => {
-  assert.equal(starsFor(85, 100), 3);
-  assert.equal(starsFor(84, 100), 2);
-  assert.equal(starsFor(60, 100), 2);
-  assert.equal(starsFor(59, 100), 1);
-  assert.equal(starsFor(35, 100), 1);
-  assert.equal(starsFor(34, 100), 0);
+void test('the same send gives the same result on every scoring of the day', () => {
+  for (let offset = 0; offset < 5; offset++) {
+    const p = generatePuzzle(dayAt(offset), NO_MODS);
+    assert.ok(p.jobs.every((j) => j.roll === rollSeedFor(p.day, j.id)));
+    const plan = solvePlan(p.workers, p.walkIns, p.jobs, p.chemistry).plan;
+    const first = scoreShift(p, plan);
+    assert.deepEqual(scoreShift(p, [...plan].reverse()), first);
+    assert.deepEqual(scoreShift(generatePuzzle(dayAt(offset), NO_MODS), plan), first);
+    // The perfect plan replays to the perfect score.
+    assert.equal(first.score, p.perfectScore);
+    for (const job of first.jobs) {
+      for (const o of job.outcomes) {
+        assert.equal(o.rating !== 'rejected', o.roll < o.fit, `${job.jobId}: roll ${o.roll} against fit ${o.fit}`);
+        assert.equal(o.rating === 'great', o.fit === 100);
+      }
+    }
+  }
+});
+
+void test('stars at 90% / 75% / 50% of perfect', () => {
+  assert.equal(starsFor(90, 100), 3);
+  assert.equal(starsFor(89, 100), 2);
+  assert.equal(starsFor(75, 100), 2);
+  assert.equal(starsFor(74, 100), 1);
+  assert.equal(starsFor(50, 100), 1);
+  assert.equal(starsFor(49, 100), 0);
   assert.equal(starsFor(0, 0), 0);
 });
 
@@ -120,19 +200,25 @@ void test('normal 2-slot post: each applicant judged alone, own pay and line', (
   const p = puzzleOf(
     [applicant('a', [4, 1, 1]), applicant('b', [3, 3, 1]), applicant('c', [1, 1, 5])],
     [],
-    [post('p', { muscle: 4 }, { slots: 2, pay: 50 })]
+    // b (75% fit) rolls a hire, c (25% fit) rolls a rejection.
+    [
+      rolled(post('p', { muscle: 4 }, { slots: 2, pay: 50 }), [
+        [['b'], (roll) => roll < 75],
+        [['c'], (roll) => roll >= 25],
+      ]),
+    ]
   );
   const r = scoreShift(p, [send('p', ['b', 'a'], 0)]);
   const job = must(r.jobs[0]);
   assert.deepEqual(
-    job.outcomes.map((o) => [o.workerId, o.rating, o.earned]),
+    job.outcomes.map((o) => [o.workerId, o.rating, o.earned, o.fit]),
     [
-      ['b', 'ok', 30],
-      ['a', 'great', 50],
+      ['b', 'ok', 50, 75],
+      ['a', 'great', 50, 100],
     ]
   );
-  assert.equal(job.earned, 80);
-  assert.equal(r.score, 80);
+  assert.equal(job.earned, 100);
+  assert.equal(r.score, 100);
   assert.equal(job.missedSlots, 0);
   assert.deepEqual(job.chemistry, []);
   assert.equal(must(job.outcomes[0]).line, 'B scraped p (B and A).');
@@ -141,6 +227,7 @@ void test('normal 2-slot post: each applicant judged alone, own pay and line', (
 
   const half = must(scoreShift(p, [send('p', ['c'], 0)]).jobs[0]);
   assert.equal(must(half.outcomes[0]).rating, 'rejected');
+  assert.equal(must(half.outcomes[0]).fit, 25);
   assert.equal(must(half.outcomes[0]).line, 'C flopped (c).');
   assert.equal(half.missedSlots, 1);
   assert.equal(half.earned, 0);
@@ -166,7 +253,8 @@ void test('missed post: no outcomes, every slot missed, the missed line', () => 
 // ---------------------------------------------------------------------------
 
 void test('team post: combined skill, one rating, pay once on the first outcome', () => {
-  const team = post('t', { muscle: 9 }, { team: true, pay: 100, duration: 2 });
+  // d, b and c together cover 8 of 9 (89% fit) and roll a hire.
+  const team = rolled(post('t', { muscle: 9 }, { team: true, pay: 100, duration: 2 }), [[['d', 'b', 'c'], (roll) => roll < 89]]);
   const lobby = [applicant('a', [3, 1, 1]), applicant('b', [3, 1, 1]), applicant('c', [3, 1, 1]), applicant('d', [2, 1, 1])];
   const p = puzzleOf(lobby, [], [team]);
   const great = must(scoreShift(p, [send('t', ['a', 'b', 'c'], 0)]).jobs[0]);
@@ -176,13 +264,15 @@ void test('team post: combined skill, one rating, pay once on the first outcome'
   assert.ok(great.outcomes.every((o) => o.line === great.line));
 
   const ok = must(scoreShift(p, [send('t', ['d', 'b', 'c'], 0)]).jobs[0]);
-  assert.deepEqual(ok.outcomes.map((o) => [o.rating, o.earned]), [['ok', 60], ['ok', 0], ['ok', 0]]);
-  assert.equal(ok.earned, 60);
+  assert.deepEqual(ok.outcomes.map((o) => [o.rating, o.earned, o.fit]), [['ok', 100, 89], ['ok', 0, 89], ['ok', 0, 89]]);
+  assert.equal(new Set(ok.outcomes.map((o) => o.roll)).size, 1);
+  assert.equal(ok.earned, 100);
   assert.equal(ok.line, 'D scraped t (D, B and C).');
 });
 
 void test('team post rejected: everyone comes back with their own feedback line', () => {
-  const team = post('t', { muscle: 9 }, { team: true, pay: 100, duration: 2 });
+  // 7 of 9 (78% fit), and the roll misses.
+  const team = rolled(post('t', { muscle: 9 }, { team: true, pay: 100, duration: 2 }), [[['a', 'b', 'c'], (roll) => roll >= 78]]);
   const p = puzzleOf([applicant('a', [2, 1, 1]), applicant('b', [3, 1, 1]), applicant('c', [2, 1, 1])], [], [team]);
   const plays = [send('t', ['a', 'b', 'c'], 0)];
   const job = must(scoreShift(p, plays).jobs[0]);
