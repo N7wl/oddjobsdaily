@@ -65,7 +65,7 @@ const spokenResult = (item: BoardItem, applicants: ShiftWorker[]): string => {
 };
 
 /** Stamps shown on one building; older ones are counted. */
-const STAMPS_SHOWN = 3;
+const STAMPS_SHOWN = 2;
 
 /**
  * The city map: downtown seen from the agency's side of the sky. Display

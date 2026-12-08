@@ -10,6 +10,7 @@
     --asphalt: color-mix(in srgb, var(--color-tower) 44%, var(--sky, var(--color-sky)));
     --pad: color-mix(in srgb, var(--color-tower) 10%, var(--sky, var(--color-sky)));
     --pad-light: var(--color-card);
+    --lot: color-mix(in srgb, var(--color-card) 26%, var(--sky, var(--color-sky)));
     --curb: color-mix(in srgb, var(--color-tower) 62%, var(--sky, var(--color-sky)));
     --haze: var(--sky, var(--color-sky));
     --shade: rgb(11 19 40 / 0.2);
@@ -85,6 +86,13 @@
   }
 
   /* a post pinned beside its building: 56 x 44, a tap target */
+  .map-pin {
+    position: absolute;
+    z-index: 3;
+    width: 56px;
+    height: 44px;
+  }
+
   .map-slip,
   .city-soon {
     position: absolute;
@@ -96,12 +104,13 @@
     gap: 2px;
     width: 56px;
     height: 44px;
-    padding: 0 2px;
+    padding: 0 1px;
     border-radius: 7px;
     font: inherit;
   }
 
   .map-slip {
+    inset: 0;
     border: 0;
     background: var(--color-card);
     color: var(--color-ink);
@@ -144,6 +153,16 @@
     line-height: 15px;
     font-weight: 800;
     white-space: nowrap;
+  }
+
+  .map-slip-pay[data-long='true'] {
+    gap: 1px;
+    font-size: 12.5px;
+  }
+
+  .map-slip-pay[data-long='true'] small {
+    font-size: 9px;
+    letter-spacing: 0;
   }
 
   .map-slip-pay small {
@@ -268,8 +287,8 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    padding: 0;
+    justify-content: flex-end;
+    padding: 0 0 0.3em;
     border: 0;
     border-radius: 8px;
     background: transparent;
@@ -303,11 +322,6 @@
   .city-stamp[data-depth='1'] {
     rotate: 4deg;
     opacity: 0.92;
-  }
-
-  .city-stamp[data-depth='2'] {
-    rotate: -3deg;
-    opacity: 0.85;
   }
 
   .city-more {

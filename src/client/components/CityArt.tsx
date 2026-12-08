@@ -4,6 +4,7 @@ import {
   DISTRICTS,
   type District,
   type DistrictId,
+  blockOf,
   buildingPoint,
   project,
 } from '../lib/cityLayout';
@@ -504,12 +505,12 @@ const LOT_FILL: Record<Lot, string> = {
 const PAD = 0.41;
 const RANGE = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
 
-const corners = (g: CityGeometry, x: number, y: number, dy: number): string =>
+const corners = (g: CityGeometry, x: number, y: number, dy: number, half = PAD): string =>
   [
-    [x - PAD, y - PAD],
-    [x + PAD, y - PAD],
-    [x + PAD, y + PAD],
-    [x - PAD, y + PAD],
+    [x - half, y - half],
+    [x + half, y - half],
+    [x + half, y + half],
+    [x - half, y + half],
   ]
     .map(([a, b]) => {
       const p = project(g, { x: a ?? 0, y: b ?? 0 });
@@ -526,6 +527,12 @@ const PARK_TREES: [number, number, number][] = [
   [-0.1, 0.3, 6],
   [0.32, 0.22, 5],
   [0.16, 0.36, 5.6],
+];
+
+/** Trees on a district block's inner corner: [towards the tower along x, along y, size]. */
+const CORNER_TREES: [number, number, number][] = [
+  [0.33, 0.25, 4.6],
+  [0.25, 0.35, 3.8],
 ];
 
 const SQUARE_TREES: [number, number, number][] = [
@@ -575,6 +582,8 @@ export const CityGround = memo(function CityGround({ g }: { g: CityGeometry }) {
         <g key={`${x},${y}`}>
           <polygon points={corners(g, x, y, 3 * u)} fill={lotOf(x, y) === 'park' ? 'var(--lawn-d)' : 'var(--curb)'} />
           <polygon points={corners(g, x, y, 0)} fill={LOT_FILL[lotOf(x, y)]} />
+          {/* the pavement runs round the edge of a block; the lot inside is a shade lighter */}
+          {lotOf(x, y) === 'paved' && <polygon points={corners(g, x, y, 0, PAD - 0.055)} fill="var(--lot)" />}
         </g>
       ))}
       {/* the park in front of the tower: a path, a pond, trees */}
@@ -594,6 +603,16 @@ export const CityGround = memo(function CityGround({ g }: { g: CityGeometry }) {
         const p = project(g, { x: -1 + dx, y: -1 + dy });
         return <Tree key={`sq${dx},${dy}`} x={p.x} y={p.y} r={r * u} />;
       })}
+      {/* street trees at the corner of every district's block nearest the tower */}
+      {DISTRICTS.flatMap((d) => {
+        const b = blockOf(d);
+        return CORNER_TREES.map(([along, across, r]) => {
+          const p = project(g, { x: b.x - d.side * along, y: b.y + d.side * across });
+          return <Tree key={`${d.id}${along}`} x={p.x} y={p.y} r={r * u} />;
+        });
+      })}
+      {/* the far end of town fades into the sky */}
+      <rect width={g.w} height={n1(g.h * 0.22)} fill="url(#city-haze)" />
       {CARS.map(([x, y, alongX, paint]) => {
         const p = project(g, { x, y });
         const pr = projAt(g, p.x, p.y);
@@ -650,7 +669,6 @@ export const CityClouds = memo(function CityClouds({ g }: { g: CityGeometry }) {
   const top = TOWER_TOP * k;
   return (
     <g>
-      <rect width={g.w} height={n1(g.h * 0.2)} fill="url(#city-haze)" />
       <Cloud x={g.cx - 30 * k} y={top + 30 * k} s={0.95 * k} drift="a" />
       <Cloud x={g.cx + 34 * k} y={top + 6 * k} s={0.72 * k} drift="b" />
       <Cloud x={g.cx - 44 * k} y={top - 12 * k} s={0.5 * k} drift="b" opacity={0.85} />
