@@ -22,7 +22,7 @@ type BottomSheetProps = {
 const CLOSE_DRAG = 70;
 
 /**
- * A paper sheet that slides up over the lower part of the play screen.
+ * A sheet that slides up over the lower part of the play screen.
  * The top of the board stays visible above it. Closes on a tap outside, a swipe down on
  * its header, the close button or Escape. Only one is ever open: PlayScreen
  * holds a single `sheet` value.

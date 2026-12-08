@@ -17,7 +17,7 @@ const sentTo = (applicants: ShiftWorker[], item: BoardItem): ShiftWorker[] =>
   (item.assignment?.workerIds ?? []).flatMap((id) => applicants.filter((w) => w.id === id));
 
 /**
- * The job board: post slips pinned to cork. Display only; every decision is
+ * The job board: listings on the glass wall. Display only; every decision is
  * made by PlayScreen. Top to bottom: posts taking people now (and this
  * hour's sends, which can still be called back), interviews running, next
  * hour's arrivals by title, then closed posts. Only this list scrolls.
@@ -53,7 +53,7 @@ export const JobBoard = ({ items, hour, applicants, selectedJobId, onTapPost }: 
       </div>
       <div className="board-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
         {now.length === 0 ? (
-          <p className="board-empty paper">Nothing to fill right now. Quiet hour.</p>
+          <p className="board-empty panel">Nothing to fill right now. Quiet hour.</p>
         ) : (
           <ul className="board-grid">{now.map(slip)}</ul>
         )}

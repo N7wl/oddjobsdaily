@@ -1,13 +1,11 @@
 import { ROLE_LABELS, SKILL_LABELS, TAG_LABELS } from '../../shared/config';
 import { teamLabel } from '../../shared/engine';
 import type { ShiftWorker } from '../../shared/types';
-import { backLabel, hashId, leftLabel, money, needList, payLabel, payShort, slotsLabel } from '../lib/format';
+import { backLabel, leftLabel, money, needList, payLabel, payShort, slotsLabel } from '../lib/format';
 import { type BoardItem, CLOSING_HOUR, backAt, hoursLeft } from '../lib/shiftState';
 import { PostNeeds } from './NeedBars';
 import { RatingStamp } from './RatingStamp';
 import { WorkerPortrait } from './WorkerPortrait';
-
-const TILTS = ['-0.5deg', '0.4deg', '-0.25deg', '0.55deg', '0deg'];
 
 type PostSlipProps = {
   item: BoardItem;
@@ -19,13 +17,12 @@ type PostSlipProps = {
 };
 
 /**
- * A job post pinned on the board. Open: everything a recruiter reads before
+ * A job listing on the board. Open: everything a recruiter reads before
  * sending someone. Sent or out: who went and when they are back, nothing
  * about how it is going. Done: the stamps and the fee.
  */
 export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) => {
   const { job, state, assignment, result } = item;
-  const tilt = TILTS[hashId(job.id) % TILTS.length] ?? '0deg';
   const names = teamLabel(sent.map((w) => w.name));
 
   if (state === 'done' && result !== null) {
@@ -66,7 +63,6 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
       <button
         type="button"
         className="post-slip"
-        style={{ rotate: tilt }}
         data-state={state}
         data-team={job.team}
         data-selected={selected}
@@ -74,7 +70,6 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
         aria-label={`${job.title}. ${names} at interview, ${due}.${state === 'sent' ? ' Open to call them back.' : ''}`}
         onClick={onTap}
       >
-        <span className="post-pin" aria-hidden="true" />
         <span className="post-top" aria-hidden="true">
           <span className="post-title">{job.title}</span>
           <span className="post-pay">{payShort(job)}</span>
@@ -115,7 +110,6 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
     <button
       type="button"
       className="post-slip"
-      style={{ rotate: tilt }}
       data-state="open"
       data-team={job.team}
       data-last={lastCall}
@@ -124,7 +118,6 @@ export const PostSlip = ({ item, hour, sent, selected, onTap }: PostSlipProps) =
       aria-label={label}
       onClick={onTap}
     >
-      <span className="post-pin" aria-hidden="true" />
       {job.team && (
         <span className="post-ribbon" aria-hidden="true">
           Team post: 3 people, judged together

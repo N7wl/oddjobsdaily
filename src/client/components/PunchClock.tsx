@@ -14,13 +14,13 @@ export const ClockFace = ({ hour, size, sweeping }: ClockFaceProps) => {
   const angle = ((9 + hour) % 12) * 30;
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-      <circle cx="24" cy="24" r="22.5" fill="var(--color-brass)" />
+      <circle cx="24" cy="24" r="22.5" fill="var(--color-tower)" />
       <circle
         cx="24"
         cy="24"
         r="19.5"
-        fill="var(--color-paper)"
-        stroke="var(--color-ink)"
+        fill="var(--color-tower)"
+        stroke="var(--color-lanyard)"
         strokeWidth="1.5"
       />
       {TICKS.map((t) => (
@@ -30,7 +30,7 @@ export const ClockFace = ({ hour, size, sweeping }: ClockFaceProps) => {
           y1="6.5"
           x2="24"
           y2={t % 3 === 0 ? 10.5 : 8.6}
-          stroke="var(--color-ink)"
+          stroke="var(--color-card)"
           strokeWidth={t % 3 === 0 ? 1.8 : 1}
           transform={`rotate(${t * 30} 24 24)`}
         />
@@ -41,7 +41,7 @@ export const ClockFace = ({ hour, size, sweeping }: ClockFaceProps) => {
         y1="24"
         x2="24"
         y2="9.5"
-        stroke="var(--color-ink)"
+        stroke="var(--color-card)"
         strokeWidth="1.6"
         strokeLinecap="round"
       />
@@ -54,29 +54,36 @@ export const ClockFace = ({ hour, size, sweeping }: ClockFaceProps) => {
           y1="24"
           x2="24"
           y2="13.5"
-          stroke="var(--color-accent)"
+          stroke="var(--color-lanyard)"
           strokeWidth="3"
           strokeLinecap="round"
           transform={`rotate(${sweeping ? 0 : angle} 24 24)`}
         />
       </g>
-      <circle cx="24" cy="24" r="2.2" fill="var(--color-ink)" />
+      <circle cx="24" cy="24" r="2.2" fill="var(--color-card)" />
     </svg>
   );
 };
 
-/** The slim header's clock: face, time card and which hour of the shift. */
+const FLOORS = [0, 1, 2, 3, 4, 5, 6, 7];
+
+/**
+ * The slim header's lift display: the digital time, one lamp per hour of
+ * the shift, and which hour it is, like a floor indicator.
+ */
 export const PunchClock = ({ hour }: { hour: number }) => (
-  <div className="flex min-w-0 items-center gap-[6px]">
-    <ClockFace hour={hour} size={34} sweeping={false} />
-    <div className="min-w-0">
-      <p
-        className="clock-card m-0 px-[6px] font-type text-[15px] leading-[20px] font-bold whitespace-nowrap"
-        aria-live="polite"
-      >
-        {clockLabel(hour)}
-      </p>
-      <p className="clock-hour label m-0 mt-[1px] whitespace-nowrap">Hour {hour + 1} of 8</p>
-    </div>
+  <div className="lift">
+    <p
+      className="clock-card m-0 px-[7px] font-display text-[15px] leading-[20px] font-bold whitespace-nowrap"
+      aria-live="polite"
+    >
+      {clockLabel(hour)}
+    </p>
+    <span className="lift-floors" aria-hidden="true">
+      {FLOORS.map((f) => (
+        <span key={f} data-on={f <= hour} />
+      ))}
+    </span>
+    <p className="clock-hour label m-0 mt-[2px] whitespace-nowrap">Hour {hour + 1} of 8</p>
   </div>
 );

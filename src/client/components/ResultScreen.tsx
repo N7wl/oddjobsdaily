@@ -155,7 +155,7 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
           )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <span className="font-sign text-[14px] leading-[18px] font-bold">{job?.title ?? 'Job post'}</span>
+          <span className="font-display text-[14px] leading-[18px] font-bold">{job?.title ?? 'Job post'}</span>
           {sent.length > 0 ? (
             <span className="flex -space-x-[5px]" aria-hidden="true">
               {sent.map((w) => (
@@ -165,7 +165,7 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
               ))}
             </span>
           ) : (
-            <span className="label text-ink-soft">Nobody sent</span>
+            <span className="label text-steel">Nobody sent</span>
           )}
           <span className="sr-only">{who !== null ? `Sent ${who}.` : ''}</span>
         </span>
@@ -176,12 +176,12 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
         <div id={panelId} className="pb-3 pl-[2px]">
           {job !== undefined && (
             <>
-              <p className="label m-0 text-ink-soft">
+              <p className="label m-0 text-steel">
                 {job.client} · {ROLE_LABELS[job.role]} · {slotsLabel(job)} · {lengthLabel(job)} · {payLabel(job)}
               </p>
               <div className="mt-[5px] flex flex-wrap items-center gap-1">
                 {job.tags.map((tag) => (
-                  <span key={tag} className="tag-chip paper-chip">
+                  <span key={tag} className="tag-chip flat-chip">
                     {TAG_LABELS[tag]}
                   </span>
                 ))}
@@ -189,7 +189,7 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
             </>
           )}
           {who !== null && (
-            <p className="label m-0 mt-[6px] text-ink-soft">
+            <p className="label m-0 mt-[6px] text-steel">
               Sent {who}
               {jr.hour !== null ? ` at ${hourLabel(jr.hour)}` : ''}
             </p>
@@ -219,7 +219,7 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
               <p className="m-0 mt-1 text-[14px] leading-[19px]">{jr.line}</p>
               {teamHad !== null && (
                 <div className="mt-[6px]">
-                  <p className="label m-0 mb-[3px] text-ink-soft">Needed against the team&apos;s total</p>
+                  <p className="label m-0 mb-[3px] text-steel">Needed against the team&apos;s total</p>
                   <NeedBars needs={job.needs} have={teamHad} who="the team" />
                 </div>
               )}
@@ -230,13 +230,13 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
           )}
 
           {jr.outcomes.length > 0 && jr.missedSlots > 0 && (
-            <p className="m-0 mt-2 text-[13px] leading-[18px] text-ink-soft">
+            <p className="m-0 mt-2 text-[13px] leading-[18px] text-steel">
               {jr.missedSlots === 1 ? '1 opening was' : `${jr.missedSlots} openings were`} left empty.
             </p>
           )}
           {chemistry.length > 0 && (
             <div className="mt-2">
-              <p className="label m-0 text-ink-soft">Chemistry</p>
+              <p className="label m-0 text-steel">Chemistry</p>
               {chemistry.map((hit) => (
                 <p key={hit.ruleId + hit.workerIds.join('+')} className="chem-line m-0 mt-1" data-good={hit.bonus >= 0}>
                   {chemistryText(hit, (id) => applicants.find((w) => w.id === id)?.name)}
@@ -245,7 +245,7 @@ const ResultRow = ({ puzzle, applicants, jr, first, picked }: ResultRowProps) =>
             </div>
           )}
           {picked !== null && (
-            <p className="m-0 mt-2 font-label text-[12px] leading-[16px] font-bold text-accent-deep">
+            <p className="m-0 mt-2 font-label text-[12px] leading-[16px] font-bold text-steel">
               {picked}
             </p>
           )}
@@ -320,8 +320,8 @@ export const ResultScreen = ({
   return (
 <div className="screen office overflow-y-auto" onPointerDown={skipIntro} onKeyDown={skipIntro}>
       <main className="mx-auto flex w-full max-w-[560px] flex-col gap-3 px-3 py-4">
-        <section className="paper rounded-[4px] px-4 pt-4 pb-3 text-center">
-          <p className={`label m-0 text-ink-soft ${late}`} style={lateStyle}>
+        <section className="panel px-4 pt-4 pb-3 text-center">
+          <p className={`label m-0 text-steel ${late}`} style={lateStyle}>
             {archive !== null
               ? `Archive shift #${puzzle.shiftNumber} · ${shortDay(puzzle.day)} · Placement report`
               : `${GAME_NAME} · Shift #${puzzle.shiftNumber} · Placement report`}
@@ -329,7 +329,7 @@ export const ResultScreen = ({
           <div className="mt-2">
             <Stars count={result.stars} size={44} startMs={intro ? SCORE_COUNT_MS : null} />
           </div>
-          <h1 className="m-0 mt-1 font-sign text-[28px] leading-[34px] font-bold">
+          <h1 className="m-0 mt-1 font-display text-[28px] leading-[34px] font-bold">
             <span className="sr-only">
               {money(result.score)} of {money(result.perfectScore)}
             </span>
@@ -340,17 +340,17 @@ export const ResultScreen = ({
               </span>
             </span>
           </h1>
-          <p className={`m-0 text-[13px] leading-[18px] text-ink-soft ${late}`} style={lateStyle}>
+          <p className={`m-0 text-[13px] leading-[18px] text-steel ${late}`} style={lateStyle}>
             {pct}% of a perfect shift
           </p>
           {(!local || archive !== null) && (
             <div className={`score-actions mt-3 pt-3 ${late}`} style={lateStyle}>
               {archive === null && player !== null && (
                 <p className="m-0 shrink-0 text-left">
-                  <span className="block font-sign text-[17px] leading-[21px] font-bold">
+                  <span className="block font-display text-[17px] leading-[21px] font-bold">
                     {player.streak}-day streak
                   </span>
-                  <span className="label block text-ink-soft">Best: {player.bestStreak}</span>
+                  <span className="label block text-steel">Best: {player.bestStreak}</span>
                 </p>
               )}
               {archive !== null && archive.todayPostUrl !== null && (
@@ -381,7 +381,7 @@ export const ResultScreen = ({
             </div>
           )}
           {archive !== null && archive.todayPostUrl === null && (
-            <p className={`m-0 mt-2 text-[12px] leading-[17px] text-ink-soft ${late}`} style={lateStyle}>
+            <p className={`m-0 mt-2 text-[12px] leading-[17px] text-steel ${late}`} style={lateStyle}>
               Today&apos;s shift is posted just after midnight UTC.
             </p>
           )}
@@ -395,10 +395,10 @@ export const ResultScreen = ({
 
         <section
           aria-labelledby="reveal-title"
-          className={`paper rounded-[4px] px-3 pt-3 pb-1 ${late}`}
+          className={`panel px-3 pt-3 pb-1 ${late}`}
           style={lateStyle}
         >
-          <h2 id="reveal-title" className="label m-0 text-ink-soft">
+          <h2 id="reveal-title" className="label m-0 text-steel">
             Post by post: tap one to see who really fitted
           </h2>
           <ul className="m-0 mt-1 list-none p-0">
@@ -416,8 +416,8 @@ export const ResultScreen = ({
         </section>
 
         {!local && (
-          <section className={`paper rounded-[4px] px-4 py-3 ${late}`} style={lateStyle} aria-live="polite">
-            <h2 className="label m-0 text-ink-soft">Tomorrow at the agency</h2>
+          <section className={`panel px-4 py-3 ${late}`} style={lateStyle} aria-live="polite">
+            <h2 className="label m-0 text-steel">Tomorrow at the agency</h2>
             <div className="memo mt-2 px-3 py-2 text-[13px] leading-[19px]">
               {burnt === null && fired === null ? (
                 <p className="m-0">Too close to call. More shifts needed.</p>

@@ -79,8 +79,8 @@ export const PostSheet = ({
 
   const header = (
     <>
-      <h2 className="m-0 font-sign text-[16px] leading-[20px] font-bold">{job.title}</h2>
-      <p className="m-0 mt-[2px] text-[13px] leading-[17px] text-ink-soft">
+      <h2 className="m-0 font-display text-[16px] leading-[20px] font-bold">{job.title}</h2>
+      <p className="m-0 mt-[2px] text-[13px] leading-[17px] text-steel">
         {job.client} · {ROLE_LABELS[job.role]}
       </p>
     </>
@@ -120,13 +120,13 @@ export const PostSheet = ({
         <p className="m-0 text-[14px] leading-[19px]">{job.blurb}</p>
         <div className="mt-2 flex flex-wrap gap-[5px]" aria-label="Tags">
           {job.tags.map((tag) => (
-            <span key={tag} className="tag-chip paper-chip">
+            <span key={tag} className="tag-chip flat-chip">
               {TAG_LABELS[tag]}
             </span>
           ))}
         </div>
         <div className="post-needs-box mt-2">
-          <p className="label m-0 text-ink-soft">{job.team ? 'Needs, as a team total' : 'Needs, from each person'}</p>
+          <p className="label m-0 text-steel">{job.team ? 'Needs, as a team total' : 'Needs, from each person'}</p>
           <PostNeeds needs={job.needs} team={job.team} />
         </div>
         <ul className="ticket-facts" aria-label="Post details">
@@ -139,7 +139,7 @@ export const PostSheet = ({
         {state === 'open' && (
           <>
             {coachStep === 1 && <CoachMark step={1} onDismiss={onCoachDismiss} placement="above-picks" />}
-            <p className="label m-0 mt-3 text-ink-soft">
+            <p className="label m-0 mt-3 text-steel">
               {job.team ? 'Pick three from the lobby' : job.slots === 1 ? 'Pick one from the lobby' : 'Pick one or two from the lobby'}
             </p>
             <div className="mt-[6px] flex flex-col gap-[6px]" role="group" aria-label="Lobby">
@@ -177,7 +177,7 @@ export const PostSheet = ({
               </p>
             </div>
             <div className="mt-2 flex items-center gap-3">
-              <p className="m-0 min-w-0 flex-1 text-[13px] leading-[18px] text-ink-soft">
+              <p className="m-0 min-w-0 flex-1 text-[13px] leading-[18px] text-steel">
                 You hear back when the interview ends.
               </p>
               {state === 'sent' && (
@@ -191,14 +191,14 @@ export const PostSheet = ({
 
         {state === 'done' && result !== null && (
           <div className="mt-3">
-            <p className="label m-0 text-ink-soft">
+            <p className="label m-0 text-steel">
               Report{item.doneAt !== null ? ` · ${hourLabel(Math.min(item.doneAt, CLOSING_HOUR))}` : ''}
             </p>
             {result.outcomes.length === 0 && (
               <div className="post-outcome">
                 <div className="flex items-center gap-2">
                   <RatingStamp rating="missed" variant="chip" />
-                  <span className="text-[13px] leading-[17px] text-ink-soft">{RATING_NOTE.missed}</span>
+                  <span className="text-[13px] leading-[17px] text-steel">{RATING_NOTE.missed}</span>
                 </div>
                 <p className="m-0 mt-1 text-[14px] leading-[19px]">{result.line}</p>
               </div>
@@ -245,7 +245,7 @@ export const PostSheet = ({
                 );
               })}
             {result.outcomes.length > 0 && result.missedSlots > 0 && (
-              <p className="m-0 mt-2 text-[13px] leading-[18px] text-ink-soft">
+              <p className="m-0 mt-2 text-[13px] leading-[18px] text-steel">
                 {result.missedSlots === 1 ? '1 opening was' : `${result.missedSlots} openings were`} left empty.
               </p>
             )}

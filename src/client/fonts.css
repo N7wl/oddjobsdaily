@@ -1,61 +1,61 @@
 /* Bundled fonts (OFL), Latin subset, woff2 only, only the weights and
    styles the game uses. Vite copies the files into the build
-   (no CDN): nothing is fetched from outside the app. Weights were found by
-   listing the computed font of every text node in every preview scene
-   (see DECISIONS.md, "v8: bundled fonts").
-   Roboto Slab has no italic: the italic map labels use a slanted 400. */
+   (no CDN): nothing is fetched from outside the app.
+   Three families: IBM Plex Sans for body and UI text, Archivo for
+   headlines, the game name and big numbers, Roboto Condensed for the
+   small uppercase labels that must fit narrow boxes. */
 
 @font-face {
-  font-family: 'Roboto Slab';
+  font-family: 'IBM Plex Sans';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('@fontsource/roboto-slab/files/roboto-slab-latin-400-normal.woff2')
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')
     format('woff2');
 }
 
 @font-face {
-  font-family: 'Roboto Slab';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('@fontsource/roboto-slab/files/roboto-slab-latin-700-normal.woff2')
-    format('woff2');
-}
-
-@font-face {
-  font-family: 'Roboto Slab';
-  font-style: normal;
-  font-weight: 900;
-  font-display: swap;
-  src: url('@fontsource/roboto-slab/files/roboto-slab-latin-900-normal.woff2')
-    format('woff2');
-}
-
-@font-face {
-  font-family: 'Courier Prime';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('@fontsource/courier-prime/files/courier-prime-latin-400-normal.woff2')
-    format('woff2');
-}
-
-@font-face {
-  font-family: 'Courier Prime';
+  font-family: 'IBM Plex Sans';
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url('@fontsource/courier-prime/files/courier-prime-latin-400-italic.woff2')
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-italic.woff2')
     format('woff2');
 }
 
 @font-face {
-  font-family: 'Courier Prime';
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')
+    format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('@fontsource/courier-prime/files/courier-prime-latin-700-normal.woff2')
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2')
+    format('woff2');
+}
+
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('@fontsource/archivo/files/archivo-latin-700-normal.woff2')
+    format('woff2');
+}
+
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url('@fontsource/archivo/files/archivo-latin-900-normal.woff2')
     format('woff2');
 }
 

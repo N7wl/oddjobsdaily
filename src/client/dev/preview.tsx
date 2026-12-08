@@ -96,8 +96,8 @@ if (params.has('still')) {
 // monospace to 13px.
 const fonts = params.get('fonts');
 const FONT_STACKS: Record<string, string> = {
-  fallback: '--font-sign:serif;--font-type:monospace,monospace;--font-label:sans-serif',
-  wide: "--font-sign:Georgia,serif;--font-type:'Courier New',monospace;--font-label:Verdana,sans-serif",
+  fallback: '--font-display:sans-serif;--font-body:sans-serif;--font-label:sans-serif',
+  wide: '--font-display:Verdana,sans-serif;--font-body:Verdana,sans-serif;--font-label:Verdana,sans-serif',
 };
 const fontStack = fonts === null ? undefined : FONT_STACKS[fonts];
 if (fontStack !== undefined) {

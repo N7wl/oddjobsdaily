@@ -47,23 +47,23 @@ export const Splash = () => {
   };
 
   return (
-    <main className="screen office flex flex-col items-center justify-center gap-[clamp(8px,3.5vh,22px)] overflow-hidden p-3">
+    <main className="screen office splash flex flex-col items-center justify-center gap-[clamp(8px,3.5vh,22px)] overflow-hidden p-3">
       <div className="sign">
-        <span className="sign-screws" aria-hidden="true" />
+        <span className="sign-beacon" aria-hidden="true" />
         <h1 className="sign-title">{GAME_NAME.toUpperCase()}</h1>
         <span className="sign-banner" aria-live="polite">
           {shiftLabel()}
         </span>
       </div>
 
-      <div className="paper w-full max-w-[420px] rounded-[3px] px-3 py-2 text-center">
-        <p className="label m-0 text-ink-soft">
+      <div className="panel splash-brief w-full max-w-[420px] px-3 py-2 text-center">
+        <p className="label m-0 text-steel">
           {result ? 'Shift done' : archive ? 'An earlier shift' : '9am to 5pm · same shift for everyone'}
         </p>
         {result ? (
           <p className="m-0 mt-1 flex items-center justify-center gap-3">
             <Stars count={result.stars} size={24} startMs={null} />
-            <span className="font-sign text-[20px] leading-[24px] font-bold">
+            <span className="font-display text-[20px] leading-[24px] font-bold">
               ${result.score}{' '}
               <span className="text-[13px] font-normal">
                 of ${result.perfectScore}

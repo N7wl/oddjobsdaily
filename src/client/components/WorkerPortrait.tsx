@@ -12,7 +12,7 @@ const SHIRT = [
   '#6d3b5e',
   '#3d6b3a',
 ];
-const BACKDROP = ['#e4efe9', '#f3e2c0', '#e6e3f1', '#f1dcd2'];
+const BACKDROP = ['#dbe5ff', '#e3ecf5', '#e6e3f1', '#d9ecef'];
 const HAIR_STYLES = ['crop', 'bob', 'bun', 'curls', 'bald', 'swoop'];
 const EXTRAS = ['none', 'glasses', 'cap', 'moustache', 'earrings'];
 const HEAD_RX = [9, 9.8, 10.5];
@@ -45,7 +45,7 @@ export const WorkerPortrait = ({ workerId, size }: WorkerPortraitProps) => {
   const hair = pick(HAIR, '#4a2f1d');
   const extra = pick(EXTRAS, 'none');
   const shirt = pick(SHIRT, '#0e6661');
-  const backdrop = pick(BACKDROP, '#e4efe9');
+  const backdrop = pick(BACKDROP, '#e3ecf5');
   const rx = pick(HEAD_RX, 9.8);
   const bigSmile = pick([true, false], true);
 

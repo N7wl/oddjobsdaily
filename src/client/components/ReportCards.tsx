@@ -26,7 +26,7 @@ const people = (applicants: ShiftWorker[], ids: readonly string[]): ShiftWorker[
 const HOLD_MS = 350;
 
 /**
- * The report moment after "Next hour": one paper report per applicant heard
+ * The report moment after "Next hour": one report per applicant heard
  * back from (one for the whole team post) and per post that closed with
  * nobody sent, laid over the board one at a time. A tap anywhere on the
  * board (or Next) shows the next one; Skip drops them all. When timed, each
@@ -108,7 +108,7 @@ const ReportLayer = ({
       }}
     >
       <section
-        className={`report-card paper anim-drop ${card.kind === 'missed' ? 'anim-shake-card' : ''}`}
+        className={`report-card panel anim-drop ${card.kind === 'missed' ? 'anim-shake-card' : ''}`}
         aria-label={`Report ${index + 1} of ${cards.length}`}
         data-tone={tone}
         data-held={held ? 'true' : undefined}
@@ -123,8 +123,8 @@ const ReportLayer = ({
         )}
         <div className="report-body">
           <div className="flex items-center justify-between gap-2">
-            <p className="label m-0 text-ink-soft">Report · {hourLabel(at)}</p>
-            <p className="label m-0 text-ink-soft">
+            <p className="label m-0 text-steel">Report · {hourLabel(at)}</p>
+            <p className="label m-0 text-steel">
               {index + 1} of {cards.length}
             </p>
           </div>
@@ -136,7 +136,7 @@ const ReportLayer = ({
               {pay.of !== null && <span className="report-of"> {pay.of}</span>}
             </p>
           </div>
-          <p className="label m-0 mt-[5px] text-ink-soft">{RATING_NOTE[card.rating]}</p>
+          <p className="label m-0 mt-[5px] text-steel">{RATING_NOTE[card.rating]}</p>
           <div className="mt-[6px] flex items-center gap-2">
             {who.length > 0 && (
               <span className="flex shrink-0 -space-x-[5px]" aria-hidden="true">
@@ -147,7 +147,7 @@ const ReportLayer = ({
                 ))}
               </span>
             )}
-            <h3 className="m-0 min-w-0 flex-1 font-sign text-[16px] leading-[20px] font-bold">
+            <h3 className="m-0 min-w-0 flex-1 font-display text-[16px] leading-[20px] font-bold">
               {who.length > 0 ? teamLabel(who.map((w) => w.name)) : 'Nobody sent'}
               <span className="report-post"> · {job.title}</span>
             </h3>
@@ -165,7 +165,7 @@ const ReportLayer = ({
             </p>
           ))}
           {emptySlots > 0 && (
-            <p className="m-0 mt-[5px] text-[13px] leading-[17px] text-ink-soft">
+            <p className="m-0 mt-[5px] text-[13px] leading-[17px] text-steel">
               {emptySlots === 1 ? '1 opening was' : `${emptySlots} openings were`} left empty.
             </p>
           )}

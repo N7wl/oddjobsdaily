@@ -20,7 +20,7 @@ const Star = ({ size, filled }: { size: number; filled: boolean }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="block">
     <path
       d={STAR}
-      fill={filled ? 'var(--color-brass)' : 'var(--color-paper-dim)'}
+      fill={filled ? 'var(--color-lanyard)' : 'var(--color-card-dim)'}
       stroke="var(--color-ink)"
       strokeWidth="1.6"
       strokeLinejoin="round"

@@ -31,7 +31,7 @@ export const ApplicantSheet = ({ worker, state, awayOn, feedback, onClose }: App
   const note = STATUS_NOTE[worker.status];
   const header = (
     <>
-      <h2 className="m-0 flex items-center gap-[6px] font-sign text-[18px] leading-[22px] font-bold">
+      <h2 className="m-0 flex items-center gap-[6px] font-display text-[18px] leading-[22px] font-bold">
         {worker.name}
         {worker.regular && (
           <span className="regular-tag">
@@ -40,7 +40,7 @@ export const ApplicantSheet = ({ worker, state, awayOn, feedback, onClose }: App
           </span>
         )}
       </h2>
-      <p className="m-0 mt-[2px] text-[13px] leading-[17px] text-ink-soft">{worker.role}</p>
+      <p className="m-0 mt-[2px] text-[13px] leading-[17px] text-steel">{worker.role}</p>
     </>
   );
 
@@ -55,7 +55,7 @@ export const ApplicantSheet = ({ worker, state, awayOn, feedback, onClose }: App
             <WorkerPortrait workerId={worker.id} size={64} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="label m-0 text-ink-soft">From the CV</p>
+            <p className="label m-0 text-steel">From the CV</p>
             <p className="cv-line m-0 mt-[2px]">{worker.bio}</p>
             <p className="label m-0 mt-2" data-free={free}>
               {free
@@ -87,10 +87,10 @@ export const ApplicantSheet = ({ worker, state, awayOn, feedback, onClose }: App
         <div className="trait-note" data-known={state.traitKnown}>
           {state.traitKnown ? (
             <>
-              <p className="label m-0 text-ink-soft">Trait revealed</p>
-              <p className="m-0 mt-[2px] font-sign text-[15px] leading-[20px] font-bold">{worker.quirk.text}</p>
+              <p className="label m-0 text-steel">Trait revealed</p>
+              <p className="m-0 mt-[2px] font-display text-[15px] leading-[20px] font-bold">{worker.quirk.text}</p>
               <p className="m-0 mt-[6px] flex flex-wrap items-center gap-[6px] font-label text-[13px] leading-[18px]">
-                <span className="tag-chip paper-chip">{TAG_LABELS[worker.quirk.tag]}</span>
+                <span className="tag-chip flat-chip">{TAG_LABELS[worker.quirk.tag]}</span>
                 <span>
                   <strong>{signed(worker.quirk.mod)}</strong> to every needed skill on posts with this tag.
                 </span>
@@ -101,8 +101,8 @@ export const ApplicantSheet = ({ worker, state, awayOn, feedback, onClose }: App
             </>
           ) : (
             <>
-              <p className="m-0 font-sign text-[15px] leading-[20px] font-bold">Trait: ???</p>
-              <p className="m-0 mt-[2px] font-label text-[13px] leading-[18px] text-ink-soft">
+              <p className="m-0 font-display text-[15px] leading-[20px] font-bold">Trait: ???</p>
+              <p className="m-0 mt-[2px] font-label text-[13px] leading-[18px] text-steel">
                 Hidden. The CV line may hint at it. You find out if they come back rejected.
               </p>
             </>

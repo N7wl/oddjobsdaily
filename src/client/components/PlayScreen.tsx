@@ -237,9 +237,9 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     : '';
 
   return (
-    <div className="screen office overflow-hidden">
-      <main className="relative mx-auto flex h-full w-full max-w-[640px] flex-col">
-        <header className="clock-housing on-dark relative z-10 flex h-[48px] shrink-0 items-center gap-[8px] pr-0 pl-2">
+    <div className="screen office overflow-hidden" data-hour={hour}>
+      <main className="shell relative mx-auto flex h-full w-full max-w-[640px] flex-col">
+        <header className="topbar on-dark relative z-10 flex h-[48px] shrink-0 items-center gap-[8px] pr-0 pl-2">
           <PunchClock hour={hour} />
           <div className="min-w-0 flex-1">
             <h1 className="game-name m-0">{GAME_NAME}</h1>
@@ -327,7 +327,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
           </div>
         </section>
 
-        <footer className="relative shrink-0 bg-wood px-2 pt-[5px] pb-[8px]">
+        <footer className="relative shrink-0 bg-tower px-2 pt-[5px] pb-[8px]">
           {coach === COACH_STEPS - 1 && sheet === null && (
             <CoachMark step={COACH_STEPS - 1} placement="above-next" onDismiss={() => stepCoach(COACH_STEPS - 1)} />
           )}
@@ -389,9 +389,9 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
         {submitting && (
           <div
             role="status"
-            className="absolute inset-0 z-30 flex items-center justify-center bg-[rgb(42_33_26_/_0.55)]"
+            className="absolute inset-0 z-30 flex items-center justify-center bg-[rgb(16_24_40_/_0.55)]"
           >
-            <p className="paper anim-thunk m-0 rounded-[4px] px-6 py-4 font-sign text-[20px] font-bold">
+            <p className="panel anim-thunk m-0 px-6 py-4 font-display text-[20px] font-bold">
               Closing the office...
             </p>
           </div>
