@@ -43,9 +43,14 @@ const isTeam = (value: unknown): value is string[] =>
   value.length <= MAX_TEAM &&
   isDistinct(value);
 
-/** Minimal structural check for a frozen puzzle read back from Redis. */
+/**
+ * Minimal structural check for a frozen puzzle read back from Redis.
+ * `chemistry` must be there: scoring reads the rules from the puzzle itself.
+ */
 export const isPuzzle = (value: unknown): value is Puzzle =>
   isRecord(value) &&
+  Array.isArray(value.chemistry) &&
+  value.chemistry.every(hasStringId) &&
   typeof value.day === 'string' &&
   typeof value.shiftNumber === 'number' &&
   typeof value.perfectScore === 'number' &&

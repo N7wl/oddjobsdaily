@@ -752,7 +752,7 @@ const idsOf = (applicants: readonly ShiftWorker[], mask: number): string[] => {
 // Greedy player (quality gate)
 // ---------------------------------------------------------------------------
 
-/** `work`: next states the solver built (0 for the greedy player); see solvePlanWithin. */
+/** `work`: sets of sends the solver built (0 for the greedy player). */
 export type SolveResult = { score: number; plan: Assignment[]; work: number };
 
 /**
@@ -838,70 +838,44 @@ const MAX_SOLVER_APPLICANTS = 20;
 
 /**
  * Exact best score with full knowledge (S1), chemistry included, with a plan
- * that reaches it.
+ * that reaches it. `work` counts the sets of sends built (a clock-free
+ * measure of effort).
  *
- * It only makes the sends listed by payTables (everything else is dominated).
- * A hired applicant leaves for good; a rejected one (only ever sent for a
- * chemistry bonus) is back when the interview ends. A state at the start of
- * an hour, after that hour's walk-ins and returns, is: the hour, the posts
- * still to decide, how many walk-ins have come (W2 takes them in queue
- * order), how many hires end in each of the next two hours (each pulls one
- * walk-in while the queue lasts; which pull gets which walk-in does not
- * matter, they arrive together), the applicants free in the lobby, and those
- * coming back in one and in two hours. Values are memoized exactly.
+ * Moves. It only makes the sends listed by payTables (everything else is
+ * dominated). A hired applicant leaves for good; a rejected one (only ever
+ * sent for a chemistry bonus) is back when the interview ends.
  *
+ * States. A state at the start of an hour, after that hour's walk-ins and
+ * returns, is: the hour, the posts still to decide, how many walk-ins have
+ * come (W2 takes them in queue order), how many hires end in each of the
+ * next two hours (each pulls one walk-in while the queue lasts; which pull
+ * gets which walk-in does not matter, they arrive together), the applicants
+ * free in the lobby, and those coming back in one and in two hours.
  * Applicants who are in no worthwhile send on any post still reachable never
  * matter again, and posts no remaining applicant has a worthwhile send on
  * are as good as gone: both are dropped so equivalent states merge.
  *
  * Inside an hour it builds every set of disjoint sends on the open posts
- * (each open post gets a send or waits / expires), post by post, merging
- * sets that lead to the same next state (same applicants left, posts sent
- * to, pulls and returns) and keeping the best-paying one. Branch and bound
- * over the next states, most promising first: it stops when pay so far plus
- * an upper bound on the rest cannot beat the best already found, so each
- * state's value stays exact. The bound: every hire uses a different applicant, so hired pay is
- * at most the best slot values of the posts still reachable, one per
- * applicant who could still be hired (in the lobby, coming back, or still
- * queued); chemistry adds at most each reachable post's best bonus.
+ * (each open post gets a send or waits / expires), post by post, trimming
+ * each set to what still matters and merging sets that lead to the same
+ * future (best pay wins).
+ *
+ * Search. Best first over the reached states, by pay so far plus an upper
+ * bound on the rest; each state taken is followed to the end of the shift
+ * first, so a good whole plan is known early. Anything that cannot beat the
+ * best whole plan found is dropped; the search stops when nothing waiting
+ * can beat it, so the score is exact. The bound on the rest is the smaller
+ * of two bounds on hired pay, plus a bound on chemistry:
+ *  - head count: every hire uses a different applicant, so at most the best
+ *    slot values of the reachable posts, one per applicant still around;
+ *  - seats: the rest of the shift with identities forgotten (seatBound);
+ *  - chemistry: see chemistryBound.
  */
 export const solvePlan = (
   workers: ShiftWorker[],
   walkIns: ShiftWorker[],
   jobs: ShiftJob[],
   chemistry: readonly ChemistryRule[] = []
-): SolveResult => solve(workers, walkIns, jobs, chemistry, Infinity);
-
-/** Thrown inside the solver when it has done more work than allowed. */
-class WorkLimitError extends Error {}
-
-/**
- * solvePlan, giving up (null) once the search has built more than
- * `workLimit` next states. The count is deterministic (no clock), so the
- * same inputs always give up at the same point. Generation uses it to skip
- * candidates that are too expensive to solve exactly.
- */
-export const solvePlanWithin = (
-  workers: ShiftWorker[],
-  walkIns: ShiftWorker[],
-  jobs: ShiftJob[],
-  chemistry: readonly ChemistryRule[],
-  workLimit: number
-): SolveResult | null => {
-  try {
-    return solve(workers, walkIns, jobs, chemistry, workLimit);
-  } catch (error) {
-    if (error instanceof WorkLimitError) return null;
-    throw error;
-  }
-};
-
-const solve = (
-  workers: ShiftWorker[],
-  walkIns: ShiftWorker[],
-  jobs: ShiftJob[],
-  chemistry: readonly ChemistryRule[],
-  workLimit: number
 ): SolveResult => {
   let work = 0;
   const applicants = [...workers, ...walkIns];
@@ -1394,7 +1368,6 @@ const solve = (
       }
       layer = [...next.values()];
     }
-    if (work > workLimit) throw new WorkLimitError();
 
     for (const node of layer) {
       if (node.last === null) continue;

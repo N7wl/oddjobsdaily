@@ -1,45 +1,68 @@
+import { CHEMISTRY_ENABLED } from '../../shared/config';
 import { teamKey } from '../../shared/engine';
 
 /*
  * REDIS KEY LAYOUT (every key in the app is built here)
  *
- * Per-day game data carries a schema version (v4 = "Now Hiring" recruiter
- * theme: applicants, walk-ins, job posts), so no v1-v3 (odd-jobs) data is
- * ever read back or mixed into v4 counts.
+ * Per-day game data carries a schema version {V}, so data written under
+ * other rules is never read back or mixed into the counts:
  *
- *   puzzle:v4:{day}            string  frozen Puzzle JSON. Written once with
- *                                      set-if-not-exists, then always re-read.
- *   stats:v4:{day}             hash    players -> count, scoreSum -> sum of scores.
- *   picks:v4:{day}             hash    `${jobId}|${teamKey}` -> count, where
- *                                      teamKey is the sorted applicant ids sent
- *                                      joined with "+" (e.g. "a03+ada"), or
- *                                      `${jobId}|missed` for a post nobody was
- *                                      sent to. Post ids are kebab-case and
- *                                      never contain "|".
- *   use:v4:{day}               hash    applicantId -> number of sends. Each
- *                                      applicant counts once per send.
- *   played:v4:{day}:{userId}   hash    single field `data` -> JSON
- *                                      { result, assignments }. Written with
- *                                      hSetNX, so the first submission wins and
- *                                      doubles as the double-submit guard.
- *   shared:v4:{day}:{userId}   string  counter; 1 = share comment claimed/posted.
+ *   v4c  "Now Hiring" with chemistry (CHEMISTRY_ENABLED true)
+ *   v4   "Now Hiring" without chemistry (CHEMISTRY_ENABLED false)
+ *   v1-v3 were the odd-jobs game and are never read.
+ *
+ * The version follows the flag on purpose. A frozen puzzle carries its own
+ * rule list and perfectScore, and every stored result was scored against it,
+ * so a day's puzzle, plays and stats must all come from the same setting.
+ * Switching CHEMISTRY_ENABLED therefore starts every day afresh under the
+ * other version (new puzzle, empty stats, players may play it once more)
+ * instead of mixing scores made with and without chemistry. Switching back
+ * finds the earlier data untouched.
+ *
+ *   puzzle:{V}:{day}            string  frozen Puzzle JSON. Written once with
+ *                                       set-if-not-exists, then always re-read.
+ *   stats:{V}:{day}             hash    players -> count, scoreSum -> sum of scores.
+ *   picks:{V}:{day}             hash    `${jobId}|${teamKey}` -> count, where
+ *                                       teamKey is the sorted applicant ids sent
+ *                                       joined with "+" (e.g. "a03+ada"), or
+ *                                       `${jobId}|missed` for a post nobody was
+ *                                       sent to. Post ids are kebab-case and
+ *                                       never contain "|".
+ *   use:{V}:{day}               hash    applicantId -> number of sends. Each
+ *                                       applicant counts once per send.
+ *   played:{V}:{day}:{userId}   hash    single field `data` -> JSON
+ *                                       { result, assignments }. Written with
+ *                                       hSetNX, so the first submission wins and
+ *                                       doubles as the double-submit guard.
+ *   shared:{V}:{day}:{userId}   string  counter; 1 = share comment claimed/posted.
+ *
+ * The day's Reddit post belongs to the theme, not to the flag: these two
+ * carry the FIXED theme version v4, whatever CHEMISTRY_ENABLED says, so
+ * switching the flag never creates a second post for a day, and a subreddit
+ * that still has an odd-jobs post recorded for a day (the old unversioned
+ * `day:post:{day}`) gets its own "Now Hiring" post for it.
+ *
+ *   day:post:v4:{day}           string  post id (t3_...) of that day's post.
+ *   lock:post:v4:{day}          string  counter used as a short-lived lock while
+ *                                       the day's post is being created (60 s TTL).
  *
  * Unversioned (the same in every version):
  *
- *   post:day:{postId}          string  day (YYYY-MM-DD) a post belongs to.
- *   day:post:{day}             string  post id (t3_...) of that day's post.
- *   lock:post:{day}            string  counter used as a short-lived lock while
- *                                      the day's post is being created (60 s TTL).
- *   user:{userId}              hash    streak, bestStreak, lastDay. A second
- *                                      play on the same day (v3 then v4) does
- *                                      not move the streak.
+ *   post:day:{postId}           string  day (YYYY-MM-DD) a post belongs to. Old
+ *                                       odd-jobs posts still resolve their day.
+ *   user:{userId}               hash    streak, bestStreak, lastDay. A second
+ *                                       play on the same day (another version)
+ *                                       does not move the streak.
  *
  * {day} is the UTC date string, {userId} is context.userId (t2_...).
- * Modifiers for day D come from D-1's v4 puzzle and v4 use counts of its 3
- * regulars only; with no v4 puzzle for D-1 (the first v4 day) there are none.
+ * Modifiers for day D come from D-1's puzzle and use counts of its 3 regulars
+ * under the same version; with no such puzzle for D-1 there are none.
  */
 
-const V = 'v4';
+/** Version of the per-day game data: follows CHEMISTRY_ENABLED (see above). */
+const V = CHEMISTRY_ENABLED ? 'v4c' : 'v4';
+/** Version of the day's post keys: the theme, never the chemistry flag. */
+const POST_V = 'v4';
 
 export const PLAYED_FIELD = 'data';
 export const MISSED = 'missed';
@@ -56,8 +79,10 @@ export const sharedKey = (day: string, userId: string): string =>
   `shared:${V}:${day}:${userId}`;
 
 export const postDayKey = (postId: string): string => `post:day:${postId}`;
-export const dayPostKey = (day: string): string => `day:post:${day}`;
-export const postLockKey = (day: string): string => `lock:post:${day}`;
+export const dayPostKey = (day: string): string =>
+  `day:post:${POST_V}:${day}`;
+export const postLockKey = (day: string): string =>
+  `lock:post:${POST_V}:${day}`;
 export const userKey = (userId: string): string => `user:${userId}`;
 
 /** The picks field for a post and the applicants sent to it ([] when missed). */
