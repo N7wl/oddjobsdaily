@@ -537,7 +537,7 @@
     content: none;
   }
 
-  /* the mutual connections line runs under the three boxes */
+  /* the connections line runs under the three boxes */
   .cvcard[data-size='mini'] .cvcard-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 3px;

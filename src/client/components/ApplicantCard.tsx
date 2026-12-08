@@ -162,7 +162,7 @@ type CvCardProps = {
  * photo, the first name with their type as a small lanyard tag beside it
  * and their stage in life under it, the role line, the CV line under
  * "Experience", and Code, Logic and Nepo as three stat boxes, with Nepo
- * also spelled out as mutual connections. A known trait is printed on it.
+ * also spelled out as connections. A known trait is printed on it.
  */
 export const CvCard = ({ worker, state, size, traitSlot = false, onPutBack }: CvCardProps) => {
   const skills = visibleSkills(worker);
