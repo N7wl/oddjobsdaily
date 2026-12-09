@@ -695,3 +695,7 @@ Branch `fonts`, merged into `main` with `--no-ff`. Client only.
 - **The map.** A grid of lots (columns 60px apart, rows 30px, at scale 1) with a street between every two, the agency tower in the middle, 30 or more buildings in view on a 360 x 640 phone. 16 roofs carry posts (8 landmarks, 7 office blocks, the golden Big Tech tower). A card is 56 x 44 and stands just above its roof; columns are wider than a card and the roofs are chosen so two cards can never overlap, which `cityLayout.test.ts` checks at four box sizes. A post keeps its roof all day (marker, card, stamp); 14 posts at most, 16 roofs. Landmark signs hang at the roofline, under any card, because the card of the building in front covers a building's base.
 - **The reveal.** The bouncing ball is gone (too close to another game). The rule is unchanged. The report card is an email that types itself out and stops on a cliffhanger, then a stamp hovers between HIRED and REJECTED with its time on HIRED close to the fit %, and comes down on the engine's result. The hover is built from the fit only; the roll is never an input, and the roll is still printed ("Rolled 94. Under 43 hires.").
 - **Redis.** Per-day data moves to v10c / v10: a v9 puzzle's posts have no `wants`.
+
+## Sound effects (2026-12-09)
+
+- 9 Dec: sound effects wired in (six ElevenLabs takes from 7 Dec, quiet, mute button); chosen by measurement, not yet checked by ear.

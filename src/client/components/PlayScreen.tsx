@@ -34,6 +34,7 @@ import {
   statesAt,
   unfilledExpiring,
 } from '../lib/shiftState';
+import { AFTER_STAMP_MS, play, playLater, preloadSounds } from '../lib/sound';
 import { markSeen, saveProgress, wasSeen } from '../lib/storage';
 import { CLOCK_STEP_MS, TIP_TEXT, TOUR_TEXT, pickMoreText } from '../lib/tutorial';
 import { EmptySeat } from './ApplicantBadge';
@@ -44,6 +45,7 @@ import { EarnChip, EarnedCounter, PaceMeter } from './Earnings';
 import { PostSheet } from './PostSheet';
 import { PunchClock } from './PunchClock';
 import { ReportCards } from './ReportCards';
+import { SoundButton } from './SoundToggle';
 import { HowToSheet, SkillKey, type Spot, Spotlight } from './Tutorial';
 
 type PlayScreenProps = {
@@ -205,6 +207,20 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
   const flash = card && settled ? toneFor(card.rating) : null;
   const settle = useCallback(() => setSettledKey(cardKey), [cardKey]);
 
+  // Sound: the takes load now and play from the first tap on.
+  useEffect(() => preloadSounds(), []);
+  // A result stamp lands on a reply email: the stamp, then the coin or the
+  // crumple. A ghosting plays nothing (the silence is the joke), nor a post
+  // nobody was sent to. Once per card.
+  const stampedKey = useRef<string | null>(null);
+  const stampRating = card !== null && settled && sheet === null && !card.ghosted && card.kind !== 'missed' ? card.rating : null;
+  useEffect(() => {
+    if (stampRating === null || stampRating === 'missed' || cardKey === null || stampedKey.current === cardKey) return;
+    stampedKey.current = cardKey;
+    play('stamp');
+    playLater(stampRating === 'rejected' ? 'crumple' : 'coin', AFTER_STAMP_MS);
+  }, [stampRating, cardKey]);
+
   // A tap, "Next report" or the card's own countdown moves on.
   const nextCard = useCallback(() => {
     setCards((c) => (c && c.index + 1 < c.list.length ? { ...c, index: c.index + 1 } : null));
@@ -245,6 +261,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     } else {
       dispatch({ type: 'closeJob' });
     }
+    if (sheet?.kind !== 'post' || sheet.jobId !== item.job.id) play('paper');
     setSheet({ kind: 'post', jobId: item.job.id });
   };
 
@@ -282,6 +299,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     }
     tourSent();
     dispatch({ type: 'send' });
+    play('punch');
     setSheet(null);
   };
 
@@ -296,6 +314,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     if (!(draftWorkerIds.length === 1 && draftWorkerIds[0] === workerId)) dispatch({ type: 'toggleWorker', workerId });
     tourSent();
     dispatch({ type: 'send' });
+    play('punch');
     setSheet(null);
   };
 
@@ -327,6 +346,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
       return;
     }
     if (lastHour) {
+      play('bell');
       setCards(null);
       onFinish(assignments);
       return;
@@ -342,6 +362,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
     const expired = openJob !== null && next >= openJob.arrives + openJob.patience;
     const keep = auto && sheet !== null && !expired;
     dispatch({ type: 'nextHour', keep });
+    play('bell');
     if (!keep) setSheet(null);
     if (expired) setNote(`${openJob.title} closed. The crowd got it.`);
     setCards(fresh.length > 0 ? { hour: next, list: fresh, index: 0 } : null);
@@ -484,24 +505,27 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
             flashKey={cardKey !== null && settled ? cardKey : 'idle'}
             counterRef={counterRef}
           />
-          <button
-            type="button"
-            className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full border-0 bg-transparent"
-            aria-label="How to play"
-            onClick={() => {
-              if (submitting) return;
-              setCards(null);
-              dispatch({ type: 'closeJob' });
-              setSheet({ kind: 'help' });
-            }}
-          >
-            <span
-              aria-hidden="true"
-              className="help-btn flex h-[28px] w-[28px] items-center justify-center text-[15px] leading-none"
+          <div className="flex shrink-0 items-center">
+            <SoundButton />
+            <button
+              type="button"
+              className="flex h-[44px] w-[36px] shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0"
+              aria-label="How to play"
+              onClick={() => {
+                if (submitting) return;
+                setCards(null);
+                dispatch({ type: 'closeJob' });
+                setSheet({ kind: 'help' });
+              }}
             >
-              ?
-            </span>
-          </button>
+              <span
+                aria-hidden="true"
+                className="help-btn flex h-[28px] w-[28px] items-center justify-center text-[15px] leading-none"
+              >
+                ?
+              </span>
+            </button>
+          </div>
         </header>
         <div
           className="hour-progress"
@@ -557,6 +581,7 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
                     if (submitting) return;
                     setCards(null);
                     dispatch({ type: 'closeJob' });
+                    play('paper');
                     setSheet({ kind: 'applicant', workerId: w.id });
                   }}
                 />
@@ -612,7 +637,10 @@ export const PlayScreen = ({ puzzle, saved, submitting, archive, onFinish, timed
             applicants={applicants}
             draftWorkerIds={draftWorkerIds}
             canSend={canSend}
-            onOpenCv={tourRead}
+            onOpenCv={() => {
+              play('paper');
+              tourRead();
+            }}
             onToggleWorker={toggleWorker}
             onSend={send}
             onSendOne={sendOne}

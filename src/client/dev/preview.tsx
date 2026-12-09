@@ -2,6 +2,7 @@
 // data, for checking the layout by eye and taking screenshots. Never
 // bundled into the app (see vite.config.ts in this folder).
 import '../index.css';
+import { disableSound } from '../lib/sound';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -77,6 +78,7 @@ const frame = /^(\d+)x(\d+)$/.exec(params.get('frame') ?? '');
 
 // ?still: no animations, so a screenshot never catches a sheet mid-slide.
 if (params.has('still')) {
+  disableSound();
   const style = document.createElement('style');
   style.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}';
   document.head.append(style);

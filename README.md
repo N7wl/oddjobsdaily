@@ -43,6 +43,7 @@ Most scenes also have a 1024x768 version in the same folder.
   hour's posts have shown, it shows them at once and asks you to confirm. The clock stops while a
   result email, the first-visit tutorial (until its first send), the "How to play" sheet or the result screen is open and while the browser tab is hidden;
   it keeps running while a post is open. A reload starts the current hour's clock again.
+- Quiet sound effects (a stamp, a coin, paper, a bell) with a mute button beside "?" in the header and in the "How to play" sheet.
 - Posts pop up over their buildings one at a time early in each hour: the first about a
   second in, the rest a few seconds apart, all within 20 seconds. Every player gets the
   same posts at the same moments. A post closes when its hours are up: its sheet shows the

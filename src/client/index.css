@@ -2827,6 +2827,20 @@
     margin-top: 14px;
   }
 
+  /* the sound switch: the header's speaker and the line in "How to play" */
+  .sound-btn[data-muted='true'] .sound-icon {
+    opacity: 0.6;
+    border-style: dashed;
+  }
+  .howto-sound {
+    display: flex;
+    width: 100%;
+    margin-top: 10px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
   /* ---------- splash: the sign on the roof ---------- */
 
   /* the splash puts the city in the lower third, bigger than elsewhere

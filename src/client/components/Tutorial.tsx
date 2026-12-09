@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 're
 import { SKILL_LABELS } from '../../shared/config';
 import { SKILL_KEY, STAMP_KEY } from '../lib/tutorial';
 import { BottomSheet } from './BottomSheet';
+import { SoundSetting } from './SoundToggle';
 
 /**
  * One thing the spotlight may point at. The spotlight takes a list of these
@@ -284,6 +285,7 @@ export const HowToSheet = ({ onReplay, onClose }: HowToSheetProps) => (
       <button type="button" className="btn-quiet howto-replay" onClick={onReplay}>
         Replay the tutorial
       </button>
+      <SoundSetting />
     </div>
   </BottomSheet>
 );
